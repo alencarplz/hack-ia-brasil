@@ -288,12 +288,14 @@ def contexto_municipal(visita_id: str, usuario: Optional[Usuario] = Depends(qual
     db = load_db()
     visita = VisitaRegistro(**db["visitas"][_index_visita(db, visita_id)])
     paciente = next((Paciente(**p) for p in db["pacientes"] if p["id"] == visita.paciente_id), None)
+    auditar(usuario, "ver_contexto_municipal", visita_id)
     return contexto_visita(paciente, visita.alertas) if paciente else []
 
 
 @app.get("/observatorio")
 def observatorio(usuario: Optional[Usuario] = Depends(qualquer_perfil)):
     db = load_db()
+    auditar(usuario, "ver_observatorio")
     return resumo_territorio([Paciente(**p) for p in db["pacientes"]], [VisitaRegistro(**v) for v in db["visitas"]])
 
 
