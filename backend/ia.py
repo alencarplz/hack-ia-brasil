@@ -245,7 +245,14 @@ def estruturar_relato(
 ) -> tuple[str, FichaIA]:
     """Áudio é transcrito localmente (padrão), somado ao texto digitado, e só o texto anonimizado sai do servidor."""
     try:
-        transcricao = transcrever(audio_bytes, mime or "audio/webm") if audio_bytes is not None else ""
+        try:
+            transcricao = transcrever(audio_bytes, mime or "audio/webm") if audio_bytes is not None else ""
+        except AudioInvalido as e:
+            if not relato_texto or e.status_code == 503:
+                raise
+            transcricao = ""
+        if transcricao and relato_texto and not transcricao.rstrip().endswith((".", "!", "?")):
+            transcricao = transcricao.rstrip() + "."
         transcricao = "\n".join(t for t in (transcricao, relato_texto) if t)
     except AudioInvalido:
         raise

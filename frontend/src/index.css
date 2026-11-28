@@ -220,3 +220,4 @@ mark { background: var(--ambar-claro); color: inherit; padding: 0 .15rem; border
 .fila th, .fila td { text-align: left; padding: .8rem 1rem; border-bottom: 1px solid var(--borda); vertical-align: top; }
 .fila tr:last-child td { border-bottom: 0; }
 .fila th { background: var(--nevoa-2); font-size: .78rem; font-weight: 600; color: var(--cinza); text-transform: uppercase; letter-spacing: .03em; }
+.audio-gravado { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; justify-content: center; }

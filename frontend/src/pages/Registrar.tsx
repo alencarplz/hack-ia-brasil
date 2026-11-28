@@ -220,7 +220,12 @@ export default function Registrar() {
         <span className="sub">
           {gravando ? 'Toque de novo para parar.' : `Até ${MAX_SEGUNDOS} segundos. Fale livremente sobre o paciente, sintomas e observações.`}
         </span>
-        {audio && !gravando && <audio controls src={URL.createObjectURL(audio)} />}
+        {audio && !gravando && (
+          <div className="audio-gravado">
+            <audio controls src={URL.createObjectURL(audio)} />
+            <button onClick={() => setAudio(null)}>Apagar gravação</button>
+          </div>
+        )}
       </div>
 
       <label>

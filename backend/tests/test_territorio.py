@@ -183,3 +183,30 @@ def test_audio_e_texto_juntos_usam_os_dois(client, monkeypatch):
     )
     assert r.status_code == 200
     assert "tontura" in r.json()["relato_original"] and "remédio" in r.json()["relato_original"]
+
+
+def test_audio_sem_pontuacao_nao_nega_o_texto_digitado(client, monkeypatch):
+    import ia
+
+    monkeypatch.setattr(ia, "transcrever", lambda *_a, **_k: "Disse que não tem dor")
+    r = client.post(
+        "/visitas",
+        data={"paciente_id": "p1", "relato_texto": "Está com falta de ar."},
+        files={"audio": ("relato.webm", b"x" * 100, "audio/webm")},
+    )
+    assert any("falta de ar" in a["motivo"] for a in r.json()["alertas"])
+
+
+def test_audio_sem_fala_com_texto_usa_o_texto(client, monkeypatch):
+    import ia
+
+    def sem_fala(*_a, **_k):
+        raise ia.AudioInvalido(422, "Nenhuma fala detectada no áudio")
+
+    monkeypatch.setattr(ia, "transcrever", sem_fala)
+    r = client.post(
+        "/visitas",
+        data={"paciente_id": "p1", "relato_texto": "Está com falta de ar."},
+        files={"audio": ("relato.webm", b"x" * 100, "audio/webm")},
+    )
+    assert r.status_code == 200 and "falta de ar" in r.json()["relato_original"]
