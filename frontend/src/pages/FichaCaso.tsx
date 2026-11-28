@@ -33,7 +33,7 @@ export default function FichaCaso() {
     if (!id) return
     api.visita(id).then((v) => {
       setVisita(v)
-      setForm((f) => ({ ...f, prioridade_final: v.prioridade }))
+      setForm((f) => ({ ...f, prioridade_final: v.prioridade, status: v.status === 'pendente' ? 'revisado' : v.status }))
       api.pacientes().then((ps) => setPaciente(ps.find((p) => p.id === v.paciente_id) ?? null))
     }).catch((e) => setErro(e.message))
   }, [id])
