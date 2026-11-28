@@ -1,4 +1,4 @@
-from ia import anonimizar, estruturar_relato
+from ia import anonimizar, estruturar_local, estruturar_relato
 
 
 def test_anonimizar():
@@ -127,3 +127,8 @@ def test_regras_locais_fome():
 
     assert e("Não tem fome desde ontem.").necessidade_relatada == "não informado"
     assert e("A família está passando fome.").necessidade_relatada.startswith("Alimentação")
+
+
+def test_passando_muita_fome_vira_necessidade():
+    assert "Alimentação" in estruturar_local("A família está passando muita fome.").necessidade_relatada
+    assert "Alimentação" not in estruturar_local("Não tem muita fome.").necessidade_relatada
