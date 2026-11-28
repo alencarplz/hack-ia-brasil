@@ -7,7 +7,7 @@ export const EVENTO_SESSAO_EXPIRADA = 'copiloto:sessao-expirada'
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers)
   headers.set('X-Requested-With', 'copiloto')
-  const res = await fetch(`${API_URL}${path}`, { ...init, headers, credentials: 'same-origin' })
+  const res = await fetch(`${API_URL}${path}`, { ...init, headers, credentials: 'include' })
   if (res.status === 401 && path !== '/login') window.dispatchEvent(new Event(EVENTO_SESSAO_EXPIRADA))
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
