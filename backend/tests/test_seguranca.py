@@ -122,6 +122,30 @@ def test_banco_criptografado(tmp_path, monkeypatch):
     assert storage.load_db() == db
 
 
+def test_banco_temporario_criado_com_permissoes_restritas(tmp_path, monkeypatch):
+    import os
+    import stat
+
+    import storage
+
+    banco = tmp_path / "db.json"
+    monkeypatch.setenv("DB_PATH", str(banco))
+    monkeypatch.delenv("DB_KEY", raising=False)
+    chmod = os.chmod
+
+    def verificar_permissoes_antes_do_chmod(path, modo):
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
+        chmod(path, modo)
+
+    monkeypatch.setattr(storage.os, "chmod", verificar_permissoes_antes_do_chmod)
+    mascara = os.umask(0o022)
+    try:
+        storage.save_db({"pacientes": [], "visitas": []})
+    finally:
+        os.umask(mascara)
+    assert stat.S_IMODE(banco.stat().st_mode) == 0o600
+
+
 def test_revisao_correcoes_anonimizacao():
     from ia import anonimizar
 
