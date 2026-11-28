@@ -49,7 +49,6 @@ from territorio import radar as calcular_radar  # noqa: E402
 
 MAX_AUDIO_BYTES = 10 * 1024 * 1024
 MAX_RELATO_CHARS = 5000
-MAX_TAREFA_CHARS = 200
 MIMES_AUDIO = {"audio/webm", "audio/ogg", "audio/mpeg", "audio/mp4", "audio/wav", "audio/x-wav", "audio/aac", "audio/flac"}
 qualquer_perfil = exigir("acs", "ubs")
 contas()  # falha ao iniciar se USUARIOS estiver mal formatado
@@ -238,7 +237,7 @@ def validar_visita(visita_id: str, body: ValidacaoInput, usuario: Optional[Usuar
         visita.prioridade = body.prioridade_final
         db["visitas"][i] = visita.model_dump()
         for descricao in body.tarefas_acs:
-            descricao = descricao.strip()[:MAX_TAREFA_CHARS]
+            descricao = descricao.strip()
             if descricao:
                 tarefa = Tarefa(
                     id=f"t-{uuid.uuid4().hex[:8]}",

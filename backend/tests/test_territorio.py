@@ -74,3 +74,5 @@ def test_ciclo_fechado_ubs_para_acs(client):
     assert any("não cumprido" in m and "sem estoque" in m for m in itens["p2"]["motivos"])
     assert client.patch("/tarefas/nao-existe", json={"status": "feita"}).status_code == 404
     assert client.get("/radar").status_code == 200
+    longo = {**corpo, "tarefas_acs": ["x" * 201]}
+    assert client.patch("/visitas/v-p2-1/validacao", json=longo).status_code == 422

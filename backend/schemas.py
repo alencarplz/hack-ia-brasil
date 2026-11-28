@@ -1,4 +1,4 @@
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -75,7 +75,7 @@ class ValidacaoInput(BaseModel):
     prioridade_final: Prioridade
     conduta: str
     observacao: str = ""
-    tarefas_acs: list[str] = Field(default_factory=list, max_length=10)
+    tarefas_acs: list[Annotated[str, Field(max_length=200)]] = Field(default_factory=list, max_length=10)
 
 
 class Tarefa(BaseModel):
