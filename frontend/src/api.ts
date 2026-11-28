@@ -58,7 +58,7 @@ export const api = {
   contextoMunicipal: (id: string, ibge: string) => req<ContextoMunicipal[]>(`/visitas/${id}/contexto-municipal?ibge=${ibge}`),
   estados: () => req<Estado[]>('/localidades/estados'),
   municipios: (uf: string) => req<Municipio[]>(`/localidades/estados/${uf}/municipios`),
-  whatsappStatus: () => req<{ configurado: boolean; acs_autorizados: number }>('/whatsapp/status'),
+  whatsappStatus: () => req<{ configurado: boolean; token_valido: boolean; acs_autorizados: number }>('/whatsapp/status'),
   simularWhatsApp: (body: { texto: string; microarea: string; paciente_id?: string }) =>
     req<RespostaWhatsApp>('/whatsapp/simular', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   criarVisita: (form: FormData) => req<VisitaRegistro>('/visitas', { method: 'POST', body: form }),

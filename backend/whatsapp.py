@@ -401,10 +401,29 @@ class SimulacaoWhatsApp(BaseModel):
     paciente_id: Optional[str] = Field(default=None, max_length=40)
 
 
+_token_checado: dict[str, tuple[float, bool]] = {}
+
+
+def _token_valido() -> bool:
+    """Pergunta à Meta se o token ainda vale (o temporário expira em 24 h). Guarda a resposta por 5 minutos."""
+    token, numero = os.getenv("WHATSAPP_TOKEN", ""), os.getenv("WHATSAPP_PHONE_NUMBER_ID", "")
+    chave = hashlib.sha256(f"{token}|{numero}".encode()).hexdigest()
+    if (c := _token_checado.get(chave)) and time.monotonic() - c[0] < 300:
+        return c[1]
+    try:
+        ok = httpx.get(_graph(numero), headers={"Authorization": f"Bearer {token}"}, timeout=5).status_code == 200
+    except httpx.HTTPError:
+        ok = False
+    _token_checado[chave] = (time.monotonic(), ok)
+    return ok
+
+
 @router.get("/status", dependencies=[Depends(exigir("acs", "ubs"))])
 def status_whatsapp():
+    configurado = all(os.getenv(k) for k in ("WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_APP_SECRET"))
     return {
-        "configurado": all(os.getenv(k) for k in ("WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_APP_SECRET")),
+        "configurado": configurado,
+        "token_valido": configurado and _token_valido(),
         "acs_autorizados": len(acs_cadastrados()),
     }
 

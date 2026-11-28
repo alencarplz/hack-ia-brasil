@@ -12,7 +12,7 @@ const hora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', min
 export default function WhatsApp() {
   const [pacientes, setPacientes] = useState<Paciente[]>([])
   const [microarea, setMicroarea] = useState('')
-  const [status, setStatus] = useState<{ configurado: boolean; acs_autorizados: number } | null>(null)
+  const [status, setStatus] = useState<{ configurado: boolean; token_valido: boolean; acs_autorizados: number } | null>(null)
   const [mensagens, setMensagens] = useState<(Mensagem & { hora: string })[]>([{ de: 'bot', texto: AJUDA, hora: hora() }])
   const [texto, setTexto] = useState('')
   const [pendente, setPendente] = useState('')
@@ -69,8 +69,12 @@ export default function WhatsApp() {
           <h1>WhatsApp do ACS</h1>
           <p className="sub">O ACS manda o relato pelo WhatsApp, escolhe o paciente e a visita entra na fila da UBS.</p>
         </div>
-        <span className={`selo-canal ${status?.configurado ? 'on' : ''}`}>
-          {status?.configurado ? `Conectado à Meta · ${status.acs_autorizados} ACS` : 'Simulação: número da Meta não configurado'}
+        <span className={`selo-canal ${status?.token_valido ? 'on' : ''}`}>
+          {!status?.configurado
+            ? 'Simulação: número da Meta não configurado'
+            : !status.token_valido
+              ? 'Simulação: token da Meta expirado'
+              : `Conectado à Meta · ${status.acs_autorizados} ACS`}
         </span>
       </header>
 

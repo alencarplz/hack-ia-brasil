@@ -417,3 +417,13 @@ def test_tunel_so_libera_o_webhook(client):
     h = {"cf-connecting-ip": "1.2.3.4"}
     assert client.post("/whatsapp/simular", json={"texto": "x", "microarea": "y"}, headers=h).status_code == 403
     assert client.get("/whatsapp/status", headers=h).status_code == 403
+
+
+def test_status_token_expirado(client, monkeypatch):
+    import whatsapp
+    monkeypatch.setenv("WHATSAPP_TOKEN", "t")
+    monkeypatch.setenv("WHATSAPP_PHONE_NUMBER_ID", "1")
+    monkeypatch.setenv("WHATSAPP_APP_SECRET", "s")
+    monkeypatch.setattr(whatsapp, "_token_valido", lambda: False)
+    r = client.get("/whatsapp/status").json()
+    assert r["configurado"] is True and r["token_valido"] is False
