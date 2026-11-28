@@ -107,7 +107,7 @@ export async function enviarVisita(e: EnvioPendente): Promise<VisitaRegistro> {
   form.append('id_local', e.id_local)
   form.append('registrada_em', e.registrada_em)
   if (e.texto) form.append('relato_texto', e.texto)
-  if (e.audio) form.append('audio', e.audio, 'relato.webm')
+  if (e.audio) form.append('audio', e.audio, e.audio instanceof File ? e.audio.name : 'relato.webm')
   const v = await api.criarVisita(form)
   registrarRecebida({
     id_local: e.id_local,

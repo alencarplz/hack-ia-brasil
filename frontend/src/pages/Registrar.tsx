@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, formatarData } from '../api'
 import { CACHE_PACIENTES, descartar, donoAtual, eDoDono, enviarVisita, falhaTemporaria, guardar, novoIdLocal, sincronizar, useFilaOffline, type EnvioPendente } from '../filaOffline'
@@ -6,6 +6,7 @@ import type { Paciente, Tarefa } from '../types'
 import { Avatar, IconeMic } from '../components'
 
 const MAX_SEGUNDOS = 60
+const MAX_ARQUIVO_MB = 10
 
 const emJanelaIncorporada = () => {
   try {
@@ -98,6 +99,22 @@ export default function Registrar() {
     recorder.current?.stop()
     window.clearInterval(timer.current)
     setGravando(false)
+  }
+
+  const escolherArquivo = (ev: ChangeEvent<HTMLInputElement>) => {
+    const arquivo = ev.target.files?.[0]
+    ev.target.value = ''
+    if (!arquivo) return
+    setErroMic('')
+    if (!arquivo.type.startsWith('audio/')) {
+      setErroMic('Escolha um arquivo de áudio (mp3, m4a, ogg, wav ou webm).')
+      return
+    }
+    if (arquivo.size > MAX_ARQUIVO_MB * 1024 * 1024) {
+      setErroMic(`O arquivo passa de ${MAX_ARQUIVO_MB} MB.`)
+      return
+    }
+    setAudio(arquivo)
   }
 
   const gravar = async () => {
@@ -240,11 +257,17 @@ export default function Registrar() {
           <button className="btn-mic gravando" onClick={parar} aria-label="Parar gravação"><span className="quadrado" /></button>
         )}
         <strong className="gravador-titulo">
-          {gravando ? `Gravando… ${segundos}s / ${MAX_SEGUNDOS}s` : audio ? 'Relato gravado' : 'Toque e conte como foi a visita'}
+          {gravando ? `Gravando… ${segundos}s / ${MAX_SEGUNDOS}s` : audio ? (audio instanceof File ? `Arquivo: ${audio.name}` : 'Relato gravado') : 'Toque e conte como foi a visita'}
         </strong>
         <span className="sub">
           {gravando ? 'Toque de novo para parar.' : `Até ${MAX_SEGUNDOS} segundos. Fale livremente sobre o paciente, sintomas e observações.`}
         </span>
+        {!gravando && (
+          <label className="btn-arquivo">
+            <input type="file" accept="audio/*" onChange={escolherArquivo} disabled={enviando} hidden />
+            Enviar arquivo de áudio
+          </label>
+        )}
         {erroMic && (
           <p className="erro">
             {erroMic}{' '}
@@ -254,7 +277,7 @@ export default function Registrar() {
         {audio && !gravando && (
           <div className="audio-gravado">
             <audio controls src={URL.createObjectURL(audio)} />
-            <button onClick={() => setAudio(null)}>Apagar gravação</button>
+            <button onClick={() => setAudio(null)}>{audio instanceof File ? 'Remover arquivo' : 'Apagar gravação'}</button>
           </div>
         )}
       </div>

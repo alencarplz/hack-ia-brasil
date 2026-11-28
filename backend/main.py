@@ -53,7 +53,7 @@ from territorio import radar as calcular_radar  # noqa: E402
 
 MAX_AUDIO_BYTES = 10 * 1024 * 1024
 MAX_RELATO_CHARS = 5000
-MIMES_AUDIO = {"audio/webm", "audio/ogg", "audio/mpeg", "audio/mp4", "audio/wav", "audio/x-wav", "audio/aac", "audio/flac"}
+MIMES_AUDIO = {"audio/webm", "audio/ogg", "audio/mpeg", "audio/mp4", "audio/wav", "audio/x-wav", "audio/aac", "audio/flac", "audio/x-m4a", "audio/m4a", "audio/mp3", "audio/x-flac", "audio/3gpp", "audio/amr"}
 qualquer_perfil = exigir("acs", "ubs")
 contas()  # falha ao iniciar se USUARIOS estiver mal formatado
 
