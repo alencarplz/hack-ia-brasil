@@ -60,6 +60,8 @@ export interface VisitaRegistro {
   origem_relato?: 'texto' | 'audio' | 'audio_e_texto'
   audio?: RegistroAudio | null
   ficha_por?: string | null
+  editada_em?: string | null
+  editada_por?: string | null
 }
 
 export interface RegistroAudio {
@@ -145,6 +147,18 @@ export const STATUS_LABEL: Record<Status, string> = {
   pendente: 'Pendente',
   revisado: 'Revisado',
   encaminhado: 'Encaminhado',
+}
+
+export const MICROAREAS = ['Japuíba', 'Frade', 'Parque Mambucaba'] as const
+
+export interface VisitaEdicao {
+  relato: string
+  mobilidade: string
+  sintomas: string[]
+  adesao_medicacao: string
+  necessidade_relatada: string
+  proximo_acompanhamento: string
+  resumo: string
 }
 
 export const CAMPO_LABEL: Record<string, string> = {

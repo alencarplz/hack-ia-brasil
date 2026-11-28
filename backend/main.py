@@ -17,8 +17,9 @@ if hasattr(time, "tzset"):
     time.tzset()
 
 from comparacao import comparar_visitas  # noqa: E402
-from ia import AudioInvalido, estruturar_relato, transcricao_local  # noqa: E402
+from ia import NAO_INFORMADO, AudioInvalido, anonimizar, estruturar_relato, normalizar_ficha, transcricao_local  # noqa: E402
 from schemas import (  # noqa: E402
+    VisitaEdicao,
     ContextoMunicipal,
     ORDEM_PRIORIDADE,
     ItemBuscaAtiva,
@@ -335,6 +336,46 @@ def obter_visita(visita_id: str, usuario: Optional[Usuario] = Depends(qualquer_p
     db = load_db()
     visita = db["visitas"][_index_visita(db, visita_id)]
     auditar(usuario, "ver_visita", visita_id)
+    return visita
+
+
+@app.patch("/visitas/{visita_id}", response_model=VisitaRegistro)
+def editar_visita(visita_id: str, body: VisitaEdicao, usuario: Optional[Usuario] = Depends(qualquer_perfil)):
+    with db_lock:
+        db = load_db()
+        i = _index_visita(db, visita_id)
+        visita = VisitaRegistro(**db["visitas"][i])
+        if visita.status != "pendente":
+            raise HTTPException(409, "A UBS já validou esta visita; ela não pode mais ser editada")
+        paciente = _get_paciente(db, visita.paciente_id)
+        nomes = [paciente.nome_ficticio]
+        texto = lambda v: anonimizar(v.strip(), nomes) or NAO_INFORMADO
+        relato = anonimizar(body.relato.strip(), nomes)
+        ficha = normalizar_ficha(visita.ficha.model_copy(update={
+            "mobilidade": texto(body.mobilidade),
+            "sintomas": [anonimizar(s.strip(), nomes) for s in body.sintomas if s.strip()],
+            "adesao_medicacao": texto(body.adesao_medicacao),
+            "necessidade_relatada": texto(body.necessidade_relatada),
+            "proximo_acompanhamento": texto(body.proximo_acompanhamento),
+            "resumo": anonimizar(body.resumo.strip(), nomes),
+        }))
+        alertas = detectar_sinais(relato, ficha, paciente)
+        anterior = next((v for v in _visitas_do_paciente(db, visita.paciente_id) if v.data <= visita.data and v.id != visita.id), None)
+        comparacao, alertas_comp = comparar_visitas(ficha, anterior)
+        alertas += alertas_comp
+        visita = visita.model_copy(update={
+            "relato_original": relato,
+            "ficha": ficha,
+            "alertas": alertas,
+            "prioridade": calcular_prioridade(alertas),
+            "comparacao": comparacao,
+            "editada_em": _agora(),
+            "editada_por": usuario.nome if usuario else "ACS",
+        })
+        db["visitas"][i] = visita.model_dump()
+        _recomparar_seguinte(db, visita)
+        save_db(db)
+    auditar(usuario, "editar_visita", visita_id)
     return visita
 
 

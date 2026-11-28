@@ -122,7 +122,7 @@ def _com_retry(fn):
         return fn()
 
 
-def _normalizar_ficha(ficha: FichaIA) -> FichaIA:
+def normalizar_ficha(ficha: FichaIA) -> FichaIA:
     ausentes = [
         c for c in CAMPOS_OPCIONAIS
         if (c == "sintomas" and not ficha.sintomas) or (c != "sintomas" and normalizar(getattr(ficha, c)) == normalizar(NAO_INFORMADO))
@@ -214,7 +214,7 @@ def estruturar_texto(relato: str) -> FichaIA:
             temperature=0,
         ),
     ))
-    return _normalizar_ficha(FichaIA.model_validate_json(resp.text))
+    return normalizar_ficha(FichaIA.model_validate_json(resp.text))
 
 
 def ficha_falha() -> FichaIA:
@@ -250,7 +250,7 @@ def estruturar_mock(relato: str) -> FichaIA:
         resumo=f"[modo simulado] {relato[:180]} Pendente de revisão profissional.",
         campos_ausentes=[],
     )
-    return _normalizar_ficha(ficha)
+    return normalizar_ficha(ficha)
 
 
 def estruturar_relato(

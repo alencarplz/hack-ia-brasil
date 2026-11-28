@@ -1,4 +1,4 @@
-import type { ContextoMunicipal, ItemBuscaAtiva, ResumoObservatorio, MicroareaRadar, Paciente, PacienteNovo, Sessao, Tarefa, Usuario, Prioridade, Status, ValidacaoInput, VisitaFila, VisitaRegistro } from './types'
+import type { ContextoMunicipal, ItemBuscaAtiva, ResumoObservatorio, MicroareaRadar, Paciente, PacienteNovo, Sessao, Tarefa, Usuario, Prioridade, Status, ValidacaoInput, VisitaEdicao, VisitaFila, VisitaRegistro } from './types'
 
 const API_URL = import.meta.env.VITE_API_URL ?? '/api'
 
@@ -56,6 +56,8 @@ export const api = {
   observatorio: () => req<ResumoObservatorio>('/observatorio'),
   contextoMunicipal: (id: string) => req<ContextoMunicipal[]>(`/visitas/${id}/contexto-municipal`),
   criarVisita: (form: FormData) => req<VisitaRegistro>('/visitas', { method: 'POST', body: form }),
+  editarVisita: (id: string, body: VisitaEdicao) =>
+    req<VisitaRegistro>(`/visitas/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   validar: (id: string, body: ValidacaoInput) =>
     req<VisitaRegistro>(`/visitas/${id}/validacao`, {
       method: 'PATCH',

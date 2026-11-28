@@ -309,3 +309,26 @@ mark { background: var(--ambar-claro); color: inherit; padding: 0 .15rem; border
   .alternar::before, .form-paciente, .registro-audio { transition: none; }
   .etapas-audio li.ativa::before { animation: none; }
 }
+
+/* Resumo da visita e edição do registro */
+.resumo-visita { display: grid; gap: .8rem; }
+.resumo-visita h2 { margin: .2rem 0 0; font-size: 1rem; }
+.resumo-visita-topo { display: flex; align-items: center; gap: .75rem; }
+.resumo-visita-topo > div { flex: 1; min-width: 0; }
+.transcricao { margin: 0; font-size: .88rem; background: var(--nevoa-2); border-radius: 10px; padding: .6rem .75rem; }
+.colhido-alertas { list-style: none; padding: 0; margin: 0; display: grid; gap: .35rem; font-size: .88rem; }
+.editar-visita { display: grid; gap: .7rem; transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
+.editar-visita label { margin: 0; }
+.editar-visita input, .editar-visita textarea { width: 100%; }
+.editar-campos { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem 1rem; }
+.editar-campos label:first-child { grid-column: 1 / -1; }
+.editar-acoes { display: flex; flex-wrap: wrap; gap: .5rem; }
+.editar-acoes .btn-primario { width: auto; }
+.titulo-acao { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.titulo-acao h2 { margin: 0; }
+.titulo-acao button { font-size: .8rem; padding: .35rem .8rem; }
+.painel .editar-visita { margin: .6rem 0 1rem; padding: .9rem; background: var(--nevoa-2); border-radius: 14px; }
+@starting-style { .editar-visita, .resumo-visita { opacity: 0; transform: translateY(6px); } }
+.resumo-visita { transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out); }
+@media (max-width: 560px) { .editar-campos { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .editar-visita, .resumo-visita { transition: none; } }

@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, formatarData } from '../api'
 import { CACHE_PACIENTES, descartar, donoAtual, eDoDono, enviarVisita, falhaTemporaria, guardar, novoIdLocal, sincronizar, useFilaOffline, type EnvioPendente } from '../filaOffline'
-import type { Paciente, PacienteNovo, Tarefa } from '../types'
-import { Avatar, IconeMic } from '../components'
+import type { Paciente, PacienteNovo, Tarefa, VisitaRegistro } from '../types'
+import { MICROAREAS } from '../types'
+import { Avatar, BadgePrioridade, EditarVisita, IconeMic, ResumoColhido } from '../components'
 
 const MAX_SEGUNDOS = 60
 const MAX_ARQUIVO_MB = 10
@@ -53,6 +54,8 @@ export default function Registrar() {
   const [erroMic, setErroMic] = useState('')
   const [segundos, setSegundos] = useState(0)
   const [enviando, setEnviando] = useState(false)
+  const [resultado, setResultado] = useState<VisitaRegistro | null>(null)
+  const [editando, setEditando] = useState(false)
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
   const [corrigindo, setCorrigindo] = useState<EnvioPendente | null>(null)
@@ -64,7 +67,6 @@ export default function Registrar() {
   const seletorArquivo = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
   const pacienteSel = pacientes.find((p) => p.id === pacienteId)
-  const microareas = [...new Set(pacientes.map((p) => p.microarea))].sort()
   useEffect(() => setDuracaoAudio(null), [audio])
 
   useEffect(() => () => {
@@ -240,7 +242,12 @@ export default function Registrar() {
     try {
       const visita = await enviarVisita(envio)
       await descartar(envio.id_local)
-      navigate(`/visitas/${visita.id}`)
+      setTexto('')
+      setAudio(null)
+      setEnviando(false)
+      setEditando(false)
+      setResultado(visita)
+      window.scrollTo({ top: 0 })
     } catch (e) {
       if (falhaTemporaria(e)) {
         ficouNaFila('O servidor não respondeu: a visita ficou guardada no aparelho e será reenviada automaticamente.')
@@ -264,6 +271,45 @@ export default function Registrar() {
   const tentarDeNovo = async (e: EnvioPendente) => {
     await guardar({ ...e, erro: undefined })
     sincronizar()
+  }
+
+  if (resultado) {
+    const nome = pacientes.find((p) => p.id === resultado.paciente_id)?.nome_ficticio ?? resultado.paciente_id
+    return (
+      <section className="registrar">
+        <h1>Visita recebida pela UBS</h1>
+        <div className="painel resumo-visita">
+          <div className="resumo-visita-topo">
+            <Avatar nome={nome} p={resultado.prioridade} />
+            <div>
+              <strong>{nome}</strong>
+              <div className="sub">
+                {resultado.audio ? `Relato por ${resultado.audio.origem === 'arquivo' ? 'arquivo de áudio' : 'gravação'}${resultado.audio.transcrito_por ? `, transcrito por ${resultado.audio.transcrito_por}` : ''}` : 'Relato digitado'}
+                {resultado.editada_em && ` · editado por ${resultado.editada_por ?? 'ACS'}`}
+              </div>
+            </div>
+            <BadgePrioridade p={resultado.prioridade} />
+          </div>
+          {editando ? (
+            <EditarVisita visita={resultado} onSalvo={(v) => { setResultado(v); setEditando(false) }} onCancelar={() => setEditando(false)} />
+          ) : (
+            <>
+              <h2>O que foi colhido</h2>
+              {resultado.audio?.transcricao && (
+                <p className="transcricao"><b>Transcrição do áudio:</b> {resultado.audio.transcricao}</p>
+              )}
+              <ResumoColhido visita={resultado} />
+              <p className="sub">A IA sugere, a equipe valida. Confira e corrija antes da UBS revisar.</p>
+              <div className="editar-acoes">
+                {resultado.status === 'pendente' && <button className="btn-primario" onClick={() => setEditando(true)}>Editar registro</button>}
+                <button onClick={() => navigate(`/visitas/${resultado.id}`)}>Ver ficha completa</button>
+                <button onClick={() => setResultado(null)}>Registrar outra visita</button>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+    )
   }
 
   return (
@@ -302,7 +348,7 @@ export default function Registrar() {
             Microárea
             <select value={novo.microarea} onChange={(e) => setNovo({ ...novo, microarea: e.target.value })}>
               <option value="">Escolha</option>
-              {microareas.map((m) => <option key={m} value={m}>{m}</option>)}
+              {MICROAREAS.map((m) => <option key={m} value={m}>{m}</option>)}
             </select>
           </label>
           <label className="largo">

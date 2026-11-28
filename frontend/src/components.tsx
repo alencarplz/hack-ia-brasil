@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react'
-import type { IndicadorMunicipal, Prioridade, Status, StatusTarefa } from './types'
-import { PRIORIDADE_LABEL, STATUS_LABEL, TAREFA_LABEL } from './types'
+import { useState, type ReactNode } from 'react'
+import { api } from './api'
+import type { IndicadorMunicipal, Prioridade, Status, StatusTarefa, VisitaRegistro } from './types'
+import { CAMPO_LABEL, PRIORIDADE_LABEL, STATUS_LABEL, TAREFA_LABEL } from './types'
 
 export function BadgePrioridade({ p }: { p: Prioridade }) {
   return <span className={`badge p-${p}`}>{PRIORIDADE_LABEL[p]}</span>
@@ -79,5 +80,91 @@ export function IndicadorCard({ i, municipio, capital, extra }: { i: IndicadorMu
       {extra}
       <span className="indicador-fonte">{i.fonte}, {i.ano}</span>
     </div>
+  )
+}
+
+const NAO_INFORMADO = 'não informado'
+const limpo = (v: string) => (v === NAO_INFORMADO ? '' : v)
+
+export function EditarVisita({ visita, onSalvo, onCancelar }: { visita: VisitaRegistro; onSalvo: (v: VisitaRegistro) => void; onCancelar: () => void }) {
+  const f = visita.ficha
+  const [form, setForm] = useState({
+    relato: visita.relato_original,
+    mobilidade: limpo(f.mobilidade),
+    sintomas: f.sintomas.join(', '),
+    adesao_medicacao: limpo(f.adesao_medicacao),
+    necessidade_relatada: limpo(f.necessidade_relatada),
+    proximo_acompanhamento: limpo(f.proximo_acompanhamento),
+    resumo: f.resumo,
+  })
+  const [salvando, setSalvando] = useState(false)
+  const [erro, setErro] = useState('')
+  const campo = (k: keyof typeof form, label: string) => (
+    <label key={k}>
+      {label}
+      <input value={form[k]} maxLength={300} onChange={(e) => setForm({ ...form, [k]: e.target.value })} placeholder={NAO_INFORMADO} />
+    </label>
+  )
+  const salvar = async () => {
+    if (!form.relato.trim()) { setErro('O relato não pode ficar vazio.'); return }
+    setSalvando(true)
+    setErro('')
+    try {
+      onSalvo(await api.editarVisita(visita.id, { ...form, sintomas: form.sintomas.split(/[,;\n]/).map((s) => s.trim()).filter(Boolean) }))
+    } catch (e) {
+      setErro((e as Error).message)
+      setSalvando(false)
+    }
+  }
+  return (
+    <div className="editar-visita">
+      <label>
+        O que foi relatado
+        <textarea rows={5} maxLength={5000} value={form.relato} onChange={(e) => setForm({ ...form, relato: e.target.value })} />
+      </label>
+      <div className="editar-campos">
+        {campo('sintomas', `${CAMPO_LABEL.sintomas} (separe por vírgula)`)}
+        {campo('adesao_medicacao', CAMPO_LABEL.adesao_medicacao)}
+        {campo('mobilidade', CAMPO_LABEL.mobilidade)}
+        {campo('necessidade_relatada', CAMPO_LABEL.necessidade_relatada)}
+        {campo('proximo_acompanhamento', CAMPO_LABEL.proximo_acompanhamento)}
+      </div>
+      <label>
+        Resumo
+        <textarea rows={3} maxLength={1000} value={form.resumo} onChange={(e) => setForm({ ...form, resumo: e.target.value })} />
+      </label>
+      <p className="sub">Ao salvar, os alertas e a prioridade são recalculados. Depois que a UBS valida, a visita não pode mais ser editada.</p>
+      {erro && <p className="erro">{erro}</p>}
+      <div className="editar-acoes">
+        <button className="btn-primario" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar alterações'}</button>
+        <button onClick={onCancelar} disabled={salvando}>Cancelar</button>
+      </div>
+    </div>
+  )
+}
+
+export function ResumoColhido({ visita }: { visita: VisitaRegistro }) {
+  const f = visita.ficha
+  const itens: [string, string][] = [
+    [CAMPO_LABEL.sintomas, f.sintomas.join(', ') || NAO_INFORMADO],
+    [CAMPO_LABEL.adesao_medicacao, f.adesao_medicacao],
+    [CAMPO_LABEL.mobilidade, f.mobilidade],
+    [CAMPO_LABEL.necessidade_relatada, f.necessidade_relatada],
+    [CAMPO_LABEL.proximo_acompanhamento, f.proximo_acompanhamento],
+  ]
+  return (
+    <>
+      <p className="resumo-ia"><strong>Resumo:</strong> {f.resumo}</p>
+      <dl className="ficha">
+        {itens.map(([l, v]) => (
+          <div key={l}><dt>{l}</dt><dd>{v === NAO_INFORMADO ? <em className="ausente">{NAO_INFORMADO}</em> : v}</dd></div>
+        ))}
+      </dl>
+      {visita.alertas.length > 0 && (
+        <ul className="colhido-alertas">
+          {visita.alertas.map((a, i) => <li key={i}><BadgePrioridade p={a.categoria} /> {a.motivo}</li>)}
+        </ul>
+      )}
+    </>
   )
 }

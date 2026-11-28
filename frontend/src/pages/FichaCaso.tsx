@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, formatarData } from '../api'
-import { Avatar, BadgePrioridade, BadgeStatus, BadgeTarefa, IconeMic, IndicadorCard } from '../components'
+import { Avatar, BadgePrioridade, BadgeStatus, BadgeTarefa, EditarVisita, IconeMic, IndicadorCard } from '../components'
 import type { Alerta, ContextoMunicipal, Paciente, Prioridade, Status, Tarefa, Usuario, ValidacaoInput, VisitaRegistro } from '../types'
 import { CAMPO_LABEL, PRIORIDADE_LABEL, STATUS_LABEL } from '../types'
 
@@ -37,6 +37,7 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
   const [tarefas, setTarefas] = useState<Tarefa[]>([])
   const [novasTarefas, setNovasTarefas] = useState('')
   const [contexto, setContexto] = useState<ContextoMunicipal[]>([])
+  const [editando, setEditando] = useState(false)
   const [form, setForm] = useState<ValidacaoInput>({
     revisor: usuario?.nome ?? '', status: 'revisado', prioridade_final: 'acompanhamento', conduta: '', observacao: '',
   })
@@ -102,7 +103,18 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
       <div className="grade">
         <div className="coluna">
           <div className="painel">
-            <h2>Relato original do ACS</h2>
+            <div className="titulo-acao">
+              <h2>Relato original do ACS</h2>
+              {visita.status === 'pendente' && !editando && <button onClick={() => setEditando(true)}>Editar registro</button>}
+            </div>
+            {visita.editada_em && <p className="sub">Editado por {visita.editada_por ?? 'ACS'} em {formatarData(visita.editada_em)}</p>}
+            {editando && (
+              <EditarVisita
+                visita={visita}
+                onSalvo={(v) => { setVisita(v); setEditando(false); api.contextoMunicipal(v.id).then(setContexto).catch(() => setContexto([])) }}
+                onCancelar={() => setEditando(false)}
+              />
+            )}
             {visita.audio ? (
               <div className="registro-audio">
                 <span className="registro-audio-icone"><IconeMic /></span>
