@@ -502,6 +502,7 @@ _CONDICOES_FALA = {
     "gestante": ("gravida", "gestante", "gestacao", "gravidez"),
     "acamado": ("acamad",),
 }
+_FAMILIAR = r"(?i)\b(?:filh[oa]s?|net[oa]s?|bisnet[oa]s?|m[aã]e|pai|marido|esposa|mulher|irm[aã]o?s?|vizinh[oa]s?|sobrinh[oa]s?|genro|nora|cuidador[a]?|beb[eê])\b"
 _PARENTE_DE = (
     r"(?i:\b(filh[oa]|net[oa]|m[aã]e|pai|marido|esposa|mulher|irm[aã]o?|vizinh[oa]|sobrinh[oa]|genro|nora|cuidador[a]?)"
     r"\s+d[aeo]\s*)$"
@@ -551,6 +552,7 @@ def extrair_paciente(texto: str) -> DadosPaciente:
     citados.sort()
     nome = citados[0] if len({c[3] for c in citados}) == 1 else None
     perto_do_nome = re.split(r"[.!?;]", texto[nome[1]:])[0][:60] if nome else ""
+    perto_do_nome = re.split(_FAMILIAR, perto_do_nome)[0]  # "Dona Maria e o neto de 8 anos": 8 é do neto
     idade = next((
         int(m.group(2)) for m in re.finditer(r"(?i:\b(h[aá]|faz|desde|por|durante)\s+)?\b(\d{1,3})\s*anos\b", perto_do_nome)
         if not m.group(1) and int(m.group(2)) <= 120
