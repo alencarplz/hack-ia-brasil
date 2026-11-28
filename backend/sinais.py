@@ -32,6 +32,7 @@ REGRAS_SOCIAIS: list[dict] = [
 
 NEGACAO = re.compile(r"\b(nega|negou|negando|sem|nao (tem|teve|sente|sentiu|apresenta|relata))\b[^,;]{0,30}$")
 NEGACAO_NECESSIDADE = re.compile(r"\b(nega|negou|negando|nao (precisa|precisou|necessita|relata|relatou))\b[^,;]{0,30}$|\bnao $")
+NEGACAO_SOCIAL = re.compile(r"\b(nega|negou|nao)( (esta|estao|ta|anda|tem|ha|sente))?\s*$")
 MOTIVOS_NECESSIDADE = {"relato de dificuldade com medicação", "necessidade de insumo/curativo", "dificuldade de acesso ao serviço"}
 
 SINAIS_GESTANTE = [r"dor de cabeca forte", r"inchac", r"perda de liquido", r"sangr", r"nao sente o bebe mexer"]
@@ -72,7 +73,7 @@ def detectar_sinais(relato: str, ficha: FichaIA, paciente: Paciente) -> list[Ale
             alertas.append(Alerta(categoria=regra["categoria"], motivo=regra["motivo"], trecho=trecho, origem="regra"))
 
     for regra in REGRAS_SOCIAIS:
-        trecho = _primeiro_trecho(frases, regra["padroes"], NEGACAO_NECESSIDADE)
+        trecho = _primeiro_trecho(frases, regra["padroes"], NEGACAO_SOCIAL)
         if trecho:
             alertas.append(Alerta(categoria="atencao", motivo=regra["motivo"], trecho=trecho, origem="social"))
 
