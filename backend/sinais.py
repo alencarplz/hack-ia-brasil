@@ -24,7 +24,7 @@ REGRAS: list[dict] = [
 
 # Determinantes sociais: não são clínicos; sugerem que a equipe avalie acionar a rede (CRAS/assistência social).
 REGRAS_SOCIAIS: list[dict] = [
-    {"motivo": "necessidade social: insegurança alimentar", "padroes": [r"falta(ndo)? (de )?comida", r"sem comida", r"passando fome", r"nao tem (o )?que comer", r"\bfome\b"]},
+    {"motivo": "necessidade social: insegurança alimentar", "padroes": [r"falta(ndo)? (de )?comida", r"sem comida", r"passando fome", r"nao tem (o )?que comer", r"\bpassa(m|ndo)? fome"]},
     {"motivo": "necessidade social: cuidador sem apoio", "padroes": [r"cuida sozinh", r"sem ninguem (para|pra) ajudar", r"cuidador(a)?\b.{0,20}cansad", r"sobrecarregad"]},
     {"motivo": "necessidade social: dificuldade de transporte", "padroes": [r"(sem|nao tem) dinheiro (para|pra) (o |a )?(onibus|passagem|transporte)", r"sem transporte", r"nao tem como ir"]},
     {"motivo": "necessidade social: condição de moradia", "padroes": [r"sem agua", r"sem luz", r"casa (alagou|alagada)", r"despej"]},
