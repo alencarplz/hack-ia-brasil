@@ -5,8 +5,9 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
+    allowedHosts: (process.env.VITE_ALLOWED_HOSTS ?? '').split(',').filter(Boolean),
     proxy: {
-      '/api': { target: 'http://localhost:8000', rewrite: (p) => p.replace(/^\/api/, '') },
+      '/api': { target: process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:8000', rewrite: (p) => p.replace(/^\/api/, '') },
     },
   },
 })

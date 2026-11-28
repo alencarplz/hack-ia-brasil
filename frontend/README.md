@@ -1,6 +1,6 @@
 # Frontend: Copiloto de Visita Domiciliar ACS
 
-React + Vite + TypeScript. Usa a API do backend em `VITE_API_URL` (padrão `http://localhost:8000`).
+React + Vite + TypeScript. Usa a API do backend em `VITE_API_URL` (padrão `/api`, via proxy do Vite para `http://localhost:8000`).
 
 ```bash
 cd frontend

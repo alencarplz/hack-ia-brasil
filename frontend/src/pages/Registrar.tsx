@@ -1,9 +1,33 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { api } from '../api'
-import type { Paciente } from '../types'
+import { Link, useNavigate } from 'react-router-dom'
+import { api, formatarData } from '../api'
+import { CACHE_PACIENTES, descartar, donoAtual, eDoDono, enviarVisita, falhaTemporaria, guardar, novoIdLocal, sincronizar, useFilaOffline, type EnvioPendente } from '../filaOffline'
+import type { Paciente, Tarefa } from '../types'
 
 const MAX_SEGUNDOS = 60
+
+const emJanelaIncorporada = () => {
+  try {
+    return window.self !== window.top
+  } catch {
+    return true
+  }
+}
+
+function motivoMicrofone(e: unknown): string {
+  const nome = (e as DOMException | undefined)?.name
+  if (!window.isSecureContext) return 'O microfone só funciona em endereço HTTPS ou localhost.'
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') return 'Este navegador não grava áudio. Use o Chrome ou o campo de texto.'
+  if (nome === 'NotAllowedError' || nome === 'SecurityError') {
+    return emJanelaIncorporada()
+      ? 'Esta janela incorporada bloqueia o microfone. Abra o app numa aba própria.'
+      : 'Permissão do microfone negada. Clique no cadeado ao lado do endereço, permita o microfone e tente de novo.'
+  }
+  if (nome === 'NotFoundError') return 'Nenhum microfone encontrado neste aparelho.'
+  if (nome === 'NotReadableError') return 'O microfone está em uso por outro aplicativo. Feche-o e tente de novo.'
+  return 'Não foi possível acessar o microfone. Use o campo de texto.'
+}
+const MAX_RELATO = 5000
 
 export default function Registrar() {
   const [pacientes, setPacientes] = useState<Paciente[]>([])
@@ -11,23 +35,62 @@ export default function Registrar() {
   const [texto, setTexto] = useState('')
   const [audio, setAudio] = useState<Blob | null>(null)
   const [gravando, setGravando] = useState(false)
+  const [erroMic, setErroMic] = useState('')
   const [segundos, setSegundos] = useState(0)
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState('')
+  const [aviso, setAviso] = useState('')
+  const [corrigindo, setCorrigindo] = useState<EnvioPendente | null>(null)
+  const { pendentes, recebidas, online } = useFilaOffline()
+  const [tarefas, setTarefas] = useState<Tarefa[]>([])
+  const [obs, setObs] = useState<Record<string, string>>({})
   const recorder = useRef<MediaRecorder | null>(null)
   const timer = useRef<number | undefined>(undefined)
   const navigate = useNavigate()
 
+  useEffect(() => () => {
+    window.clearInterval(timer.current)
+    if (recorder.current?.state === 'recording') recorder.current.stop()
+  }, [])
+
   useEffect(() => {
-    api.pacientes().then((ps) => {
+    const usar = (ps: Paciente[]) => {
       setPacientes(ps)
       if (ps[0]) setPacienteId(ps[0].id)
-    }).catch((e) => setErro(e.message))
+    }
+    api.pacientes().then((ps) => {
+      localStorage.setItem(CACHE_PACIENTES, JSON.stringify(ps))
+      usar(ps)
+    }).catch((e) => {
+      const cache = localStorage.getItem(CACHE_PACIENTES)
+      if (cache) usar(JSON.parse(cache))
+      else setErro(e.message)
+    })
     return () => {
       window.clearInterval(timer.current)
       if (recorder.current?.state === 'recording') recorder.current.stop()
     }
   }, [])
+
+  useEffect(() => {
+    setTarefas([])
+    if (!pacienteId) return
+    let atual = true
+    api.tarefas(pacienteId)
+      .then((ts) => atual && setTarefas(ts.filter((t) => t.status !== 'feita')))
+      .catch(() => {})
+    return () => { atual = false }
+  }, [pacienteId])
+
+  const concluir = async (t: Tarefa, status: 'feita' | 'nao_feita') => {
+    try {
+      const nova = await api.concluirTarefa(t.id, status, obs[t.id] ?? '')
+      setObs(({ [t.id]: _, ...resto }) => resto)
+      setTarefas((ts) => (status === 'feita' ? ts.filter((x) => x.id !== t.id) : ts.map((x) => (x.id === t.id ? nova : x))))
+    } catch (e) {
+      setErro((e as Error).message)
+    }
+  }
 
   const parar = () => {
     recorder.current?.stop()
@@ -37,7 +100,9 @@ export default function Registrar() {
 
   const gravar = async () => {
     setErro('')
+    setErroMic('')
     try {
+      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error('sem suporte')
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       const rec = new MediaRecorder(stream)
       const partes: Blob[] = []
@@ -57,8 +122,8 @@ export default function Registrar() {
           return s + 1
         })
       }, 1000)
-    } catch {
-      setErro('Não foi possível acessar o microfone. Use o campo de texto.')
+    } catch (e) {
+      setErroMic(motivoMicrofone(e))
     }
   }
 
@@ -67,19 +132,66 @@ export default function Registrar() {
       setErro('Grave um áudio ou digite o relato.')
       return
     }
+    if (texto.trim().length > MAX_RELATO) {
+      setErro(`Encurte o relato para até ${MAX_RELATO} caracteres.`)
+      return
+    }
     setEnviando(true)
     setErro('')
-    const form = new FormData()
-    form.append('paciente_id', pacienteId)
-    if (texto.trim()) form.append('relato_texto', texto.trim())
-    if (audio) form.append('audio', audio, 'relato.webm')
+    setAviso('')
+    const envio: EnvioPendente = {
+      id_local: corrigindo?.id_local ?? novoIdLocal(),
+      paciente_id: pacienteId,
+      paciente_nome: pacientes.find((p) => p.id === pacienteId)?.nome_ficticio ?? pacienteId,
+      texto: texto.trim(),
+      audio,
+      registrada_em: corrigindo?.registrada_em ?? new Date().toISOString(),
+      dono: donoAtual(),
+    }
     try {
-      const visita = await api.criarVisita(form)
+      await guardar(envio)
+    } catch {
+      setErro('Não foi possível guardar a visita no aparelho.')
+      setEnviando(false)
+      return
+    }
+    setCorrigindo(null)
+    const ficouNaFila = (msg: string) => {
+      setTexto('')
+      setAudio(null)
+      setEnviando(false)
+      setAviso(msg)
+    }
+    if (!navigator.onLine) {
+      ficouNaFila('Sem internet: a visita ficou guardada no aparelho e será enviada sozinha quando a conexão voltar.')
+      return
+    }
+    try {
+      const visita = await enviarVisita(envio)
+      await descartar(envio.id_local)
       navigate(`/visitas/${visita.id}`)
     } catch (e) {
-      setErro((e as Error).message)
-      setEnviando(false)
+      if (falhaTemporaria(e)) {
+        ficouNaFila('O servidor não respondeu: a visita ficou guardada no aparelho e será reenviada automaticamente.')
+      } else {
+        await descartar(envio.id_local)
+        setErro((e as Error).message)
+        setEnviando(false)
+      }
     }
+  }
+
+  const corrigir = async (e: EnvioPendente) => {
+    setPacienteId(e.paciente_id)
+    setTexto(e.texto)
+    setAudio(e.audio)
+    setErro('')
+    setCorrigindo(e)
+  }
+
+  const tentarDeNovo = async (e: EnvioPendente) => {
+    await guardar({ ...e, erro: undefined })
+    sincronizar()
   }
 
   return (
@@ -94,30 +206,113 @@ export default function Registrar() {
         </select>
       </label>
 
+      {tarefas.length > 0 && (
+        <div className="pedidos-ubs">
+          <h2>Pedidos da UBS para esta visita</h2>
+          <ul className="tarefas">
+            {tarefas.map((t) => (
+              <li key={t.id}>
+                <strong>{t.descricao}</strong>
+                <div className="sub">
+                  {t.criada_por}, {formatarData(t.criada_em)}
+                  {t.status === 'nao_feita' && ` · não foi possível${t.observacao ? `: ${t.observacao}` : ''}`}
+                </div>
+                <div className="tarefa-acoes">
+                  <input placeholder="Observação (opcional)" value={obs[t.id] ?? ''} onChange={(e) => setObs({ ...obs, [t.id]: e.target.value })} />
+                  <button className="btn-feita" onClick={() => concluir(t, 'feita')}>Feito</button>
+                  {t.status === 'aberta' && <button className="btn-nao-feita" onClick={() => concluir(t, 'nao_feita')}>Não foi possível</button>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="gravador">
         {!gravando ? (
           <button className="btn-gravar" onClick={gravar} disabled={enviando}>● Gravar relato</button>
         ) : (
           <button className="btn-parar" onClick={parar}>■ Parar ({segundos}s / {MAX_SEGUNDOS}s)</button>
         )}
-        {audio && !gravando && <audio controls src={URL.createObjectURL(audio)} />}
+        {erroMic && (
+          <p className="erro">
+            {erroMic}{' '}
+            {emJanelaIncorporada() && <a href={window.location.href} target="_blank" rel="noopener noreferrer">Abrir em nova aba</a>}
+          </p>
+        )}
+        {audio && !gravando && (
+          <div className="audio-gravado">
+            <audio controls src={URL.createObjectURL(audio)} />
+            <button onClick={() => setAudio(null)}>Apagar gravação</button>
+          </div>
+        )}
       </div>
 
       <label>
         ou digite o relato
         <textarea
           rows={5}
+          maxLength={MAX_RELATO}
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
           placeholder="Ex.: Visitei uma senhora acamada. Está com tontura desde ontem, disse que esqueceu alguns remédios..."
         />
       </label>
 
+      {corrigindo && (
+        <p className="aviso-fila">
+          Corrigindo a visita registrada em {formatarData(corrigindo.registrada_em)}; ela continua na fila até ser reenviada.{' '}
+          <button onClick={() => { setCorrigindo(null); setTexto(''); setAudio(null) }}>Cancelar correção</button>
+        </p>
+      )}
       {erro && <p className="erro">{erro}</p>}
+      {aviso && pendentes.some((p) => !p.erro && eDoDono(p)) && <p className="aviso-fila">{aviso}</p>}
 
       <button className="btn-primario" onClick={enviar} disabled={enviando || gravando}>
-        {enviando ? 'Organizando relato...' : 'Enviar para a UBS'}
+        {enviando ? 'Organizando relato...' : online ? 'Enviar para a UBS' : 'Guardar no aparelho'}
       </button>
+
+      {(pendentes.length > 0 || recebidas.length > 0) && (
+        <div className="fila-envio">
+          <h2>Fila de envio</h2>
+          {pendentes.length > 0 && (
+            <ul>
+              {pendentes.map((p) => !eDoDono(p) ? (
+                <li key={p.id_local}>
+                  <span className="estado">Visita de outra conta: será enviada quando ela entrar neste aparelho</span>
+                </li>
+              ) : (
+                <li key={p.id_local}>
+                  <strong>{p.paciente_nome}</strong>
+                  <span className="sub">{formatarData(p.registrada_em)} · {p.audio ? 'áudio' : 'texto'}</span>
+                  {p.erro ? (
+                    <>
+                      <span className="estado erro-envio">Não enviada: {p.erro}</span>
+                      <button onClick={() => corrigir(p)}>Corrigir</button>
+                      <button onClick={() => tentarDeNovo(p)}>Tentar de novo</button>
+                      <button onClick={() => descartar(p.id_local)}>Descartar</button>
+                    </>
+                  ) : (
+                    <span className="estado">{online ? 'Enviando…' : 'Aguardando conexão'}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {pendentes.some((p) => !p.erro && eDoDono(p)) && online && <button onClick={() => sincronizar()}>Enviar agora</button>}
+          {recebidas.length > 0 && (
+            <ul>
+              {recebidas.slice(0, 5).map((r) => (
+                <li key={r.id_local}>
+                  <span className="estado recebida">✓ Recebida pela UBS</span>
+                  <Link to={`/visitas/${r.visita_id}`}>{r.paciente_nome}</Link>
+                  <span className="sub">registrada {formatarData(r.registrada_em)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </section>
   )
 }

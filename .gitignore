@@ -226,3 +226,6 @@ __marimo__/
 node_modules/
 frontend/dist/
 backend/data/*.tmp
+backend/data/db.local.json
+backend/data/*.lock
+backend/data/*.jsonl

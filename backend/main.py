@@ -1,44 +1,102 @@
+import os
+import time
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Optional
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 load_dotenv()
+os.environ.setdefault("TZ", "America/Sao_Paulo")  # horas gravadas sem fuso = hora local da equipe
+if hasattr(time, "tzset"):
+    time.tzset()
 
 from comparacao import comparar_visitas  # noqa: E402
-from ia import estruturar_relato  # noqa: E402
+from ia import AudioInvalido, estruturar_relato, transcricao_local  # noqa: E402
 from schemas import (  # noqa: E402
     ORDEM_PRIORIDADE,
+    ItemBuscaAtiva,
+    MicroareaRadar,
     Paciente,
     Prioridade,
     RevisaoLog,
     Status,
+    Tarefa,
+    TarefaUpdate,
     ValidacaoInput,
     VisitaFila,
     VisitaRegistro,
 )
+from seguranca import (  # noqa: E402
+    COOKIE,
+    HEADER_CSRF,
+    Usuario,
+    abrir_sessao,
+    auditar,
+    conferir_senha,
+    contas,
+    exigir,
+    fechar_sessao,
+    limite_login,
+    limite_visitas,
+    login_obrigatorio,
+    sessoes,
+)
 from sinais import calcular_prioridade, detectar_sinais  # noqa: E402
 from storage import db_lock, load_db, save_db  # noqa: E402
+from territorio import busca_ativa as calcular_busca_ativa  # noqa: E402
+from territorio import radar as calcular_radar  # noqa: E402
 
 MAX_AUDIO_BYTES = 10 * 1024 * 1024
+MAX_RELATO_CHARS = 5000
+MIMES_AUDIO = {"audio/webm", "audio/ogg", "audio/mpeg", "audio/mp4", "audio/wav", "audio/x-wav", "audio/aac", "audio/flac"}
+qualquer_perfil = exigir("acs", "ubs")
+contas()  # falha ao iniciar se USUARIOS estiver mal formatado
 
 app = FastAPI(title="Copiloto de Visita Domiciliar ACS")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(","),
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH"],
+    allow_headers=["Content-Type", HEADER_CSRF],
 )
 
 
 def _agora() -> str:
     return datetime.now().isoformat(timespec="seconds")
+
+
+REGISTRO_OFFLINE_MAX_DIAS = 30
+
+
+def _data_registro(registrada_em: Optional[str]) -> str:
+    if not registrada_em:
+        return _agora()
+    try:
+        dt = datetime.fromisoformat(registrada_em.strip().replace("Z", "+00:00"))
+    except ValueError as e:
+        raise HTTPException(422, "registrada_em inválida") from e
+    if dt.tzinfo is not None:
+        dt = dt.astimezone().replace(tzinfo=None)
+    agora = datetime.now()
+    if dt > agora + timedelta(minutes=5) or dt < agora - timedelta(days=REGISTRO_OFFLINE_MAX_DIAS):
+        raise HTTPException(422, f"registrada_em deve estar nos últimos {REGISTRO_OFFLINE_MAX_DIAS} dias")
+    return dt.isoformat(timespec="seconds")
+
+
+def _visita_por_id_local(db: dict, paciente_id: str, id_local: Optional[str]) -> Optional[dict]:
+    if not id_local:
+        return None
+    v = next((v for v in db["visitas"] if v.get("id_local") == id_local), None)
+    if v is not None and v["paciente_id"] != paciente_id:
+        raise HTTPException(409, "id_local já usado para outro paciente")
+    return v
 
 
 def _get_paciente(db: dict, paciente_id: str) -> Paciente:
@@ -60,21 +118,66 @@ def _index_visita(db: dict, visita_id: str) -> int:
     raise HTTPException(404, "Visita não encontrada")
 
 
-@app.get("/pacientes", response_model=list[Paciente])
+class Sessao(BaseModel):
+    login_obrigatorio: bool
+    usuario: Optional[Usuario]
+
+
+class LoginInput(BaseModel):
+    login: str
+    senha: str
+
+
+_HASH_FALSO = "scrypt$" + "00" * 16 + "$" + "00" * 64
+
+
+@app.get("/sessao", response_model=Sessao)
+def sessao_atual(request: Request):
+    return Sessao(login_obrigatorio=login_obrigatorio(), usuario=sessoes.obter(request.cookies.get(COOKIE, "")))
+
+
+@app.post("/login", response_model=Usuario)
+def login(body: LoginInput, request: Request, response: Response):
+    if not login_obrigatorio():
+        raise HTTPException(400, "Login desativado: defina USUARIOS no .env")
+    limite_login.registrar(f"{request.client.host if request.client else '?'}:{body.login}")
+    conta = contas().get(body.login)
+    senha_ok = conferir_senha(body.senha, conta.senha_hash if conta else _HASH_FALSO)
+    if not conta or not senha_ok:
+        auditar(None, "login_falhou", body.login)
+        raise HTTPException(401, "Usuário ou senha inválidos")
+    abrir_sessao(response, conta.usuario)
+    auditar(conta.usuario, "login")
+    return conta.usuario
+
+
+@app.post("/logout", status_code=204)
+def logout(request: Request, response: Response):
+    auditar(sessoes.obter(request.cookies.get(COOKIE, "")), "logout")
+    fechar_sessao(request, response)
+
+
+@app.get("/pacientes", response_model=list[Paciente], dependencies=[Depends(qualquer_perfil)])
 def listar_pacientes():
     return load_db()["pacientes"]
 
 
 @app.get("/pacientes/{paciente_id}/visitas", response_model=list[VisitaRegistro])
-def listar_visitas_paciente(paciente_id: str):
+def listar_visitas_paciente(paciente_id: str, usuario: Optional[Usuario] = Depends(qualquer_perfil)):
     db = load_db()
     _get_paciente(db, paciente_id)
+    auditar(usuario, "ver_historico", paciente_id)
     return _visitas_do_paciente(db, paciente_id)
 
 
 @app.get("/fila-ubs", response_model=list[VisitaFila])
-def fila_ubs(prioridade: Optional[Prioridade] = None, status: Optional[Status] = None):
+def fila_ubs(
+    prioridade: Optional[Prioridade] = None,
+    status: Optional[Status] = None,
+    usuario: Optional[Usuario] = Depends(qualquer_perfil),
+):
     db = load_db()
+    auditar(usuario, "ver_fila")
     nomes = {p["id"]: p["nome_ficticio"] for p in db["pacientes"]}
     ultimas: dict[str, dict] = {}
     for v in db["visitas"]:
@@ -91,60 +194,173 @@ def fila_ubs(prioridade: Optional[Prioridade] = None, status: Optional[Status] =
     return fila
 
 
-@app.post("/visitas", response_model=VisitaRegistro)
+def _recomparar_seguinte(db: dict, nova: VisitaRegistro) -> None:
+    """Visita offline que chega depois de uma mais recente: a seguinte passa a ser comparada com ela."""
+    seguintes = [v for v in _visitas_do_paciente(db, nova.paciente_id) if v.data > nova.data]
+    if not seguintes:
+        return
+    seguinte = seguintes[-1]
+    comparacao, alertas_comp = comparar_visitas(seguinte.ficha, nova)
+    seguinte.comparacao = comparacao
+    seguinte.alertas = [a for a in seguinte.alertas if a.origem != "comparacao"] + alertas_comp
+    if seguinte.status == "pendente":
+        seguinte.prioridade = calcular_prioridade(seguinte.alertas)
+    db["visitas"][_index_visita(db, seguinte.id)] = seguinte.model_dump()
+
+
+@app.post("/visitas", response_model=VisitaRegistro, dependencies=[Depends(limite_visitas)])
 async def criar_visita(
     paciente_id: str = Form(...),
     relato_texto: Optional[str] = Form(None),
     audio: Optional[UploadFile] = File(None),
+    id_local: Optional[str] = Form(None, pattern=r"^[A-Za-z0-9-]{8,64}$"),
+    registrada_em: Optional[str] = Form(None),
+    usuario: Optional[Usuario] = Depends(qualquer_perfil),
 ):
+    data = _data_registro(registrada_em)
+    existente = _visita_por_id_local(load_db(), paciente_id, id_local)
+    if existente is not None:
+        return existente
     if not relato_texto and audio is None:
         raise HTTPException(422, "Envie relato_texto ou audio")
+    if relato_texto and len(relato_texto) > MAX_RELATO_CHARS:
+        raise HTTPException(413, f"Relato maior que {MAX_RELATO_CHARS} caracteres")
+    mime = (audio.content_type or "").split(";")[0].strip().lower() if audio else None
+    if audio is not None:
+        if not transcricao_local() and os.getenv("ENVIAR_AUDIO_IA", "1") == "0":
+            raise HTTPException(422, "Envio de áudio à IA desativado; registre o relato por texto")
+        if mime not in MIMES_AUDIO:
+            raise HTTPException(415, "Formato de áudio não suportado")
     db = load_db()
     paciente = _get_paciente(db, paciente_id)
 
     audio_bytes = await audio.read(MAX_AUDIO_BYTES + 1) if audio else None
     if audio_bytes is not None and len(audio_bytes) > MAX_AUDIO_BYTES:
         raise HTTPException(413, "Áudio maior que 10 MB")
-    mime = audio.content_type if audio else None
-    transcricao, ficha = await run_in_threadpool(estruturar_relato, relato_texto, audio_bytes, mime)
+    try:
+        transcricao, ficha = await run_in_threadpool(
+            estruturar_relato, relato_texto, audio_bytes, mime, [paciente.nome_ficticio]
+        )
+    except AudioInvalido as e:
+        raise HTTPException(e.status_code, e.detalhe) from e
 
     alertas = detectar_sinais(transcricao, ficha, paciente)
 
     with db_lock:
         db = load_db()
-        anterior = next(iter(_visitas_do_paciente(db, paciente_id)), None)
+        existente = _visita_por_id_local(db, paciente_id, id_local)
+        if existente is not None:
+            return existente
+        anterior = next((v for v in _visitas_do_paciente(db, paciente_id) if v.data <= data), None)
         comparacao, alertas_comp = comparar_visitas(ficha, anterior)
         alertas += alertas_comp
         visita = VisitaRegistro(
             id=f"v-{uuid.uuid4().hex[:8]}",
             paciente_id=paciente_id,
-            data=_agora(),
+            data=data,
             relato_original=transcricao,
             ficha=ficha,
             alertas=alertas,
             prioridade=calcular_prioridade(alertas),
             comparacao=comparacao,
+            id_local=id_local,
+            recebida_em=_agora(),
         )
         db["visitas"].append(visita.model_dump())
+        _recomparar_seguinte(db, visita)
         save_db(db)
+    auditar(usuario, "registrar_visita", visita.id)
     return visita
 
 
 @app.get("/visitas/{visita_id}", response_model=VisitaRegistro)
-def obter_visita(visita_id: str):
+def obter_visita(visita_id: str, usuario: Optional[Usuario] = Depends(qualquer_perfil)):
     db = load_db()
-    return db["visitas"][_index_visita(db, visita_id)]
+    visita = db["visitas"][_index_visita(db, visita_id)]
+    auditar(usuario, "ver_visita", visita_id)
+    return visita
 
 
 @app.patch("/visitas/{visita_id}/validacao", response_model=VisitaRegistro)
-def validar_visita(visita_id: str, body: ValidacaoInput):
+def validar_visita(visita_id: str, body: ValidacaoInput, usuario: Optional[Usuario] = Depends(exigir("ubs"))):
+    if usuario is not None:
+        body = body.model_copy(update={"revisor": usuario.nome})
     with db_lock:
         db = load_db()
         i = _index_visita(db, visita_id)
         visita = VisitaRegistro(**db["visitas"][i])
-        visita.historico_revisao.append(RevisaoLog(data=_agora(), **body.model_dump()))
+        visita.historico_revisao.append(RevisaoLog(data=_agora(), **body.model_dump(exclude={"tarefas_acs"})))
         visita.status = body.status
         visita.prioridade = body.prioridade_final
         db["visitas"][i] = visita.model_dump()
+        for descricao in body.tarefas_acs:
+            descricao = descricao.strip()
+            if descricao:
+                tarefa = Tarefa(
+                    id=f"t-{uuid.uuid4().hex[:8]}",
+                    paciente_id=visita.paciente_id,
+                    visita_id=visita.id,
+                    descricao=descricao,
+                    criada_em=_agora(),
+                    criada_por=body.revisor,
+                )
+                db.setdefault("tarefas", []).append(tarefa.model_dump())
         save_db(db)
+    auditar(usuario, f"validar:{body.status}", visita_id)
     return visita
+
+
+def _tarefas(db: dict) -> list[Tarefa]:
+    return [Tarefa(**t) for t in db.get("tarefas", [])]
+
+
+@app.get("/pacientes/{paciente_id}/tarefas", response_model=list[Tarefa])
+def listar_tarefas(paciente_id: str, usuario: Optional[Usuario] = Depends(qualquer_perfil)):
+    db = load_db()
+    _get_paciente(db, paciente_id)
+    auditar(usuario, "ver_tarefas", paciente_id)
+    return sorted((t for t in _tarefas(db) if t.paciente_id == paciente_id), key=lambda t: t.criada_em, reverse=True)
+
+
+@app.patch("/tarefas/{tarefa_id}", response_model=Tarefa)
+def concluir_tarefa(tarefa_id: str, body: TarefaUpdate, usuario: Optional[Usuario] = Depends(exigir("acs"))):
+    with db_lock:
+        db = load_db()
+        tarefas = db.get("tarefas", [])
+        i = next((i for i, t in enumerate(tarefas) if t["id"] == tarefa_id), None)
+        if i is None:
+            raise HTTPException(404, "Tarefa não encontrada")
+        tarefa = Tarefa(**tarefas[i])
+        tarefa = tarefa.model_copy(
+            update={
+                "status": body.status,
+                "observacao": body.observacao.strip() or tarefa.observacao,
+                "concluida_em": _agora(),
+                "concluida_por": usuario.nome if usuario else "ACS (modo demo)",
+            }
+        )
+        tarefas[i] = tarefa.model_dump()
+        save_db(db)
+    auditar(usuario, f"tarefa:{body.status}", tarefa_id)
+    return tarefa
+
+
+@app.get("/radar", response_model=list[MicroareaRadar])
+def radar(usuario: Optional[Usuario] = Depends(qualquer_perfil)):
+    db = load_db()
+    auditar(usuario, "ver_radar")
+    return calcular_radar(
+        [Paciente(**p) for p in db["pacientes"]], [VisitaRegistro(**v) for v in db["visitas"]], datetime.now()
+    )
+
+
+@app.get("/busca-ativa", response_model=list[ItemBuscaAtiva])
+def busca_ativa(usuario: Optional[Usuario] = Depends(qualquer_perfil)):
+    db = load_db()
+    auditar(usuario, "ver_busca_ativa")
+    return calcular_busca_ativa(
+        [Paciente(**p) for p in db["pacientes"]],
+        [VisitaRegistro(**v) for v in db["visitas"]],
+        _tarefas(db),
+        datetime.now(),
+    )
