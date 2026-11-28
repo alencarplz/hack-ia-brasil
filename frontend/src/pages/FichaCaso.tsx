@@ -105,6 +105,7 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
             {paciente && `${paciente.idade} anos · ${paciente.condicoes.join(', ') || 'sem comorbidade informada'} · ${paciente.microarea}${paciente.endereco ? ` · ${paciente.endereco}` : ''} · `}
             Visita em {formatarData(visita.data)}
             {visita.recebida_em && new Date(visita.recebida_em).getTime() - new Date(visita.data).getTime() > 60000 && ` · registrada sem internet, recebida pela UBS em ${formatarData(visita.recebida_em)}`}
+            {visita.canal === 'whatsapp' && ' · recebida pelo WhatsApp'}
           </p>
           <div className="badges">
             <BadgePrioridade p={visita.prioridade} />

@@ -62,6 +62,7 @@ export interface VisitaRegistro {
   ficha_por?: string | null
   editada_em?: string | null
   editada_por?: string | null
+  canal?: 'app' | 'whatsapp'
 }
 
 export interface RegistroAudio {
