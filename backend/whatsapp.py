@@ -45,6 +45,7 @@ AJUDA = (
 )
 
 
+LISTA_ANTIGA = object()
 SEM_RELATO = "Não há relato aguardando. Envie primeiro o áudio ou o texto da visita."
 
 
@@ -106,10 +107,26 @@ class _Conversas:
             self._pendentes[numero] = (time.monotonic() + PENDENTE_TTL_S, relato)
         return relato
 
-    def retirar(self, numero: str) -> Optional[dict]:
+    def retirar(self, numero: str, lista: Optional[str] = None):
+        """Tira o relato pendente; devolve LISTA_ANTIGA (sem tirar) se a escolha veio de outra lista."""
+        agora = time.monotonic()
         with self._lock:
-            expira, relato = self._pendentes.pop(numero, (0.0, None))
-        return relato if expira > time.monotonic() else None
+            expira, relato = self._pendentes.get(numero, (0.0, None))
+            if relato is None or expira <= agora:
+                self._pendentes.pop(numero, None)
+                return None
+            if lista is not None and lista != relato["lista"]:
+                return LISTA_ANTIGA
+            del self._pendentes[numero]
+            return relato
+
+    def devolver(self, numero: str, relato: dict) -> None:
+        """Repõe o relato só se nenhum relato mais novo chegou nesse meio-tempo."""
+        agora = time.monotonic()
+        with self._lock:
+            expira, _ = self._pendentes.get(numero, (0.0, None))
+            if expira <= agora:
+                self._pendentes[numero] = (agora + PENDENTE_TTL_S, relato)
 
     def limpar(self) -> None:
         with self._lock:
@@ -188,23 +205,22 @@ def _pacientes_da_microarea(microarea: str) -> list[Paciente]:
 
 
 def _registrar(acs: AcsWhatsApp, paciente_id: str, lista: Optional[str] = None) -> None:
-    relato = conversas.retirar(acs.numero)
+    relato = conversas.retirar(acs.numero, lista)
     if relato is None:
         enviar_texto(acs.numero, SEM_RELATO)
         return
-    if lista is not None and lista != relato["lista"]:
-        conversas.guardar(acs.numero, relato)
+    if relato is LISTA_ANTIGA:
         enviar_texto(acs.numero, "Essa lista é de um relato anterior. Escolha o paciente na lista mais recente.")
         return
     paciente = next((p for p in _pacientes_da_microarea(acs.microarea) if p.id == paciente_id.lower()), None)
     if paciente is None:
-        conversas.guardar(acs.numero, relato)
+        conversas.devolver(acs.numero, relato)
         enviar_texto(acs.numero, "Paciente não encontrado na sua microárea. Escolha na lista ou envie o código.")
         return
     try:
         limite_whatsapp.registrar(f"wa:{acs.numero}")
     except HTTPException:
-        conversas.guardar(acs.numero, relato)
+        conversas.devolver(acs.numero, relato)
         enviar_texto(acs.numero, "Muitos registros em pouco tempo. Aguarde um minuto e escolha o paciente de novo.")
         return
 

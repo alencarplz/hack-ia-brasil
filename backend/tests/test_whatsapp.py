@@ -165,3 +165,13 @@ def test_tunel_sem_login_so_libera_webhook(client, wa):
     assert client.get("/whatsapp/webhook", headers=tunel,
                       params={"hub.mode": "subscribe", "hub.verify_token": "verifica", "hub.challenge": "1"}).text == "1"
     assert client.get("/fila-ubs").status_code == 200
+
+
+def test_devolver_nao_sobrescreve_relato_mais_novo():
+    c = whatsapp._Conversas()
+    antigo = c.guardar(NUMERO, {"texto": "antigo"})
+    assert c.retirar(NUMERO) is antigo
+    novo = c.guardar(NUMERO, {"texto": "novo"})
+    c.devolver(NUMERO, antigo)
+    assert c.retirar(NUMERO, antigo["lista"]) is whatsapp.LISTA_ANTIGA
+    assert c.retirar(NUMERO, novo["lista"]) is novo
