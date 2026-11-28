@@ -113,3 +113,7 @@ def test_nao_e_grave_e_nao_esta_tossindo():
 
 def test_sangue_no_catarro():
     assert "relato de tosse com sangue" in _alertas("Tem tosse e sangue no catarro.")
+
+
+def test_nao_ha_sangue_no_catarro():
+    assert "relato de tosse com sangue" not in _alertas("Tem tosse, mas não há sangue no catarro.")
