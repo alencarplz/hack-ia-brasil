@@ -168,8 +168,11 @@ CATEGORIAS_CALOR = [
 
 # A negação vale até "mas/porém/porque" ou até um "e" que abre outra oração: "Nega tristeza e ansiedade" nega as duas,
 # "Sem febre e ontem caiu" não nega a queda.
-_NEGA_NO_MAPA = r"\b(nao|nega|negou|sem|nenhum\w*|nunca)\b(?:(?!\b(?:mas|porem|porque)\b|\be \S+ )[^.;,]){0,30}$"
-_SO_RISCO = r"\b(medo|risco|receio|evitar)\b[^.;,]{0,20}$"
+_NEGA_NO_MAPA = (
+    r"\b(nao|nega|negou|sem|nenhum\w*|nunca)\b"
+    r"(?:(?!\b(?:mas|porem|porque)\b|\be (?!(?:muit\w*|pouc\w*|alguma?|um\w*|[ao]s?|de|da|do|tambem)\b)\S+ )[^.;,]){0,30}$"
+)
+_SO_RISCO = r"\b(medo|risco|receio)\s+de\s+(\S+\s+){0,3}$|\bevitar\s+(\S+\s+){0,2}$"
 
 
 def _cita(padrao: str, texto: str, fora: str = _NEGA_NO_MAPA) -> bool:
