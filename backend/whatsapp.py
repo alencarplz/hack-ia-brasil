@@ -136,6 +136,7 @@ class _Conversas:
 
 conversas = _Conversas()
 limite_whatsapp = LimiteRequisicoes(int(os.getenv("LIMITE_VISITAS_POR_MINUTO", "10")), 60)
+limite_audio = LimiteRequisicoes(int(os.getenv("LIMITE_AUDIOS_POR_MINUTO", "10")), 60)
 
 
 def _graph(caminho: str) -> str:
@@ -277,6 +278,11 @@ def processar_mensagem(msg: dict) -> None:
         if "media_id" in relato:
             if not transcricao_local() and os.getenv("ENVIAR_AUDIO_IA", "1") == "0":
                 enviar_texto(acs.numero, "O envio de áudio está desativado. Mande o relato por texto.")
+                return
+            try:
+                limite_audio.registrar(f"wa-audio:{acs.numero}")
+            except HTTPException:
+                enviar_texto(acs.numero, "Muitos áudios em pouco tempo. Aguarde um minuto e envie de novo.")
                 return
             try:
                 relato = {"texto": transcrever(*baixar_midia(relato["media_id"]))}

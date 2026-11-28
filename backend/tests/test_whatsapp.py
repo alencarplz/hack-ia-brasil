@@ -256,3 +256,15 @@ def test_nome_em_outra_ordem_nao_e_o_mesmo_paciente():
     assert _mesmo_nome(["maria"], ["maria", "clara"])
     assert _mesmo_nome(["maria", "clara"], ["maria", "clara", "souza"])
     assert not _mesmo_nome(["clara", "maria"], ["maria", "clara"])
+
+
+def test_limite_de_audios_antes_da_transcricao(client, wa, monkeypatch):
+    from seguranca import LimiteRequisicoes
+
+    monkeypatch.setattr(whatsapp, "limite_audio", LimiteRequisicoes(1, 60))
+    transcritos = []
+    monkeypatch.setattr(whatsapp, "baixar_midia", lambda media_id: (b"ogg", "audio/ogg"))
+    monkeypatch.setattr(whatsapp, "transcrever", lambda a, m: transcritos.append(1) or "Relato sem nome.")
+    for i in range(2):
+        _post(client, {"id": f"a{i}", "from": "556199990001", "type": "audio", "audio": {"id": f"m{i}"}})
+    assert len(transcritos) == 1 and "Muitos áudios" in wa[-1][1]["text"]["body"]
