@@ -5,6 +5,7 @@ from typing import Optional
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.concurrency import run_in_threadpool
 
 load_dotenv()
 
@@ -106,7 +107,7 @@ async def criar_visita(
     if audio_bytes is not None and len(audio_bytes) > MAX_AUDIO_BYTES:
         raise HTTPException(413, "Áudio maior que 10 MB")
     mime = audio.content_type if audio else None
-    transcricao, ficha = estruturar_relato(relato_texto, audio_bytes, mime)
+    transcricao, ficha = await run_in_threadpool(estruturar_relato, relato_texto, audio_bytes, mime)
 
     alertas = detectar_sinais(transcricao, ficha, paciente)
     comparacao, alertas_comp = comparar_visitas(ficha, anterior)
