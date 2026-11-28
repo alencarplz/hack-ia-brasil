@@ -5,6 +5,7 @@ from typing import Optional
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.concurrency import run_in_threadpool
 
 load_dotenv()
 
@@ -100,30 +101,30 @@ async def criar_visita(
         raise HTTPException(422, "Envie relato_texto ou audio")
     db = load_db()
     paciente = _get_paciente(db, paciente_id)
-    anterior = next(iter(_visitas_do_paciente(db, paciente_id)), None)
 
     audio_bytes = await audio.read(MAX_AUDIO_BYTES + 1) if audio else None
     if audio_bytes is not None and len(audio_bytes) > MAX_AUDIO_BYTES:
         raise HTTPException(413, "Áudio maior que 10 MB")
     mime = audio.content_type if audio else None
-    transcricao, ficha = estruturar_relato(relato_texto, audio_bytes, mime)
+    transcricao, ficha = await run_in_threadpool(estruturar_relato, relato_texto, audio_bytes, mime)
 
     alertas = detectar_sinais(transcricao, ficha, paciente)
-    comparacao, alertas_comp = comparar_visitas(ficha, anterior)
-    alertas += alertas_comp
 
-    visita = VisitaRegistro(
-        id=f"v-{uuid.uuid4().hex[:8]}",
-        paciente_id=paciente_id,
-        data=_agora(),
-        relato_original=transcricao,
-        ficha=ficha,
-        alertas=alertas,
-        prioridade=calcular_prioridade(alertas),
-        comparacao=comparacao,
-    )
     with db_lock:
         db = load_db()
+        anterior = next(iter(_visitas_do_paciente(db, paciente_id)), None)
+        comparacao, alertas_comp = comparar_visitas(ficha, anterior)
+        alertas += alertas_comp
+        visita = VisitaRegistro(
+            id=f"v-{uuid.uuid4().hex[:8]}",
+            paciente_id=paciente_id,
+            data=_agora(),
+            relato_original=transcricao,
+            ficha=ficha,
+            alertas=alertas,
+            prioridade=calcular_prioridade(alertas),
+            comparacao=comparacao,
+        )
         db["visitas"].append(visita.model_dump())
         save_db(db)
     return visita
