@@ -241,3 +241,12 @@ def test_observatorio_conta_pessoas_do_territorio(client):
     assert obs["municipio"] == "Angra dos Reis" and obs["url"].startswith("https://observatoriosaudepublica")
     prenatal = next(i for i in obs["indicadores"] if i["indicador"]["id"] == "prenatal_7")
     assert prenatal["pacientes_no_territorio"] == ["Ana"]
+
+
+def test_falta_de_remedio_da_diabetes_nao_vira_sinal_da_hipertensao():
+    from observatorio import contexto_visita
+    db = json.loads((Path(__file__).parent.parent / "data" / "db.json").read_text(encoding="utf-8"))
+    joao = Paciente(**next(p for p in db["pacientes"] if p["id"] == "p2"))
+    visita = VisitaRegistro(**next(v for v in db["visitas"] if v["id"] == "v-p2-1"))
+    ids = {c.indicador.id for c in contexto_visita(joao, visita.alertas)}
+    assert {"icsap", "internacao_diabetes"} <= ids and "mortalidade_circulatorio" not in ids

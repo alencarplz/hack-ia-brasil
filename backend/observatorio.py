@@ -1,6 +1,7 @@
 """Liga o que o ACS viu na casa aos indicadores do município no Observatório da Saúde Pública (dados fixos, fonte citada)."""
 
 import json
+import re
 from pathlib import Path
 
 from schemas import Alerta, ContextoMunicipal, IndicadorMunicipal, Paciente, VisitaRegistro
@@ -19,15 +20,36 @@ def _tem(paciente: Paciente, termo: str) -> bool:
     return any(termo in c.lower() for c in paciente.condicoes)
 
 
+TERMOS_CONDICAO = {
+    "diabet": ("diabet", "insulina", "metformina", "glicemia", "açúcar"),
+    "hipertens": ("pressão", "hipertens", "losartana", "captopril", "enalapril"),
+}
+
+def _sinais(alertas: list[Alerta], condicao: str) -> list[str]:
+    """Motivos de descompensação que valem para a condição; falta de remédio só conta se o trecho não aponta outra condição."""
+    sinais = set()
+    for a in alertas:
+        if a.motivo not in MOTIVOS_DESCOMPENSACAO and "medicação" not in a.motivo:
+            continue
+        if "medicação" in a.motivo:
+            oracoes = [o for o in re.split(r",|;|\bmas\b", a.trecho.lower()) if re.search(r"rem[ée]dio|medica|insulina|comprimido", o)]
+            citadas = {c for c, termos in TERMOS_CONDICAO.items() for o in oracoes if any(t in o for t in termos)}
+            if citadas and condicao not in citadas:
+                continue
+        sinais.add(a.motivo)
+    return sorted(sinais)
+
 def _achados(paciente: Paciente, alertas: list[Alerta]) -> list[tuple[str, str]]:
     motivos = {a.motivo for a in alertas}
-    descompensa = sorted(m for m in motivos if m in MOTIVOS_DESCOMPENSACAO or "medicação" in m)
+    diabetes = _sinais(alertas, "diabet") if _tem(paciente, "diabet") else []
+    hipertensao = _sinais(alertas, "hipertens") if _tem(paciente, "hipertens") else []
+    descompensa = sorted(set(diabetes) | set(hipertensao))
     pares: list[tuple[str, str]] = []
-    if descompensa and (_tem(paciente, "hipertens") or _tem(paciente, "diabet")):
+    if descompensa:
         pares.append(("icsap", f"Condição crônica com {descompensa[0].replace('relato de ', '')}: é o tipo de caso que vira internação evitável quando não é acompanhado."))
-    if _tem(paciente, "diabet") and descompensa:
+    if diabetes:
         pares.append(("internacao_diabetes", "Pessoa com diabetes e sinal de descompensação no relato."))
-    if _tem(paciente, "hipertens") and descompensa:
+    if hipertensao:
         pares.append(("mortalidade_circulatorio", "Pessoa com hipertensão e sinal de descompensação no relato."))
     if paciente.grupo == "gestante":
         pares.append(("prenatal_7", "Gestante acompanhada pelo ACS: cada visita ajuda a completar as consultas de pré-natal."))
