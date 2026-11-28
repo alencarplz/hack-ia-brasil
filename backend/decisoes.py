@@ -7,8 +7,8 @@ from sinais import normalizar
 _PRAZO_ORDEM = {"Hoje": 0, "Até 7 dias": 1, "Até 30 dias": 2, "Próxima visita": 3}
 
 
-def _medida(itens: list[str], padrao: str) -> re.Match | None:
-    return next((m for i in itens if (m := re.search(padrao, i))), None)
+def _medida(itens: list[str], padrao: str, alterada) -> re.Match | None:
+    return next((m for i in itens if (m := re.search(padrao, i)) and alterada(m)), None)
 
 
 def sugerir_decisoes(visita: VisitaRegistro, paciente: Paciente | None) -> list[DecisaoSugerida]:
@@ -43,12 +43,12 @@ def sugerir_decisoes(visita: VisitaRegistro, paciente: Paciente | None) -> list[
                    normalizar(visita.ficha.adesao_medicacao)):
         add("Verificar o remédio na farmácia da UBS", "falta de medicamento citada no relato", "Até 7 dias",
             "Conferir se a pessoa conseguiu o remédio", "Farmácia / enfermagem")
-    if (pa := _medida(info, r"Pressão arterial referida: (\d+) por (\d+)")) and (
-        int(pa[1]) >= 140 or 14 <= int(pa[1]) < 40 or int(pa[2]) >= 90 or 9 <= int(pa[2]) < 30
-    ):
+    if pa := _medida(info, r"Pressão arterial referida: (\d+) por (\d+)", lambda m: (
+        int(m[1]) >= 140 or 14 <= int(m[1]) < 40 or int(m[2]) >= 90 or 9 <= int(m[2]) < 30
+    )):
         add("Agendar aferição de pressão na UBS", f"pressão referida de {pa[1]} por {pa[2]}", "Até 7 dias",
             "Lembrar a pessoa da aferição de pressão na UBS", "Enfermagem")
-    if (gl := _medida(info, r"Glicemia referida: (\d+)")) and (int(gl[1]) >= 200 or int(gl[1]) < 70):
+    if gl := _medida(info, r"Glicemia referida: (\d+)", lambda m: int(m[1]) >= 200 or int(m[1]) < 70):
         add("Agendar verificação de glicemia na UBS", f"glicemia referida de {gl[1]} mg/dL", "Até 7 dias",
             "Lembrar a pessoa da verificação de glicemia na UBS", "Enfermagem")
     if quedas := tem("queda", "acamada"):

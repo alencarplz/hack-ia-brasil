@@ -44,3 +44,13 @@ def test_sintomas_e_necessidades_da_ficha():
     d = sugerir_decisoes(_visita("Está com febre e dor de cabeça. Falta de recursos para comprar os medicamentos."), PACIENTE)
     acoes = " ".join(s.acao for s in d)
     assert "sintomas" in acoes and "farmácia" in acoes and "CRAS" in acoes
+
+
+def test_pressao_com_barra_espacada_e_segunda_medida_alterada():
+    from ia import _outras_informacoes, _clausulas
+    info = _outras_informacoes(_clausulas("Pressão 160 / 100 hoje"))
+    assert any("160 por 100" in i for i in info)
+    from decisoes import _medida
+    itens = ["Pressão arterial referida: 120 por 80 (a)", "Pressão arterial referida: 170 por 100 (b)"]
+    m = _medida(itens, r"Pressão arterial referida: (\d+) por (\d+)", lambda m: int(m[1]) >= 140)
+    assert m and m[1] == "170"
