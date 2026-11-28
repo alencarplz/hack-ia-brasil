@@ -32,8 +32,8 @@ Responda apenas com o JSON no schema fornecido.
 PROMPT_TRANSCRICAO = "Transcreva literalmente este áudio em português do Brasil. Responda apenas com a transcrição, sem comentários."
 
 _PADROES_PII = [
+    (r"\b\d{3}[\s.]?\d{4}[\s.]?\d{4}[\s.]?\d{4}\b", "[CNS REMOVIDO]"),
     (r"\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b", "[CPF REMOVIDO]"),
-    (r"\b\d{15}\b", "[CNS REMOVIDO]"),
     (r"\b\d{5}-?\d{3}\b", "[CEP REMOVIDO]"),
     (r"(\(?\d{2}\)?\s?)?9?\d{4}-?\d{4}\b", "[TELEFONE REMOVIDO]"),
     (r"\b(rua|r\.|avenida|av\.|travessa|tv\.)\s+[^,.;\n]+(,?\s*(n[º°o.]?\s*)?\d+)?", "[ENDEREÇO REMOVIDO]"),

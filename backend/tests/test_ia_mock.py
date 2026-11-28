@@ -16,3 +16,7 @@ def test_mock_estrutura_dona_maria(monkeypatch):
     assert "esqueceu" in ficha.adesao_medicacao
     assert "curativo" in ficha.necessidade_relatada
     assert ficha.campos_ausentes == ["proximo_acompanhamento"]
+
+
+def test_anonimizar_cns_com_espacos():
+    assert "0010" not in anonimizar("CNS 898 0010 0000 0003, acamada.")
