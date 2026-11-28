@@ -246,6 +246,8 @@ def estruturar_relato(
     """Áudio é transcrito localmente (padrão), somado ao texto digitado, e só o texto anonimizado sai do servidor."""
     try:
         transcricao = transcrever(audio_bytes, mime or "audio/webm") if audio_bytes is not None else ""
+        if transcricao and relato_texto and not transcricao.rstrip().endswith((".", "!", "?")):
+            transcricao = transcricao.rstrip() + "."
         transcricao = "\n".join(t for t in (transcricao, relato_texto) if t)
     except AudioInvalido:
         raise
