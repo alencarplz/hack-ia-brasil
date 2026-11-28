@@ -25,6 +25,7 @@ export default function FichaCaso() {
   const [paciente, setPaciente] = useState<Paciente | null>(null)
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
+  const [erroForm, setErroForm] = useState('')
   const [form, setForm] = useState<ValidacaoInput>({
     revisor: '', status: 'revisado', prioridade_final: 'acompanhamento', conduta: '', observacao: '',
   })
@@ -45,15 +46,16 @@ export default function FichaCaso() {
 
   const validar = async () => {
     if (!form.revisor.trim() || !form.conduta.trim()) {
-      setErro('Informe o revisor e a conduta definida pela equipe.')
+      setErroForm('Informe o revisor e a conduta definida pela equipe.')
       return
     }
     setSalvando(true)
+    setErroForm('')
     try {
       setVisita(await api.validar(visita.id, form))
       setForm((f) => ({ ...f, conduta: '', observacao: '' }))
     } catch (e) {
-      setErro((e as Error).message)
+      setErroForm((e as Error).message)
     } finally {
       setSalvando(false)
     }
@@ -161,6 +163,7 @@ export default function FichaCaso() {
             <label>Observação
               <input value={form.observacao} onChange={(e) => setForm({ ...form, observacao: e.target.value })} />
             </label>
+            {erroForm && <p className="erro">{erroForm}</p>}
             <button className="btn-primario" onClick={validar} disabled={salvando}>
               {salvando ? 'Salvando...' : 'Registrar decisão'}
             </button>
