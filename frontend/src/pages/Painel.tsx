@@ -88,7 +88,11 @@ export default function Painel({ usuario }: { usuario: Usuario | null }) {
           <h2>{destaque.nome_ficticio}: o que a IA encontrou</h2>
           <div className="caixa-nevoa">
             <strong>Mudança desde a última visita</strong>
-            <span>{destaque.comparacao?.diferencas.length ? destaque.comparacao.diferencas.join(' ') : 'Sem visita anterior para comparar.'}</span>
+            <span>{!destaque.comparacao
+                ? 'Sem visita anterior para comparar.'
+                : destaque.comparacao.diferencas.length
+                  ? destaque.comparacao.diferencas.join(' ')
+                  : 'Sem mudança relevante desde a visita anterior.'}</span>
           </div>
           <div className="caixa-azul">
             <strong>Resumo da IA</strong>
