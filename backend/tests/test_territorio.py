@@ -1,0 +1,76 @@
+from datetime import datetime
+
+from schemas import FichaIA, Paciente, RevisaoLog, Tarefa, VisitaRegistro
+from sinais import detectar_sinais
+from storage import load_db
+from territorio import busca_ativa, radar
+
+HOJE = datetime(2026, 11, 28, 12, 0)
+
+
+def _dados():
+    db = load_db()
+    return (
+        [Paciente(**p) for p in db["pacientes"]],
+        [VisitaRegistro(**v) for v in db["visitas"]],
+        [Tarefa(**t) for t in db["tarefas"]],
+    )
+
+
+def test_radar_detecta_febre_em_tres_casas_da_mesma_microarea():
+    pacientes, visitas, _ = _dados()
+    areas = {r.microarea: r for r in radar(pacientes, visitas, HOJE)}
+    sinais = {s.motivo: s for s in areas["MA-02"].sinais_coletivos}
+    assert sinais["relato de febre"].casas == 3
+    assert areas["MA-01"].sinais_coletivos == [] and areas["MA-03"].sinais_coletivos == []
+    assert radar(pacientes, visitas, HOJE)[0].microarea == "MA-02"
+
+
+def test_radar_ignora_casos_fora_da_janela():
+    pacientes, visitas, _ = _dados()
+    areas = {r.microarea: r for r in radar(pacientes, visitas, datetime(2026, 12, 20))}
+    assert areas["MA-02"].sinais_coletivos == []
+
+
+def test_busca_ativa_pega_atraso_e_pedido_aberto():
+    pacientes, visitas, tarefas = _dados()
+    itens = {i.paciente_id: i for i in busca_ativa(pacientes, visitas, tarefas, HOJE)}
+    assert itens["p7"].dias_sem_visita == 44 and "pede retorno em até 30 dias" in itens["p7"].motivos[0]
+    assert any("Levar material de curativo" in m for m in itens["p1"].motivos)
+    assert "p3" not in itens
+
+
+def test_busca_ativa_prioritario_sem_retorno_e_encaminhado():
+    pacientes, visitas, _ = _dados()
+    v = next(v for v in visitas if v.id == "v-p1-2")
+    itens = {i.paciente_id: i for i in busca_ativa(pacientes, visitas, [], datetime(2026, 12, 10))}
+    assert itens["p1"].gravidade == "revisao_prioritaria"
+    v.status = "encaminhado"
+    v.historico_revisao = [RevisaoLog(data="2026-11-28T10:00:00", revisor="x", status="encaminhado", prioridade_final="atencao", conduta="c")]
+    v.prioridade = "atencao"
+    itens = {i.paciente_id: i for i in busca_ativa(pacientes, visitas, [], datetime(2026, 12, 10))}
+    assert any("Encaminhado pela UBS há 11 dias" in m for m in itens["p1"].motivos)
+
+
+def test_regras_sociais_e_negacao():
+    p = Paciente(id="x", nome_ficticio="X", idade=40, grupo="cronico", microarea="MA-09")
+    f = FichaIA(mobilidade="", sintomas=[], adesao_medicacao="", necessidade_relatada="", proximo_acompanhamento="", resumo="", campos_ausentes=[])
+    motivos = lambda t: {a.motivo for a in detectar_sinais(t, f, p) if a.origem == "social"}
+    assert motivos("Está passando fome. A casa alagou na chuva.") == {
+        "necessidade social: insegurança alimentar", "necessidade social: condição de moradia"}
+    assert motivos("Não falta comida em casa. Nega febre.") == set()
+
+
+def test_ciclo_fechado_ubs_para_acs(client):
+    corpo = {"revisor": "Enf.", "status": "revisado", "prioridade_final": "atencao", "conduta": "ok",
+             "tarefas_acs": ["Confirmar se pegou o remédio", "  "]}
+    r = client.patch("/visitas/v-p2-1/validacao", json=corpo)
+    assert r.status_code == 200 and "tarefas_acs" not in r.json()["historico_revisao"][-1]
+    tarefas = client.get("/pacientes/p2/tarefas").json()
+    assert [t["descricao"] for t in tarefas] == ["Confirmar se pegou o remédio"]
+    t = client.patch(f"/tarefas/{tarefas[0]['id']}", json={"status": "nao_feita", "observacao": "farmácia sem estoque"})
+    assert t.json()["status"] == "nao_feita"
+    itens = {i["paciente_id"]: i for i in client.get("/busca-ativa").json()}
+    assert any("não cumprido" in m and "sem estoque" in m for m in itens["p2"]["motivos"])
+    assert client.patch("/tarefas/nao-existe", json={"status": "feita"}).status_code == 404
+    assert client.get("/radar").status_code == 200

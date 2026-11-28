@@ -1,4 +1,4 @@
-import type { Paciente, Sessao, Usuario, Prioridade, Status, ValidacaoInput, VisitaFila, VisitaRegistro } from './types'
+import type { ItemBuscaAtiva, MicroareaRadar, Paciente, Sessao, Tarefa, Usuario, Prioridade, Status, ValidacaoInput, VisitaFila, VisitaRegistro } from './types'
 
 const API_URL = import.meta.env.VITE_API_URL ?? '/api'
 
@@ -30,6 +30,11 @@ export const api = {
     return req<VisitaFila[]>(`/fila-ubs?${qs}`)
   },
   visita: (id: string) => req<VisitaRegistro>(`/visitas/${id}`),
+  tarefas: (pacienteId: string) => req<Tarefa[]>(`/pacientes/${pacienteId}/tarefas`),
+  concluirTarefa: (id: string, status: 'feita' | 'nao_feita', observacao = '') =>
+    req<Tarefa>(`/tarefas/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status, observacao }) }),
+  radar: () => req<MicroareaRadar[]>('/radar'),
+  buscaAtiva: () => req<ItemBuscaAtiva[]>('/busca-ativa'),
   criarVisita: (form: FormData) => req<VisitaRegistro>('/visitas', { method: 'POST', body: form }),
   validar: (id: string, body: ValidacaoInput) =>
     req<VisitaRegistro>(`/visitas/${id}/validacao`, {

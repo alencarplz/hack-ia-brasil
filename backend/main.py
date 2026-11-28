@@ -15,10 +15,14 @@ from comparacao import comparar_visitas  # noqa: E402
 from ia import AudioInvalido, estruturar_relato, transcricao_local  # noqa: E402
 from schemas import (  # noqa: E402
     ORDEM_PRIORIDADE,
+    ItemBuscaAtiva,
+    MicroareaRadar,
     Paciente,
     Prioridade,
     RevisaoLog,
     Status,
+    Tarefa,
+    TarefaUpdate,
     ValidacaoInput,
     VisitaFila,
     VisitaRegistro,
@@ -40,9 +44,12 @@ from seguranca import (  # noqa: E402
 )
 from sinais import calcular_prioridade, detectar_sinais  # noqa: E402
 from storage import db_lock, load_db, save_db  # noqa: E402
+from territorio import busca_ativa as calcular_busca_ativa  # noqa: E402
+from territorio import radar as calcular_radar  # noqa: E402
 
 MAX_AUDIO_BYTES = 10 * 1024 * 1024
 MAX_RELATO_CHARS = 5000
+MAX_TAREFA_CHARS = 200
 MIMES_AUDIO = {"audio/webm", "audio/ogg", "audio/mpeg", "audio/mp4", "audio/wav", "audio/x-wav", "audio/aac", "audio/flac"}
 qualquer_perfil = exigir("acs", "ubs")
 contas()  # falha ao iniciar se USUARIOS estiver mal formatado
@@ -226,10 +233,77 @@ def validar_visita(visita_id: str, body: ValidacaoInput, usuario: Optional[Usuar
         db = load_db()
         i = _index_visita(db, visita_id)
         visita = VisitaRegistro(**db["visitas"][i])
-        visita.historico_revisao.append(RevisaoLog(data=_agora(), **body.model_dump()))
+        visita.historico_revisao.append(RevisaoLog(data=_agora(), **body.model_dump(exclude={"tarefas_acs"})))
         visita.status = body.status
         visita.prioridade = body.prioridade_final
         db["visitas"][i] = visita.model_dump()
+        for descricao in body.tarefas_acs:
+            descricao = descricao.strip()[:MAX_TAREFA_CHARS]
+            if descricao:
+                tarefa = Tarefa(
+                    id=f"t-{uuid.uuid4().hex[:8]}",
+                    paciente_id=visita.paciente_id,
+                    visita_id=visita.id,
+                    descricao=descricao,
+                    criada_em=_agora(),
+                    criada_por=body.revisor,
+                )
+                db.setdefault("tarefas", []).append(tarefa.model_dump())
         save_db(db)
     auditar(usuario, f"validar:{body.status}", visita_id)
     return visita
+
+
+def _tarefas(db: dict) -> list[Tarefa]:
+    return [Tarefa(**t) for t in db.get("tarefas", [])]
+
+
+@app.get("/pacientes/{paciente_id}/tarefas", response_model=list[Tarefa])
+def listar_tarefas(paciente_id: str, usuario: Optional[Usuario] = Depends(qualquer_perfil)):
+    db = load_db()
+    _get_paciente(db, paciente_id)
+    auditar(usuario, "ver_tarefas", paciente_id)
+    return sorted((t for t in _tarefas(db) if t.paciente_id == paciente_id), key=lambda t: t.criada_em, reverse=True)
+
+
+@app.patch("/tarefas/{tarefa_id}", response_model=Tarefa)
+def concluir_tarefa(tarefa_id: str, body: TarefaUpdate, usuario: Optional[Usuario] = Depends(exigir("acs"))):
+    with db_lock:
+        db = load_db()
+        tarefas = db.get("tarefas", [])
+        i = next((i for i, t in enumerate(tarefas) if t["id"] == tarefa_id), None)
+        if i is None:
+            raise HTTPException(404, "Tarefa não encontrada")
+        tarefa = Tarefa(**tarefas[i]).model_copy(
+            update={
+                "status": body.status,
+                "observacao": body.observacao.strip(),
+                "concluida_em": _agora(),
+                "concluida_por": usuario.nome if usuario else "ACS (modo demo)",
+            }
+        )
+        tarefas[i] = tarefa.model_dump()
+        save_db(db)
+    auditar(usuario, f"tarefa:{body.status}", tarefa_id)
+    return tarefa
+
+
+@app.get("/radar", response_model=list[MicroareaRadar])
+def radar(usuario: Optional[Usuario] = Depends(qualquer_perfil)):
+    db = load_db()
+    auditar(usuario, "ver_radar")
+    return calcular_radar(
+        [Paciente(**p) for p in db["pacientes"]], [VisitaRegistro(**v) for v in db["visitas"]], datetime.now()
+    )
+
+
+@app.get("/busca-ativa", response_model=list[ItemBuscaAtiva])
+def busca_ativa(usuario: Optional[Usuario] = Depends(qualquer_perfil)):
+    db = load_db()
+    auditar(usuario, "ver_busca_ativa")
+    return calcular_busca_ativa(
+        [Paciente(**p) for p in db["pacientes"]],
+        [VisitaRegistro(**v) for v in db["visitas"]],
+        _tarefas(db),
+        datetime.now(),
+    )

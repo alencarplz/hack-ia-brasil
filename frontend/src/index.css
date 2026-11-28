@@ -117,3 +117,27 @@ mark { background: #fefcbf; padding: 0 .1rem; border-radius: 3px; }
   flex-direction: column;
   gap: 4px;
 }
+
+.titulo-secao { margin-top: 1.5rem; }
+.radar { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
+.area.com-sinal { border-color: var(--vermelho); box-shadow: 0 0 0 1px var(--vermelho) inset; }
+.area-topo { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .5rem; }
+.sinal-coletivo { display: flex; flex-direction: column; gap: .15rem; background: #fff5f5; border-left: 3px solid var(--vermelho); padding: .5rem .6rem; border-radius: 6px; margin-bottom: .5rem; color: var(--vermelho); }
+.sinal-coletivo span { color: #1a202c; font-size: .85rem; }
+.numeros { display: flex; gap: 1rem; font-size: .85rem; color: var(--cinza); margin: .25rem 0 .5rem; }
+.numeros b { color: var(--azul); font-size: 1.1rem; }
+.motivos { list-style: none; padding: 0; margin: 0; font-size: .85rem; }
+.motivos li { display: flex; justify-content: space-between; padding: .2rem 0; border-bottom: 1px dashed var(--borda); }
+.lista-motivos { margin: 0; padding-left: 1rem; font-size: .85rem; }
+.dica-social { display: block; font-size: .8rem; color: #553c9a; margin-top: .25rem; }
+.tarefas { list-style: none; padding: 0; margin: 0 0 .75rem; display: flex; flex-direction: column; gap: .5rem; }
+.tarefas li { background: #f7fafc; border: 1px solid var(--borda); border-radius: 8px; padding: .5rem .6rem; font-size: .9rem; }
+.tarefa-acoes { display: flex; gap: .5rem; margin-top: .4rem; flex-wrap: wrap; }
+.tarefa-acoes input { flex: 1; min-width: 140px; padding: .35rem; }
+.tarefa-acoes button { padding: .35rem .7rem; font-size: .85rem; }
+.btn-feita { background: var(--verde); color: #fff; }
+.btn-nao-feita { background: #edf2f7; color: #4a5568; }
+.t-aberta.badge { background: #fefcbf; color: var(--amarelo); }
+.t-feita.badge { background: #c6f6d5; color: var(--verde); }
+.t-nao_feita.badge { background: #fed7d7; color: var(--vermelho); }
+.pedidos-ubs { background: var(--azul-claro); border-radius: 10px; padding: .75rem 1rem; margin-bottom: 1rem; }

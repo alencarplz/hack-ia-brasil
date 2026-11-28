@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, formatarData } from '../api'
-import { BadgePrioridade, BadgeStatus } from '../components'
-import type { Paciente, Prioridade, Status, Usuario, ValidacaoInput, VisitaRegistro } from '../types'
+import { BadgePrioridade, BadgeStatus, BadgeTarefa } from '../components'
+import type { Alerta, Paciente, Prioridade, Status, Tarefa, Usuario, ValidacaoInput, VisitaRegistro } from '../types'
 import { CAMPO_LABEL, PRIORIDADE_LABEL, STATUS_LABEL } from '../types'
 
 function destacar(texto: string, trechos: string[]): ReactNode {
@@ -19,6 +19,12 @@ function Valor({ v }: { v: unknown }) {
   return texto === 'não informado' ? <em className="ausente">não informado</em> : <>{texto}</>
 }
 
+const ORIGEM_LABEL: Record<Alerta['origem'], string> = {
+  regra: 'regra',
+  comparacao: 'comparação com visita anterior',
+  social: 'necessidade social',
+}
+
 export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
   const { id } = useParams()
   const [visita, setVisita] = useState<VisitaRegistro | null>(null)
@@ -26,6 +32,8 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
   const [erroForm, setErroForm] = useState('')
+  const [tarefas, setTarefas] = useState<Tarefa[]>([])
+  const [novasTarefas, setNovasTarefas] = useState('')
   const [form, setForm] = useState<ValidacaoInput>({
     revisor: usuario?.nome ?? '', status: 'revisado', prioridade_final: 'acompanhamento', conduta: '', observacao: '',
   })
@@ -36,6 +44,7 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
       setVisita(v)
       setForm((f) => ({ ...f, prioridade_final: v.prioridade, status: v.status === 'pendente' ? 'revisado' : v.status }))
       api.pacientes().then((ps) => setPaciente(ps.find((p) => p.id === v.paciente_id) ?? null))
+      api.tarefas(v.paciente_id).then(setTarefas).catch(() => {})
     }).catch((e) => setErro(e.message))
   }, [id])
 
@@ -52,8 +61,11 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
     setSalvando(true)
     setErroForm('')
     try {
-      setVisita(await api.validar(visita.id, form))
+      const tarefas_acs = novasTarefas.split('\n').map((t) => t.trim()).filter(Boolean)
+      setVisita(await api.validar(visita.id, { ...form, tarefas_acs }))
       setForm((f) => ({ ...f, conduta: '', observacao: '' }))
+      setNovasTarefas('')
+      setTarefas(await api.tarefas(visita.paciente_id))
     } catch (e) {
       setErroForm((e as Error).message)
     } finally {
@@ -131,8 +143,9 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
             <ul className="alertas">
               {visita.alertas.map((a, i) => (
                 <li key={i} className={`alerta p-${a.categoria}`}>
-                  <div><BadgePrioridade p={a.categoria} /> <span className="origem">{a.origem === 'regra' ? 'regra' : 'comparação com visita anterior'}</span></div>
+                  <div><BadgePrioridade p={a.categoria} /> <span className="origem">{ORIGEM_LABEL[a.origem]}</span></div>
                   <strong>{a.motivo}</strong>
+                  {a.origem === 'social' && <span className="dica-social">Sugestão: a equipe pode avaliar acionar o CRAS / assistência social.</span>}
                   <blockquote>“{a.trecho}”</blockquote>
                 </li>
               ))}
@@ -163,10 +176,31 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
             <label>Observação
               <input value={form.observacao} onChange={(e) => setForm({ ...form, observacao: e.target.value })} />
             </label>
+            <label>Pedidos para o ACS na próxima visita (um por linha)
+              <textarea rows={2} value={novasTarefas} onChange={(e) => setNovasTarefas(e.target.value)} placeholder="Ex.: Confirmar se o curativo chegou" />
+            </label>
             {erroForm && <p className="erro">{erroForm}</p>}
             <button className="btn-primario" onClick={validar} disabled={salvando}>
               {salvando ? 'Salvando...' : 'Registrar decisão'}
             </button>
+
+            {tarefas.length > 0 && (
+              <>
+                <h3>Pedidos ao ACS</h3>
+                <ul className="tarefas">
+                  {tarefas.map((t) => (
+                    <li key={t.id}>
+                      <BadgeTarefa s={t.status} /> {t.descricao}
+                      <div className="sub">
+                        {t.criada_por}, {formatarData(t.criada_em)}
+                        {t.concluida_em && ` · ${t.concluida_por}, ${formatarData(t.concluida_em)}`}
+                        {t.observacao && ` · ${t.observacao}`}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
 
             {visita.historico_revisao.length > 0 && (
               <>
