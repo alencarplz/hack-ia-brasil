@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, formatarData } from '../api'
-import { Avatar, BadgePrioridade, BadgeStatus, BadgeTarefa, EditarVisita, IconeMic, IndicadorCard, SeletorMunicipio } from '../components'
+import { Avatar, BadgePrioridade, BadgeStatus, BadgeTarefa, BotaoOuvir, EditarVisita, IconeMic, IndicadorCard, SeletorMunicipio } from '../components'
 import { useMunicipio } from '../municipio'
 import type { Alerta, ContextoMunicipal, Paciente, Prioridade, Status, Tarefa, Usuario, ValidacaoInput, VisitaRegistro } from '../types'
 import { CAMPO_LABEL, PRIORIDADE_LABEL, STATUS_LABEL } from '../types'
@@ -109,6 +109,7 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
           <div className="badges">
             <BadgePrioridade p={visita.prioridade} />
             <BadgeStatus s={visita.status} />
+            <BotaoOuvir escopo="section" rotulo="Ouvir ficha completa" />
           </div>
         </div>
       </div>
@@ -118,7 +119,10 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
           <div className="painel">
             <div className="titulo-acao">
               <h2>Relato original do ACS</h2>
-              {visita.status === 'pendente' && !editando && <button onClick={() => setEditando(true)}>Editar registro</button>}
+              <div className="titulo-botoes">
+                <BotaoOuvir />
+                {visita.status === 'pendente' && !editando && <button onClick={() => setEditando(true)}>Editar registro</button>}
+              </div>
             </div>
             {visita.editada_em && <p className="sub">Editado por {visita.editada_por ?? 'ACS'} em {formatarData(visita.editada_em)}</p>}
             {editando && (
@@ -155,7 +159,7 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
           </div>
 
           <div className="painel">
-            <h2>Ficha estruturada</h2>
+            <div className="titulo-acao"><h2>Ficha estruturada</h2><BotaoOuvir /></div>
             <dl className="ficha">
               {Object.entries(CAMPO_LABEL).map(([campo, label]) => (
                 <div key={campo}>
@@ -168,7 +172,7 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
           </div>
 
           <div className="painel">
-            <h2>Comparação de visitas</h2>
+            <div className="titulo-acao"><h2>Comparação de visitas</h2><BotaoOuvir /></div>
             {visita.comparacao ? (
               <>
                 <div className="comparar">
@@ -201,7 +205,7 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
 
         <div className="coluna">
           <div className="painel">
-            <h2>Por que este alerta?</h2>
+            <div className="titulo-acao"><h2>Por que este alerta?</h2><BotaoOuvir /></div>
             {visita.alertas.length === 0 && <p className="sub">Nenhum sinal de atenção identificado pelas regras.</p>}
             <ul className="alertas">
               {visita.alertas.map((a, i) => (
@@ -216,7 +220,7 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
           </div>
 
           <div className="painel">
-            <h2>O que os dados do município mostram</h2>
+            <div className="titulo-acao"><h2>O que os dados do município mostram</h2><BotaoOuvir /></div>
             <SeletorMunicipio valor={municipio} onChange={setMunicipio} />
             {erroContexto && <p className="erro">{erroContexto}</p>}
             {contexto.length > 0 ? (
@@ -232,7 +236,7 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
           </div>
 
           <div className="painel validacao">
-            <h2>Validação profissional</h2>
+            <div className="titulo-acao"><h2>Validação profissional</h2><BotaoOuvir /></div>
             <p className="sub">A prioridade acima é só uma sugestão. Quem decide é a equipe.</p>
             <label>Revisor(a)
               <input value={form.revisor} onChange={(e) => setForm({ ...form, revisor: e.target.value })} placeholder="Enf. / Dr(a)." readOnly={!!usuario} />

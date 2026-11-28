@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
-import { Avatar, BadgePrioridade, BadgeStatus, tempoDesde } from '../components'
+import { Avatar, BadgePrioridade, BadgeStatus, BotaoOuvir, tempoDesde } from '../components'
 import type { Prioridade, Status, Usuario, VisitaFila } from '../types'
 import { PRIORIDADE_LABEL, STATUS_LABEL } from '../types'
 
@@ -86,7 +86,7 @@ export default function Painel({ usuario }: { usuario: Usuario | null }) {
 
       {destaque && (
         <div className="painel achado">
-          <h2>{destaque.nome_ficticio}: o que a IA encontrou</h2>
+          <div className="titulo-acao"><h2>{destaque.nome_ficticio}: o que a IA encontrou</h2><BotaoOuvir /></div>
           <div className="caixa-nevoa">
             <strong>Mudança desde a última visita</strong>
             <span>{!destaque.comparacao
