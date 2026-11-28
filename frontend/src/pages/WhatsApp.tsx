@@ -24,6 +24,7 @@ export default function WhatsApp() {
   }, [])
   useEffect(() => { fim.current?.scrollIntoView({ block: 'end' }) }, [mensagens])
 
+  const ultimaLista = mensagens.map((m) => !!m.pacientes?.length).lastIndexOf(true)
   const microareas = [...new Set(pacientes.map((p) => p.microarea))].sort()
   const falar = (m: Mensagem) => setMensagens((ms) => [...ms, { ...m, hora: hora() }])
 
@@ -82,7 +83,7 @@ export default function WhatsApp() {
             {mensagens.map((m, i) => (
               <div key={i} className={`bolha ${m.de}`}>
                 <p>{m.texto}</p>
-                {m.pacientes && pendente && (
+                {m.pacientes && pendente && i === ultimaLista && (
                   <ul className="bolha-lista">
                     {m.pacientes.map((p) => (
                       <li key={p.id}><button type="button" onClick={() => escolher(p.id, p.titulo)} disabled={enviando}>
