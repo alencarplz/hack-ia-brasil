@@ -253,20 +253,19 @@ const NAO_LER = 'button, select, textarea, input, label, svg, [aria-hidden="true
 
 function textoParaLer(el: Element): string {
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
-    acceptNode: (n) => (n.parentElement?.closest(NAO_LER) || !n.textContent?.trim() ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    acceptNode: (n) => (n.parentElement?.closest(NAO_LER) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
   })
-  let texto = ''
+  const blocos: string[] = []
   let blocoAnterior: Element | null = null
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     let bloco = n.parentElement!
     while (bloco !== el && getComputedStyle(bloco).display.startsWith('inline')) bloco = bloco.parentElement!
-    const trecho = n.textContent!.replace(/\s+/g, ' ').trim()
-    if (texto && bloco !== blocoAnterior) texto += /[.!?:;]$/.test(texto) ? ' ' : '. '
-    else if (texto) texto += ' '
-    texto += trecho
+    if (bloco !== blocoAnterior) blocos.push('')
+    blocos[blocos.length - 1] += n.textContent
     blocoAnterior = bloco
   }
-  return texto
+  return blocos.map((b) => b.replace(/\s+/g, ' ').trim()).filter(Boolean)
+    .reduce((texto, b) => (texto ? `${texto}${/[.!?:;]$/.test(texto) ? ' ' : '. '}${b}` : b), '')
 }
 
 function partesParaFala(texto: string, max = 220): string[] {
