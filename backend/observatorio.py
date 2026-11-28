@@ -25,7 +25,7 @@ TERMOS_CONDICAO = {
     "hipertens": ("pressão", "hipertens", "losartana", "captopril", "enalapril"),
 }
 
-PROBLEMA = r"acab|falt|\bsem\b|parou|esquec|n[ãa]o (?:est[áa] )?tom|atras|dificuldade|n[ãa]o consegu|deixou de"
+PROBLEMA = r"acab|falt|n[ãa]o (?:tinha|tem|h[áa]|havia)\b|em falta|\bsem\b|parou|esquec|n[ãa]o (?:est[áa] )?tom|atras|dificuldade|n[ãa]o consegu|deixou de"
 REMEDIO = r"rem[ée]dio|medica|insulina|comprimido|metformina|losartana|captopril|enalapril|glibenclamida|hidroclorotiazida"
 
 

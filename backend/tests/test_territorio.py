@@ -285,6 +285,7 @@ def test_falta_de_remedio_de_cada_condicao_conta_no_relato_inteiro(client):
     for relato in (
         "Parou de tomar a losartana, mas segue com o remédio da insulina.",
         "Acabou o remédio da diabetes. Também está sem o remédio da pressão há uma semana.",
+        "A losartana não tinha no posto.",
     ):
         r = client.post("/visitas", data={"paciente_id": "p2", "relato_texto": relato}).json()
         ids = {c["indicador"]["id"] for c in client.get(f"/visitas/{r['id']}/contexto-municipal").json()}
@@ -294,9 +295,14 @@ def test_falta_de_remedio_de_cada_condicao_conta_no_relato_inteiro(client):
 def test_paciente_novo_gestante_sem_comorbidade(client):
     p = client.post("/pacientes", json={"nome": "Júlia Reis", "idade": 24, "condicoes": [], "microarea": "MA-01", "gestante": True}).json()
     assert p["grupo"] == "gestante" and p["condicoes"] == ["gestante"]
+    p = client.post("/pacientes", json={"nome": "Lia Reis", "idade": 30, "condicoes": ["grávida"], "microarea": "MA-01", "gestante": True}).json()
+    assert p["condicoes"] == ["grávida"]
 
 
 def test_falta_de_remedio_da_pressao_nao_vira_sinal_da_diabetes_por_insulina_em_uso(client):
     r = client.post("/visitas", data={"paciente_id": "p2", "relato_texto": "Está sem o remédio da pressão há 3 dias. Usa a insulina certinho."}).json()
     ids = {c["indicador"]["id"] for c in client.get(f"/visitas/{r['id']}/contexto-municipal").json()}
     assert "mortalidade_circulatorio" in ids and "internacao_diabetes" not in ids
+    r = client.post("/visitas", data={"paciente_id": "p2", "relato_texto": "A losartana não tinha no posto. Toma a insulina certinho."}).json()
+    ids = {c["indicador"]["id"] for c in client.get(f"/visitas/{r['id']}/contexto-municipal").json()}
+    assert "internacao_diabetes" not in ids
