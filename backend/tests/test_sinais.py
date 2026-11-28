@@ -38,3 +38,9 @@ def test_relato_vazio():
     alertas = detectar_sinais("", ficha, PACIENTES["p2"])
     assert alertas == []
     assert calcular_prioridade(alertas) == "acompanhamento"
+
+
+def test_sem_o_remedio():
+    ficha = VISITAS["v-p2-1"].ficha
+    alertas = detectar_sinais("Continua sem o remédio da diabetes.", ficha, PACIENTES["p2"])
+    assert [a.motivo for a in alertas] == ["relato de dificuldade com medicação"]

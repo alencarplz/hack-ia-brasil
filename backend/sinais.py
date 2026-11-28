@@ -10,7 +10,7 @@ REGRAS: list[dict] = [
     {"categoria": "revisao_prioritaria", "motivo": "relato de sangramento", "padroes": [r"sangr"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de febre alta", "padroes": [r"febre alta"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de confusão/desorientação", "padroes": [r"confus", r"desorientad"]},
-    {"categoria": "atencao", "motivo": "relato de dificuldade com medicação", "padroes": [r"esque(ceu|cendo|ce)", r"parou de tomar", r"nao (esta|ta) tomando", r"sem tomar", r"acabou o remedio", r"sem (medicacao|remedio)", r"nao tinha no posto"]},
+    {"categoria": "atencao", "motivo": "relato de dificuldade com medicação", "padroes": [r"esque(ceu|cendo|ce)", r"parou de tomar", r"nao (esta|ta) tomando", r"sem tomar", r"acabou o remedio", r"sem (o |a )?(medicacao|remedio)", r"nao tinha no posto"]},
     {"categoria": "atencao", "motivo": "necessidade de insumo/curativo", "padroes": [r"curativo", r"ferida", r"insumo", r"fralda"]},
     {"categoria": "atencao", "motivo": "dificuldade de acesso ao serviço", "padroes": [r"nao conseguiu (marcar )?consulta", r"faltou (a|na) consulta", r"perdeu a consulta"]},
     {"categoria": "atencao", "motivo": "relato de piora", "padroes": [r"\bpior(ou|a|ando)\b"]},
