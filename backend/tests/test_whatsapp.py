@@ -310,3 +310,10 @@ def test_extrair_paciente_idade_de_outra_pessoa():
 
     assert extrair_paciente("Visitei a dona Carla. A filha dela tem 12 anos.").idade is None
     assert extrair_paciente("Visitei o seu Zé, 70 anos, com tontura.").idade == 70
+
+
+def test_extrair_paciente_negou_ter():
+    from ia import extrair_paciente
+
+    d = extrair_paciente("Seu Zé, 70 anos, negou ter diabetes e nunca teve pressão alta.")
+    assert d.condicoes == [] and d.grupo is None

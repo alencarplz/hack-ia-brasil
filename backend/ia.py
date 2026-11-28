@@ -420,7 +420,12 @@ class DadosPaciente(BaseModel):
 
 def _cita(norm: str, termos: tuple[str, ...]) -> bool:
     return any(
-        re.search(rf"(?<!nao )(?<!nao e )(?<!nao esta )(?<!nao tem )\b{re.escape(t)}", norm) for t in termos
+        re.search(
+            rf"(?<!nao )(?<!nao e )(?<!nao esta )(?<!nao tem )(?<!negou )(?<!negou ter )(?<!nega )(?<!nega ter )(?<!sem )"
+            rf"(?<!nunca teve )\b{re.escape(t)}",
+            norm,
+        )
+        for t in termos
     )
 
 
