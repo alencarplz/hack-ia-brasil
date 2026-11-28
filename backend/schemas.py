@@ -14,7 +14,7 @@ ORDEM_PRIORIDADE: dict[str, int] = {"revisao_prioritaria": 3, "atencao": 2, "aco
 class Paciente(BaseModel):
     id: str
     nome_ficticio: str
-    idade: int
+    idade: Optional[int] = None
     grupo: Grupo
     condicoes: list[str] = Field(default_factory=list)
     microarea: str

@@ -1,11 +1,12 @@
+import re
 import uuid
 from datetime import datetime
 from typing import Optional
 
 from comparacao import comparar_visitas
-from ia import estruturar_relato
+from ia import DadosPaciente, estruturar_relato
 from schemas import Canal, Paciente, VisitaRegistro
-from sinais import calcular_prioridade, detectar_sinais
+from sinais import calcular_prioridade, detectar_sinais, normalizar
 from storage import db_lock, load_db, save_db
 
 
@@ -48,3 +49,33 @@ def registrar_visita(
         db["visitas"].append(visita.model_dump())
         save_db(db)
     return visita
+
+
+_FORA_DO_NOME = {"seu", "sr", "senhor", "dona", "sra", "senhora", "ficticio", "ficticia", "de", "da", "do", "dos", "das"}
+
+
+def _partes_nome(nome: str) -> set[str]:
+    return {p for p in re.findall(r"[a-z]+", normalizar(nome)) if len(p) > 1 and p not in _FORA_DO_NOME}
+
+
+def paciente_do_relato(dados: DadosPaciente, microarea: str) -> tuple[Optional[Paciente], bool]:
+    """Paciente da microárea com o nome citado; cadastra um novo se não houver. (None, False) se sem nome ou ambíguo."""
+    alvo = _partes_nome(dados.nome or "")
+    if not alvo:
+        return None, False
+    with db_lock:
+        db = load_db()
+        iguais = [
+            Paciente(**p) for p in db["pacientes"]
+            if p["microarea"] == microarea and alvo <= _partes_nome(p["nome_ficticio"])
+        ]
+        if iguais:
+            return (iguais[0], False) if len(iguais) == 1 else (None, False)
+        numero = max((int(p["id"][1:]) for p in db["pacientes"] if re.fullmatch(r"p\d+", p["id"])), default=0) + 1
+        novo = Paciente(
+            id=f"p{numero}", nome_ficticio=dados.nome, idade=dados.idade, grupo=dados.grupo or "cronico",
+            condicoes=dados.condicoes, microarea=microarea,
+        )
+        db["pacientes"].append(novo.model_dump())
+        save_db(db)
+    return novo, True

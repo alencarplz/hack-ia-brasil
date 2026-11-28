@@ -80,7 +80,7 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
         <div>
           <h1>{paciente?.nome_ficticio ?? visita.paciente_id}</h1>
           <p className="sub">
-            {paciente && `${paciente.idade} anos · ${paciente.condicoes.join(', ')} · ${paciente.microarea} · `}
+            {paciente && `${paciente.idade != null ? `${paciente.idade} anos · ` : ''}${paciente.condicoes.join(', ')} · ${paciente.microarea} · `}
             Visita em {formatarData(visita.data)}
             {visita.canal === 'whatsapp' && ' · recebida pelo WhatsApp'}
           </p>

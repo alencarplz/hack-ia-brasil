@@ -5,7 +5,9 @@ import re
 from functools import lru_cache
 from typing import Iterable, Optional
 
-from schemas import FichaIA
+from pydantic import BaseModel, Field
+
+from schemas import FichaIA, Grupo
 from sinais import normalizar
 
 log = logging.getLogger(__name__)
@@ -277,3 +279,38 @@ def estruturar_relato(
     except Exception:
         log.exception("Falha na estruturação")
         return texto, ficha_falha()
+
+
+_HONORIFICO_FALA = r"(?i:seu|sr\.?|senhor|dona|sra\.?|senhora)"
+_GRUPOS_FALA: list[tuple[Grupo, tuple[str, ...]]] = [
+    ("gestante", ("gravida", "gestante", "gestacao", "gravidez")),
+    ("idoso_acamado", ("acamad",)),
+    ("cronico", ("pressao alta", "hipertens", "remedio da pressao", "diabet", "insulina", "cronic")),
+    ("vulnerabilidade_social", ("sem dinheiro", "fome", "desempregad", "sem comida", "vulnerab")),
+]
+_CONDICOES_FALA = {
+    "hipertensão": ("pressao alta", "hipertens", "remedio da pressao"),
+    "diabetes": ("diabet", "insulina"),
+    "gestação": ("gravida", "gestante", "gestacao", "gravidez"),
+    "acamado": ("acamad",),
+}
+
+
+class DadosPaciente(BaseModel):
+    nome: Optional[str] = None
+    idade: Optional[int] = None
+    grupo: Optional[Grupo] = None
+    condicoes: list[str] = Field(default_factory=list)
+
+
+def extrair_paciente(texto: str) -> DadosPaciente:
+    """Identificação do paciente no relato, feita localmente: o nome não sai do servidor."""
+    nome = re.search(rf"\b({_HONORIFICO_FALA})\s+({_NOME_PROPRIO})", texto)
+    idade = re.search(r"\b(\d{1,3})\s*anos\b", texto)
+    norm = normalizar(texto)
+    return DadosPaciente(
+        nome=f"{nome.group(1).capitalize()} {nome.group(2)}" if nome else None,
+        idade=int(idade.group(1)) if idade and int(idade.group(1)) <= 120 else None,
+        grupo=next((g for g, termos in _GRUPOS_FALA if any(t in norm for t in termos)), None),
+        condicoes=[c for c, termos in _CONDICOES_FALA.items() if any(t in norm for t in termos)],
+    )

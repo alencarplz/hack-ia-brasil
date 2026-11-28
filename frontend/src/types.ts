@@ -4,7 +4,7 @@ export type Status = 'pendente' | 'revisado' | 'encaminhado'
 export interface Paciente {
   id: string
   nome_ficticio: string
-  idade: number
+  idade: number | null
   grupo: 'idoso_acamado' | 'cronico' | 'gestante' | 'vulnerabilidade_social'
   condicoes: string[]
   microarea: string

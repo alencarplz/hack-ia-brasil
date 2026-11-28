@@ -18,8 +18,8 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
-from ia import AudioInvalido, transcricao_local
-from registro import registrar_visita
+from ia import AudioInvalido, extrair_paciente, transcrever, transcricao_local
+from registro import paciente_do_relato, registrar_visita
 from schemas import Paciente
 from seguranca import LimiteRequisicoes, Usuario, auditar
 from sinais import normalizar
@@ -166,7 +166,7 @@ def enviar_lista_pacientes(acs: AcsWhatsApp, pacientes: list[Paciente], lista: s
         {
             "id": f"{lista}:{p.id}",
             "title": f"{p.id.upper()} · {p.microarea}"[:24],
-            "description": f"{GRUPO_LABEL.get(p.grupo, p.grupo)}, {p.idade} anos"[:72],
+            "description": (f"{GRUPO_LABEL.get(p.grupo, p.grupo)}, {p.idade} anos" if p.idade is not None else GRUPO_LABEL.get(p.grupo, p.grupo))[:72],
         }
         for p in pacientes[:MAX_LINHAS_LISTA]
     ]
@@ -217,30 +217,26 @@ def _registrar(acs: AcsWhatsApp, paciente_id: str, lista: Optional[str] = None) 
         conversas.devolver(acs.numero, relato)
         enviar_texto(acs.numero, "Paciente não encontrado na sua microárea. Escolha na lista ou envie o código.")
         return
+    _gravar(acs, paciente, relato)
+
+
+def _gravar(acs: AcsWhatsApp, paciente: Paciente, relato: dict, novo: bool = False) -> None:
     try:
         limite_whatsapp.registrar(f"wa:{acs.numero}")
     except HTTPException:
         conversas.devolver(acs.numero, relato)
-        enviar_texto(acs.numero, "Muitos registros em pouco tempo. Aguarde um minuto e escolha o paciente de novo.")
+        enviar_texto(acs.numero, "Muitos registros em pouco tempo. Aguarde um minuto e envie o código do paciente.")
         return
-
-    audio, mime = None, None
-    try:
-        if "media_id" in relato:
-            if not transcricao_local() and os.getenv("ENVIAR_AUDIO_IA", "1") == "0":
-                enviar_texto(acs.numero, "O envio de áudio está desativado. Mande o relato por texto.")
-                return
-            audio, mime = baixar_midia(relato["media_id"])
-        visita = registrar_visita(paciente, relato.get("texto"), audio, mime, canal="whatsapp")
-    except AudioInvalido as e:
-        log.warning("Áudio do WhatsApp recusado: %s", e.detalhe)
-        enviar_texto(acs.numero, f"Não consegui usar o áudio ({e.detalhe}). Envie de novo ou mande por texto.")
-        return
-    auditar(Usuario(nome=f"{acs.nome} (WhatsApp)", papel="acs"), "registrar_visita", visita.id)
+    visita = registrar_visita(paciente, relato["texto"], None, None, canal="whatsapp")
+    usuario = Usuario(nome=f"{acs.nome} (WhatsApp)", papel="acs")
+    if novo:
+        auditar(usuario, "criar_paciente", paciente.id)
+    auditar(usuario, "registrar_visita", visita.id)
+    prefixo = "Paciente novo cadastrado" if novo else "Paciente"
     enviar_texto(
         acs.numero,
-        f"Visita registrada (#{visita.id.removeprefix('v-')}). A equipe da UBS vai revisar. "
-        "Você já pode apagar esta conversa.",
+        f"{prefixo} {paciente.id.upper()}. Visita registrada (#{visita.id.removeprefix('v-')}). "
+        "A equipe da UBS vai revisar. Você já pode apagar esta conversa.",
     )
 
 
@@ -277,6 +273,20 @@ def processar_mensagem(msg: dict) -> None:
             relato = {"texto": texto}
         else:
             enviar_texto(acs.numero, AJUDA)
+            return
+        if "media_id" in relato:
+            if not transcricao_local() and os.getenv("ENVIAR_AUDIO_IA", "1") == "0":
+                enviar_texto(acs.numero, "O envio de áudio está desativado. Mande o relato por texto.")
+                return
+            try:
+                relato = {"texto": transcrever(*baixar_midia(relato["media_id"]))}
+            except AudioInvalido as e:
+                log.warning("Áudio do WhatsApp recusado: %s", e.detalhe)
+                enviar_texto(acs.numero, f"Não consegui usar o áudio ({e.detalhe}). Envie de novo ou mande por texto.")
+                return
+        paciente, novo = paciente_do_relato(extrair_paciente(relato["texto"]), acs.microarea)
+        if paciente is not None:
+            _gravar(acs, paciente, relato, novo)
             return
         pacientes = _pacientes_da_microarea(acs.microarea)
         if not pacientes:

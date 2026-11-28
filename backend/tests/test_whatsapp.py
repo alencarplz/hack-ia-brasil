@@ -61,7 +61,7 @@ def test_assinatura_obrigatoria(client, wa, monkeypatch):
 
 
 def test_fluxo_texto_lista_e_registro(client, wa):
-    relato = "Visitei a Dona Lúcia, está com febre desde ontem e esqueceu o remédio da pressão."
+    relato = "Visitei a paciente, está com febre desde ontem e esqueceu o remédio da pressão."
     assert _post(client, _texto("m1", relato)).status_code == 200
     numero, lista = wa[-1]
     assert numero == NUMERO
@@ -71,11 +71,10 @@ def test_fluxo_texto_lista_e_registro(client, wa):
 
     assert _post(client, _escolha("m2", "p5", _ultima_lista(wa))).status_code == 200
     confirmacao = wa[-1][1]["text"]["body"]
-    assert confirmacao.startswith("Visita registrada (#") and "febre" not in confirmacao
+    assert "Visita registrada (#" in confirmacao and "febre" not in confirmacao
 
     visitas = client.get("/pacientes/p5/visitas").json()
     assert visitas[0]["canal"] == "whatsapp" and "febre" in visitas[0]["relato_original"]
-    assert "Lúcia" not in visitas[0]["relato_original"]
     assert any(v["id"] == visitas[0]["id"] for v in client.get("/fila-ubs").json())
 
 
@@ -84,7 +83,7 @@ def test_codigo_digitado_e_paciente_de_outra_microarea(client, wa):
     _post(client, _texto("m2", "p1"))
     assert "não encontrado" in wa[-1][1]["text"]["body"]
     _post(client, _texto("m3", "P3"))
-    assert wa[-1][1]["text"]["body"].startswith("Visita registrada")
+    assert "Visita registrada" in wa[-1][1]["text"]["body"]
     assert client.get("/pacientes/p3/visitas").json()[0]["canal"] == "whatsapp"
 
 
@@ -114,13 +113,14 @@ def test_audio_baixado_e_transcrito(client, wa, monkeypatch):
         return b"ogg", "audio/ogg"
 
     def estruturar(texto, audio, mime, nomes):
-        assert (texto, audio, mime) == (None, b"ogg", "audio/ogg")
-        return "Paciente com tontura.", FichaIA(
+        assert (texto, audio, mime) == ("Paciente com tontura.", None, None)
+        return texto, FichaIA(
             mobilidade="não informado", sintomas=["tontura"], adesao_medicacao="não informado",
             necessidade_relatada="não informado", proximo_acompanhamento="não informado",
             resumo="Tontura. Pendente de revisão profissional.", campos_ausentes=[])
 
     monkeypatch.setattr(whatsapp, "baixar_midia", baixar)
+    monkeypatch.setattr(whatsapp, "transcrever", lambda audio, mime: "Paciente com tontura.")
     monkeypatch.setattr(registro, "estruturar_relato", estruturar)
     _post(client, {"id": "m1", "from": "556199990001", "type": "audio", "audio": {"id": "midia-1", "mime_type": "audio/ogg; codecs=opus"}})
     _post(client, _escolha("m2", "p4", _ultima_lista(wa)))
@@ -191,3 +191,40 @@ def test_decodifica_audio_com_pyav_atual():
         w.writeframes(b"\x00\x10" * 8000)
     amostras = ia._decodificar_audio(buf.getvalue())
     assert abs(len(amostras) - 16000) < 400
+
+
+def _audio(monkeypatch, transcricao: str) -> dict:
+    monkeypatch.setattr(whatsapp, "baixar_midia", lambda media_id: (b"ogg", "audio/ogg"))
+    monkeypatch.setattr(whatsapp, "transcrever", lambda audio, mime: transcricao)
+    return {"id": "a1", "from": "556199990001", "type": "audio", "audio": {"id": "midia-1"}}
+
+
+def test_audio_com_nome_novo_cadastra_paciente(client, wa, monkeypatch):
+    antes = {p["id"] for p in client.get("/pacientes").json()}
+    _post(client, _audio(monkeypatch, "Visitei hoje o seu Zé, 70 anos, com tontura. Esqueceu o remédio da pressão."))
+    novos = [p for p in client.get("/pacientes").json() if p["id"] not in antes]
+    assert len(novos) == 1
+    novo = novos[0]
+    assert (novo["nome_ficticio"], novo["idade"], novo["grupo"], novo["condicoes"], novo["microarea"]) == (
+        "Seu Zé", 70, "cronico", ["hipertensão"], "MA-02")
+    visita = client.get(f"/pacientes/{novo['id']}/visitas").json()[0]
+    assert visita["canal"] == "whatsapp" and "Zé" not in visita["relato_original"]
+    resposta = wa[-1][1]["text"]["body"]
+    assert f"Paciente novo cadastrado {novo['id'].upper()}" in resposta and "tontura" not in resposta
+    assert all(c.get("type") != "interactive" for _, c in wa)
+
+
+def test_texto_com_nome_existente_usa_paciente_da_microarea(client, wa):
+    total = len(client.get("/pacientes").json())
+    _post(client, _texto("m1", "Visitei a Dona Lúcia, está com febre desde ontem."))
+    assert len(client.get("/pacientes").json()) == total
+    assert "febre" in client.get("/pacientes/p5/visitas").json()[0]["relato_original"]
+    assert "Paciente P5." in wa[-1][1]["text"]["body"]
+
+
+def test_extrair_paciente():
+    from ia import extrair_paciente
+
+    d = extrair_paciente("A dona Ana Paula, gestante de 27 anos, está bem.")
+    assert (d.nome, d.idade, d.grupo, d.condicoes) == ("Dona Ana Paula", 27, "gestante", ["gestação"])
+    assert extrair_paciente("Ele disse que o seu remédio acabou.").nome is None
