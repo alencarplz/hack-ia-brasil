@@ -120,3 +120,10 @@ def test_regras_locais_mobilidade_sem_contradicao():
     assert e("Caminha com bengala.").mobilidade == "Deambula com apoio (bengala/andador), conforme relato"
     assert e("Sem a bengala não consegue andar.").mobilidade == "Depende de apoio (bengala/andador) para deambular, conforme relato"
     assert e("Anda sozinha pela casa.").mobilidade == "Deambula sem auxílio, conforme relato"
+
+
+def test_regras_locais_fome():
+    from ia import estruturar_local as e
+
+    assert e("Não tem fome desde ontem.").necessidade_relatada == "não informado"
+    assert e("A família está passando fome.").necessidade_relatada.startswith("Alimentação")

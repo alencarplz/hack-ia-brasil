@@ -250,7 +250,7 @@ _NECESSIDADES = [
     (r"curativo", "Material para curativo"),
     (r"fralda", "Fraldas"),
     (r"insumo|fita|glicos[ií]metro|seringa", "Insumos"),
-    (r"(falt\w*|sem|pouca|nao tem|passando) (de )?(comida|aliment)|fome|cesta b", "Alimentação"),
+    (r"(falt\w*|sem|pouca|nao tem|passando) (de )?(comida|aliment)|(passa\w*|com|sente|sentindo|tem|tendo) fome|cesta b", "Alimentação"),
     (r"transporte|[oô]nibus|passagem|carro", "Transporte"),
     (r"(sem|precisa de|falta de|falt\w*)( uma| um| a| o)? cuidador|sozinh|ningu[eé]m (para )?cuidar", "Apoio de cuidador"),
     (r"n[aã]o tinha no posto|faltou no posto|em falta", "Medicamento em falta no serviço"),
