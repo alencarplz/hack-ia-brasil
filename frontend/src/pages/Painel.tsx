@@ -34,7 +34,13 @@ export default function Painel({ usuario }: { usuario: Usuario | null }) {
           <h1>Olá, {primeiroNome ?? 'equipe'}!</h1>
           <p className="sub">Aqui está o resumo das visitas que chegaram dos ACS.</p>
         </div>
-        <span className="sub">{hoje}</span>
+        <div className="saudacao-acoes">
+          <span className="sub">{hoje}</span>
+          <div>
+            <button className="btn-secundario compacto" onClick={() => navigate('/whatsapp')}>WhatsApp do ACS</button>
+            <button className="btn-primario compacto" onClick={() => navigate('/registrar')}>+ Registrar visita</button>
+          </div>
+        </div>
       </div>
 
       <div className="resumo">
@@ -73,6 +79,7 @@ export default function Painel({ usuario }: { usuario: Usuario | null }) {
                   <BadgePrioridade p={v.prioridade} />
                   {v.status !== 'pendente' && <BadgeStatus s={v.status} />}
                   {v.audio && <span className="tag-audio">Áudio</span>}
+                  {v.canal === 'whatsapp' && <span className="tag-audio tag-whats">WhatsApp</span>}
                 </div>
                 <span className="sub">{v.alertas.slice(0, 2).map((a) => a.motivo).join(' • ') || 'Sem sinais de atenção'}</span>
               </div>

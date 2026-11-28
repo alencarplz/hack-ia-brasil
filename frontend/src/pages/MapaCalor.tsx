@@ -77,8 +77,12 @@ export default function MapaCalorPagina() {
 
   return (
     <section>
-      <h1>Mapa de calor</h1>
-      <p className="sub">Concentração de sinais por bairro, a partir do cadastro e da última visita de cada pessoa. Mostra só contagens, sem nomes. Posição dos bairros aproximada. Não é diagnóstico.</p>
+      <header className="cabecalho-pagina">
+        <div>
+          <h1>Mapa de calor</h1>
+          <p className="sub">Concentração de sinais por bairro, a partir do cadastro e da última visita de cada pessoa. Mostra só contagens, sem nomes. Posição dos bairros aproximada. Não é diagnóstico.</p>
+        </div>
+      </header>
       {erro && <p className="erro">{erro}</p>}
 
       <div className="painel mapa-controles">

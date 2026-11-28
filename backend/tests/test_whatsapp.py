@@ -393,3 +393,14 @@ def test_codigo_que_esperou_audio_nao_pega_relato_de_texto(client, wa):
     _post(client, _texto("m1", "P4"))
     assert all("Relato digitado" not in v["relato_original"] for v in client.get("/pacientes/p4/visitas").json())
     assert "Envie o código de novo" in wa[-1][1]["text"]["body"]
+
+
+def test_simulador_pede_paciente_e_grava_visita(client):
+    microarea = client.get("/pacientes").json()[0]["microarea"]
+    r = client.post("/whatsapp/simular", json={"texto": "Visita tranquila, está bem.", "microarea": microarea}).json()
+    assert r["pacientes"] and "visita_id" not in r
+    pid = r["pacientes"][0]["id"]
+    r = client.post("/whatsapp/simular", json={"texto": "Visita tranquila, está bem.", "microarea": microarea, "paciente_id": pid}).json()
+    assert client.get(f"/visitas/{r['visita_id']}").json()["canal"] == "whatsapp"
+    assert "Visita registrada" in r["respostas"][0]
+    assert client.get("/whatsapp/status").json()["configurado"] is False

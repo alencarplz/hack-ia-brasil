@@ -281,3 +281,9 @@ export interface MapaCalor {
   categorias: CategoriaCalor[]
   microareas: AreaCalor[]
 }
+
+export interface RespostaWhatsApp {
+  respostas: string[]
+  pacientes?: { id: string; titulo: string; descricao: string }[]
+  visita_id?: string
+}

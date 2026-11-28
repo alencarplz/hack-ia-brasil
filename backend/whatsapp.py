@@ -14,14 +14,14 @@ from collections import OrderedDict
 from typing import Iterator, Optional
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import PlainTextResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ia import AudioInvalido, extrair_paciente, remover_identificadores, transcrever, transcricao_local
 from registro import paciente_do_relato, registrar_visita
 from schemas import Paciente, RegistroAudio
-from seguranca import LimiteRequisicoes, Usuario, auditar
+from seguranca import LimiteRequisicoes, Usuario, auditar, exigir
 from sinais import normalizar
 from storage import load_db
 
@@ -393,3 +393,51 @@ async def receber_webhook(request: Request, tarefas: BackgroundTasks):
     for msg in mensagens:
         tarefas.add_task(processar_mensagem, msg)
     return {"ok": True}
+
+
+class SimulacaoWhatsApp(BaseModel):
+    texto: str = Field(min_length=1, max_length=MAX_RELATO_CHARS)
+    microarea: str = Field(min_length=1, max_length=80)
+    paciente_id: Optional[str] = Field(default=None, max_length=40)
+
+
+@router.get("/status", dependencies=[Depends(exigir("acs", "ubs"))])
+def status_whatsapp():
+    return {
+        "configurado": all(os.getenv(k) for k in ("WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_APP_SECRET")),
+        "acs_autorizados": len(acs_cadastrados()),
+    }
+
+
+@router.post("/simular")
+def simular_conversa(body: SimulacaoWhatsApp, usuario: Optional[Usuario] = Depends(exigir("acs", "ubs"))):
+    """Mesma conversa do webhook, sem a Meta: para demonstrar e treinar o ACS. Grava a visita com canal WhatsApp."""
+    pacientes = _pacientes_da_microarea(body.microarea)
+    novo = False
+    if body.paciente_id:
+        paciente = next((p for p in pacientes if p.id == body.paciente_id), None)
+        if paciente is None:
+            raise HTTPException(404, "Paciente não encontrado nesta microárea")
+    else:
+        paciente, novo = paciente_do_relato(extrair_paciente(body.texto), body.microarea)
+    if paciente is None:
+        if not pacientes:
+            return {"respostas": [f"Nenhum paciente cadastrado na microárea {body.microarea}."], "pacientes": []}
+        return {
+            "respostas": ["Relato recebido. De qual paciente é?"],
+            "pacientes": [
+                {"id": p.id, "titulo": p.nome_ficticio, "descricao": f"{GRUPO_LABEL.get(p.grupo, p.grupo)}, {p.idade} anos"}
+                for p in pacientes[:MAX_LINHAS_LISTA]
+            ],
+        }
+    limite_whatsapp.registrar(f"wa-sim:{usuario.login if usuario else 'demo'}")
+    visita = registrar_visita(paciente, body.texto.strip(), canal="whatsapp")
+    if novo:
+        auditar(usuario, "criar_paciente", paciente.id)
+    auditar(usuario, "registrar_visita_whatsapp_simulado", visita.id)
+    prefixo = "Paciente novo cadastrado" if novo else "Paciente"
+    return {
+        "respostas": [f"{prefixo} {paciente.id.upper()}. Visita registrada (#{visita.id.removeprefix('v-')}). "
+                      "A equipe da UBS vai revisar. Você já pode apagar esta conversa."],
+        "visita_id": visita.id,
+    }

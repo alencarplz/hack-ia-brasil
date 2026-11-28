@@ -32,8 +32,12 @@ export default function Territorio() {
 
   return (
     <section>
-      <h1>Território</h1>
-      <p className="sub">O que se repete entre casas e quem ficou sem acompanhamento. São sinais para a equipe avaliar, não diagnósticos.</p>
+      <header className="cabecalho-pagina">
+        <div>
+          <h1>Território</h1>
+          <p className="sub">O que se repete entre casas e quem ficou sem acompanhamento. São sinais para a equipe avaliar, não diagnósticos.</p>
+        </div>
+      </header>
       {erro && <p className="erro">{erro}</p>}
 
       <h2 className="titulo-secao">Radar da microárea (últimos 14 dias)</h2>

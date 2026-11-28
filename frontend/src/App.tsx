@@ -7,6 +7,7 @@ import Registrar from './pages/Registrar'
 import FichaCaso from './pages/FichaCaso'
 import Territorio from './pages/Territorio'
 import MapaCalorPagina from './pages/MapaCalor'
+import WhatsApp from './pages/WhatsApp'
 import { definirDono, eDoDono, limparDadosLocais, sincronizar, useFilaOffline } from './filaOffline'
 import { IconeCasa } from './components'
 
@@ -98,11 +99,12 @@ export default function App() {
         </div>
         {!bloqueado && (
           <nav>
-            <NavLink to="/" end>Painel UBS</NavLink>
-            <NavLink to="/territorio">Território</NavLink>
-            <NavLink to="/mapa">Mapa de calor</NavLink>
+            <NavLink to="/" end><svg className="nav-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10" /></svg><span>Painel UBS</span></NavLink>
+            <NavLink to="/territorio"><svg className="nav-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" /></svg><span>Território</span></NavLink>
+            <NavLink to="/mapa"><svg className="nav-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" /></svg><span>Mapa de calor</span></NavLink>
+            <NavLink to="/whatsapp"><svg className="nav-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19.2L4 20z" /></svg><span>WhatsApp</span></NavLink>
             <NavLink to="/registrar">
-              Registrar visita
+              <svg className="nav-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" /></svg><span>Registrar visita</span>
               {aguardando > 0 && <span className="contador" title="Visitas aguardando envio">{aguardando}</span>}
             </NavLink>
           </nav>
@@ -132,6 +134,7 @@ export default function App() {
               <Route path="/territorio" element={<Territorio />} />
               <Route path="/mapa" element={<MapaCalorPagina />} />
               <Route path="/registrar" element={<Registrar />} />
+              <Route path="/whatsapp" element={<WhatsApp />} />
               <Route path="/visitas/:id" element={<FichaCaso usuario={sessao.usuario} />} />
             </Routes>
           )}
