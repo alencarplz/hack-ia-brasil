@@ -1,0 +1,40 @@
+from schemas import FichaIA, Paciente, VisitaRegistro
+from sinais import calcular_prioridade, detectar_sinais
+from storage import load_db
+
+DB = load_db()
+PACIENTES = {p["id"]: Paciente(**p) for p in DB["pacientes"]}
+VISITAS = {v["id"]: VisitaRegistro(**v) for v in DB["visitas"]}
+
+
+def _prioridade(visita_id: str) -> str:
+    v = VISITAS[visita_id]
+    return calcular_prioridade(detectar_sinais(v.relato_original, v.ficha, PACIENTES[v.paciente_id]))
+
+
+def test_tres_casos_em_niveis_diferentes():
+    assert _prioridade("v-p1-2") == "revisao_prioritaria"
+    assert _prioridade("v-p2-1") == "atencao"
+    assert _prioridade("v-p3-1") == "acompanhamento"
+
+
+def test_alerta_traz_trecho_do_relato():
+    v = VISITAS["v-p1-2"]
+    alertas = detectar_sinais(v.relato_original, v.ficha, PACIENTES["p1"])
+    assert all(a.trecho in v.relato_original for a in alertas)
+    motivos = {a.motivo for a in alertas}
+    assert "pessoa acamada + dificuldade com insumo" in motivos
+    assert "relato de dificuldade com medicação" in motivos
+
+
+def test_gestante_com_sinal():
+    ficha = VISITAS["v-p3-1"].ficha
+    alertas = detectar_sinais("Ana relata dor de cabeça forte e inchaço nas pernas.", ficha, PACIENTES["p3"])
+    assert calcular_prioridade(alertas) == "revisao_prioritaria"
+
+
+def test_relato_vazio():
+    ficha = FichaIA(mobilidade="", sintomas=[], adesao_medicacao="", necessidade_relatada="", proximo_acompanhamento="", resumo="", campos_ausentes=[])
+    alertas = detectar_sinais("", ficha, PACIENTES["p2"])
+    assert alertas == []
+    assert calcular_prioridade(alertas) == "acompanhamento"

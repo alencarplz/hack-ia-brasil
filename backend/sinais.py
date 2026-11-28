@@ -1,9 +1,61 @@
-# STUB: Pessoa 3 substitui pelas regras de sinais de atenção.
+import re
+import unicodedata
+
 from schemas import ORDEM_PRIORIDADE, Alerta, FichaIA, Paciente, Prioridade
+
+REGRAS: list[dict] = [
+    {"categoria": "revisao_prioritaria", "motivo": "sinal de atenção relatado: tontura/desmaio", "padroes": [r"tontura", r"tonta", r"desmai", r"vertigem"]},
+    {"categoria": "revisao_prioritaria", "motivo": "relato de queda", "padroes": [r"\bqueda\b", r"\bcaiu\b", r"levou um tombo"]},
+    {"categoria": "revisao_prioritaria", "motivo": "relato de falta de ar", "padroes": [r"falta de ar", r"cansaco forte", r"dificuldade (para|de) respirar"]},
+    {"categoria": "revisao_prioritaria", "motivo": "relato de sangramento", "padroes": [r"sangr"]},
+    {"categoria": "revisao_prioritaria", "motivo": "relato de febre alta", "padroes": [r"febre alta"]},
+    {"categoria": "revisao_prioritaria", "motivo": "relato de confusão/desorientação", "padroes": [r"confus", r"desorientad"]},
+    {"categoria": "atencao", "motivo": "relato de dificuldade com medicação", "padroes": [r"esque(ceu|cendo|ce)", r"parou de tomar", r"nao (esta|ta) tomando", r"sem tomar", r"acabou o remedio", r"sem (medicacao|remedio)", r"nao tinha no posto"]},
+    {"categoria": "atencao", "motivo": "necessidade de insumo/curativo", "padroes": [r"curativo", r"ferida", r"insumo", r"fralda"]},
+    {"categoria": "atencao", "motivo": "dificuldade de acesso ao serviço", "padroes": [r"nao conseguiu (marcar )?consulta", r"faltou (a|na) consulta", r"perdeu a consulta"]},
+    {"categoria": "atencao", "motivo": "relato de piora", "padroes": [r"\bpior(ou|a|ando)\b"]},
+    {"categoria": "atencao", "motivo": "relato de dor", "padroes": [r"\bdor(es)?\b"]},
+    {"categoria": "acompanhamento", "motivo": "pessoa acamada/mobilidade reduzida", "padroes": [r"acamad", r"mobilidade reduzida", r"nao anda", r"cadeira de rodas"]},
+    {"categoria": "acompanhamento", "motivo": "pessoa mora sozinha", "padroes": [r"mora (so|sozinh)", r"vive sozinh"]},
+]
+
+SINAIS_GESTANTE = [r"dor de cabeca forte", r"inchac", r"perda de liquido", r"sangr", r"nao sente o bebe mexer"]
+
+
+def normalizar(texto: str) -> str:
+    sem_acento = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
+    return sem_acento.lower()
+
+
+def _frases(relato: str) -> list[str]:
+    return [f.strip() for f in re.split(r"(?<=[.!?])\s+", relato) if f.strip()]
+
+
+def _primeiro_trecho(frases: list[str], padroes: list[str]) -> str | None:
+    for frase in frases:
+        norm = normalizar(frase)
+        if any(re.search(p, norm) for p in padroes):
+            return frase
+    return None
 
 
 def detectar_sinais(relato: str, ficha: FichaIA, paciente: Paciente) -> list[Alerta]:
-    return []
+    frases = _frases(relato or "")
+    alertas: list[Alerta] = []
+    for regra in REGRAS:
+        trecho = _primeiro_trecho(frases, regra["padroes"])
+        if trecho:
+            alertas.append(Alerta(categoria=regra["categoria"], motivo=regra["motivo"], trecho=trecho, origem="regra"))
+
+    motivos = {a.motivo for a in alertas}
+    if paciente.grupo == "gestante":
+        trecho = _primeiro_trecho(frases, SINAIS_GESTANTE)
+        if trecho:
+            alertas.append(Alerta(categoria="revisao_prioritaria", motivo="gestante com sinal de atenção relatado", trecho=trecho, origem="regra"))
+    if paciente.grupo == "idoso_acamado" and "necessidade de insumo/curativo" in motivos:
+        trecho = next(a.trecho for a in alertas if a.motivo == "necessidade de insumo/curativo")
+        alertas.append(Alerta(categoria="atencao", motivo="pessoa acamada + dificuldade com insumo", trecho=trecho, origem="regra"))
+    return alertas
 
 
 def calcular_prioridade(alertas: list[Alerta]) -> Prioridade:
