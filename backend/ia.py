@@ -147,13 +147,17 @@ def _whisper():
 
 
 def _decodificar_audio(audio_bytes: bytes):
-    """Áudio → float32 mono 16 kHz. Substitui faster_whisper.decode_audio, que quebra com PyAV >= 15."""
+    """Áudio → float32 mono 16 kHz. Substitui faster_whisper.decode_audio, que quebra com PyAV 19 (sem metadata_errors)."""
     import av
     import numpy as np
 
     reamostrador = av.audio.resampler.AudioResampler(format="s16", layout="mono", rate=16000)
     partes = []
-    with av.open(io.BytesIO(audio_bytes), mode="r") as arquivo:
+    try:
+        arquivo = av.open(io.BytesIO(audio_bytes), mode="r", metadata_errors="ignore")
+    except TypeError:
+        arquivo = av.open(io.BytesIO(audio_bytes), mode="r")
+    with arquivo:
         for quadro in arquivo.decode(audio=0):
             partes += [q.to_ndarray() for q in reamostrador.resample(quadro)]
         partes += [q.to_ndarray() for q in reamostrador.resample(None)]
