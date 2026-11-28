@@ -63,6 +63,8 @@ class VisitaRegistro(BaseModel):
     comparacao: Optional[Comparacao] = None
     status: Status = "pendente"
     historico_revisao: list[RevisaoLog] = Field(default_factory=list)
+    id_local: Optional[str] = None
+    recebida_em: Optional[str] = None
 
 
 class VisitaFila(VisitaRegistro):

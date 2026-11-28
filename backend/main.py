@@ -1,6 +1,6 @@
 import os
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Optional
 
 from dotenv import load_dotenv
@@ -66,6 +66,33 @@ app.add_middleware(
 
 def _agora() -> str:
     return datetime.now().isoformat(timespec="seconds")
+
+
+REGISTRO_OFFLINE_MAX_DIAS = 30
+
+
+def _data_registro(registrada_em: Optional[str]) -> str:
+    if not registrada_em:
+        return _agora()
+    try:
+        dt = datetime.fromisoformat(registrada_em.strip().replace("Z", "+00:00"))
+    except ValueError as e:
+        raise HTTPException(422, "registrada_em inválida") from e
+    if dt.tzinfo is not None:
+        dt = dt.astimezone().replace(tzinfo=None)
+    agora = datetime.now()
+    if dt > agora + timedelta(minutes=5) or dt < agora - timedelta(days=REGISTRO_OFFLINE_MAX_DIAS):
+        raise HTTPException(422, f"registrada_em deve estar nos últimos {REGISTRO_OFFLINE_MAX_DIAS} dias")
+    return dt.isoformat(timespec="seconds")
+
+
+def _visita_por_id_local(db: dict, paciente_id: str, id_local: Optional[str]) -> Optional[dict]:
+    if not id_local:
+        return None
+    v = next((v for v in db["visitas"] if v.get("id_local") == id_local), None)
+    if v is not None and v["paciente_id"] != paciente_id:
+        raise HTTPException(409, "id_local já usado para outro paciente")
+    return v
 
 
 def _get_paciente(db: dict, paciente_id: str) -> Paciente:
@@ -168,8 +195,14 @@ async def criar_visita(
     paciente_id: str = Form(...),
     relato_texto: Optional[str] = Form(None),
     audio: Optional[UploadFile] = File(None),
+    id_local: Optional[str] = Form(None, pattern=r"^[A-Za-z0-9-]{8,64}$"),
+    registrada_em: Optional[str] = Form(None),
     usuario: Optional[Usuario] = Depends(qualquer_perfil),
 ):
+    data = _data_registro(registrada_em)
+    existente = _visita_por_id_local(load_db(), paciente_id, id_local)
+    if existente is not None:
+        return existente
     if not relato_texto and audio is None:
         raise HTTPException(422, "Envie relato_texto ou audio")
     if relato_texto and len(relato_texto) > MAX_RELATO_CHARS:
@@ -197,18 +230,23 @@ async def criar_visita(
 
     with db_lock:
         db = load_db()
-        anterior = next(iter(_visitas_do_paciente(db, paciente_id)), None)
+        existente = _visita_por_id_local(db, paciente_id, id_local)
+        if existente is not None:
+            return existente
+        anterior = next((v for v in _visitas_do_paciente(db, paciente_id) if v.data <= data), None)
         comparacao, alertas_comp = comparar_visitas(ficha, anterior)
         alertas += alertas_comp
         visita = VisitaRegistro(
             id=f"v-{uuid.uuid4().hex[:8]}",
             paciente_id=paciente_id,
-            data=_agora(),
+            data=data,
             relato_original=transcricao,
             ficha=ficha,
             alertas=alertas,
             prioridade=calcular_prioridade(alertas),
             comparacao=comparacao,
+            id_local=id_local,
+            recebida_em=_agora(),
         )
         db["visitas"].append(visita.model_dump())
         save_db(db)

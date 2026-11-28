@@ -6,6 +6,7 @@ import Painel from './pages/Painel'
 import Registrar from './pages/Registrar'
 import FichaCaso from './pages/FichaCaso'
 import Territorio from './pages/Territorio'
+import { sincronizar, useFilaOffline } from './filaOffline'
 
 function Login({ onEntrar }: { onEntrar: () => void }) {
   const [login, setLogin] = useState('')
@@ -44,6 +45,14 @@ export default function App() {
   }, [carregar])
   const sair = () => api.logout().finally(carregar)
   const bloqueado = sessao?.login_obrigatorio && !sessao.usuario
+  const { pendentes, online } = useFilaOffline()
+  const aguardando = pendentes.filter((p) => !p.erro).length
+  useEffect(() => {
+    if (!sessao || bloqueado) return
+    sincronizar()
+    const id = window.setInterval(() => { if (navigator.onLine) sincronizar() }, 20000)
+    return () => window.clearInterval(id)
+  }, [sessao, bloqueado])
 
   return (
     <div className="app">
@@ -63,6 +72,10 @@ export default function App() {
           </nav>
         )}
         <div className="acesso">
+          <NavLink to="/registrar" className={`conexao ${online ? 'on' : 'off'}`} title="Fila de envio do ACS">
+            {online ? 'Online' : 'Sem conexão'}
+            {aguardando > 0 && ` · ${aguardando} aguardando envio`}
+          </NavLink>
           {sessao?.usuario ? (
             <>
               <span>{sessao.usuario.nome} ({sessao.usuario.papel.toUpperCase()})</span>

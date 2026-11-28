@@ -85,6 +85,7 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
           <p className="sub">
             {paciente && `${paciente.idade} anos · ${paciente.condicoes.join(', ')} · ${paciente.microarea} · `}
             Visita em {formatarData(visita.data)}
+            {visita.recebida_em && new Date(visita.recebida_em).getTime() - new Date(visita.data).getTime() > 60000 && ` · registrada sem internet, recebida pela UBS em ${formatarData(visita.recebida_em)}`}
           </p>
         </div>
         <div className="badges">

@@ -7,6 +7,7 @@
 - **Login** (`USUARIOS`): usuário e senha (hash scrypt). A sessão fica num cookie HttpOnly, SameSite=Strict, expira em `SESSAO_HORAS` e é revogada no logout. Mutações exigem o cabeçalho `X-Requested-With`. ACS registra e consulta; só UBS registra decisão, e o revisor vem da sessão. Tentativas de login limitadas a 5/min.
 - **Auditoria:** login, logout, leitura da fila, das fichas e do histórico, registro e validação ficam em `data/acessos.local.jsonl` (fora do git, permissão 600), sem conteúdo clínico.
 - **Banco:** `data/db.json` é só a carga inicial. As gravações vão para `data/db.local.json` (fora do git, permissão 600), criptografado com Fernet quando `DB_KEY` está definido.
+- **Modo offline:** visitas registradas sem internet ficam no IndexedDB do navegador do ACS (sem criptografia) até o envio, e a lista de pacientes fica em cache no `localStorage`. O service worker guarda só os arquivos do app, nunca respostas da API. Cada visita leva um `id_local`, e o reenvio devolve a mesma visita em vez de duplicar.
 - Limite de registros por usuário (ou IP sem login), tamanho máximo do relato e lista de formatos de áudio aceitos.
 - A IA não diagnostica nem prescreve. Prioridade, prazo e conduta são sempre validados por um profissional, e a decisão fica no `historico_revisao`.
 - Uso real ainda exigiria revisão clínica, avaliação de privacidade/LGPD, login institucional (gov.br/e-SUS), sessões persistentes entre processos e política de retenção.

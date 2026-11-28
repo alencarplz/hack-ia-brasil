@@ -141,3 +141,16 @@ mark { background: #fefcbf; padding: 0 .1rem; border-radius: 3px; }
 .t-feita.badge { background: #c6f6d5; color: var(--verde); }
 .t-nao_feita.badge { background: #fed7d7; color: var(--vermelho); }
 .pedidos-ubs { background: var(--azul-claro); border-radius: 10px; padding: .75rem 1rem; margin-bottom: 1rem; }
+
+.conexao { font-size: .8rem; padding: .2rem .6rem; border-radius: 999px; text-decoration: none; color: #fff; white-space: nowrap; }
+.conexao.on { background: rgba(56, 161, 105, .85); }
+.conexao.off { background: rgba(229, 62, 62, .9); }
+.aviso-fila { background: #fffbea; border: 1px solid #f6e05e; color: #744210; padding: .5rem .75rem; border-radius: 6px; }
+.fila-envio { background: #f7fafc; border: 1px solid var(--borda); border-radius: 10px; padding: .75rem 1rem; margin-top: 1rem; }
+.fila-envio h2 { font-size: 1rem; margin: 0 0 .5rem; }
+.fila-envio ul { list-style: none; padding: 0; margin: 0 0 .5rem; display: flex; flex-direction: column; gap: .4rem; }
+.fila-envio li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font-size: .9rem; }
+.fila-envio .estado { font-size: .8rem; padding: .1rem .5rem; border-radius: 999px; background: #edf2f7; }
+.fila-envio .estado.erro-envio { background: #fff5f5; color: var(--vermelho); }
+.fila-envio .estado.recebida { background: #f0fff4; color: #276749; }
+.fila-envio button { font-size: .8rem; padding: .2rem .6rem; }
