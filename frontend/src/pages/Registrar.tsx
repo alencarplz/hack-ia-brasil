@@ -7,6 +7,10 @@ import { Avatar, IconeMic } from '../components'
 
 const MAX_SEGUNDOS = 60
 const MAX_ARQUIVO_MB = 10
+const MIME_POR_EXTENSAO: Record<string, string> = {
+  mp3: 'audio/mpeg', m4a: 'audio/mp4', mp4: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', opus: 'audio/ogg',
+  oga: 'audio/ogg', wav: 'audio/wav', webm: 'audio/webm', flac: 'audio/flac',
+}
 
 const emJanelaIncorporada = () => {
   try {
@@ -106,15 +110,16 @@ export default function Registrar() {
     ev.target.value = ''
     if (!arquivo) return
     setErroMic('')
-    if (!arquivo.type.startsWith('audio/')) {
-      setErroMic('Escolha um arquivo de áudio (mp3, m4a, ogg, wav ou webm).')
+    const mime = MIME_POR_EXTENSAO[arquivo.name.split('.').pop()?.toLowerCase() ?? '']
+    if (!mime) {
+      setErroMic('Escolha um arquivo de áudio (mp3, m4a, ogg, opus, wav ou webm).')
       return
     }
     if (arquivo.size > MAX_ARQUIVO_MB * 1024 * 1024) {
       setErroMic(`O arquivo passa de ${MAX_ARQUIVO_MB} MB.`)
       return
     }
-    setAudio(arquivo)
+    setAudio(new File([arquivo], arquivo.name, { type: mime }))
   }
 
   const gravar = async () => {
@@ -264,7 +269,7 @@ export default function Registrar() {
         </span>
         {!gravando && (
           <label className="btn-arquivo">
-            <input type="file" accept="audio/*" onChange={escolherArquivo} disabled={enviando} hidden />
+            <input type="file" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav,.webm,.aac,.flac" onChange={escolherArquivo} disabled={enviando} hidden />
             Enviar arquivo de áudio
           </label>
         )}
