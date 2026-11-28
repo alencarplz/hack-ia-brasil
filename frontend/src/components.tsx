@@ -99,6 +99,7 @@ export function EditarVisita({ visita, onSalvo, onCancelar }: { visita: VisitaRe
   })
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
+  const sintomasOriginais = f.sintomas.join(', ')
   const campo = (k: keyof typeof form, label: string) => (
     <label key={k}>
       {label}
@@ -110,7 +111,10 @@ export function EditarVisita({ visita, onSalvo, onCancelar }: { visita: VisitaRe
     setSalvando(true)
     setErro('')
     try {
-      onSalvo(await api.editarVisita(visita.id, { ...form, sintomas: form.sintomas.split(/[,;\n]/).map((s) => s.trim()).filter(Boolean) }))
+      onSalvo(await api.editarVisita(visita.id, {
+        ...form,
+        sintomas: form.sintomas === sintomasOriginais ? f.sintomas : form.sintomas.split(/[,;\n]/).map((s) => s.trim()).filter(Boolean),
+      }))
     } catch (e) {
       setErro((e as Error).message)
       setSalvando(false)
