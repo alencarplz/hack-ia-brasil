@@ -1,4 +1,5 @@
 import os
+import re
 import time
 import uuid
 from datetime import datetime, timedelta
@@ -166,9 +167,9 @@ def listar_pacientes():
     return load_db()["pacientes"]
 
 
-def _grupo(idade: int, condicoes: list[str]) -> str:
+def _grupo(condicoes: list[str], gestante: bool) -> str:
     texto = normalizar(" ".join(condicoes))
-    if any(t in texto for t in ("gestan", "gravid", "gestacao", "pre-natal")):
+    if gestante or any(t in texto for t in ("gestan", "gravid", "gestacao", "pre-natal")):
         return "gestante"
     if "acamad" in texto:
         return "idoso_acamado"
@@ -182,7 +183,7 @@ def cadastrar_paciente(body: PacienteNovo, usuario: Optional[Usuario] = Depends(
         id=f"p-{uuid.uuid4().hex[:8]}",
         nome_ficticio=" ".join(body.nome.split()),
         idade=body.idade,
-        grupo=_grupo(body.idade, condicoes),
+        grupo=_grupo(condicoes, body.gestante),
         condicoes=condicoes,
         microarea=body.microarea,
         endereco=body.endereco.strip() or None,
@@ -280,10 +281,12 @@ async def criar_visita(
     transcricao, ficha = resultado.texto, resultado.ficha
     registro_audio = None
     if audio is not None and audio_bytes is not None:
-        nome = (audio.filename or "")[:120] or None
+        nome = audio.filename or ""
+        origem = origem_audio or ("arquivo" if nome and nome != "relato.webm" else "gravacao")
+        extensao = re.sub(r"[^a-z0-9]", "", os.path.splitext(nome)[1].lower())[:5]
         registro_audio = RegistroAudio(
-            origem=origem_audio or ("arquivo" if nome and nome != "relato.webm" else "gravacao"),
-            nome_arquivo=nome,
+            origem=origem,
+            nome_arquivo=f"arquivo.{extensao}" if origem == "arquivo" and extensao else None,
             formato=mime or "",
             tamanho_kb=max(1, round(len(audio_bytes) / 1024)),
             duracao_s=resultado.duracao_s,

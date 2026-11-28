@@ -26,6 +26,7 @@ class PacienteNovo(BaseModel):
     condicoes: list[Annotated[str, Field(max_length=60)]] = Field(default_factory=list, max_length=10)
     endereco: Annotated[str, Field(max_length=200)] = ""
     microarea: Annotated[str, Field(pattern=r"^MA-\d{2}$")]
+    gestante: bool = False
 
 
 class FichaIA(BaseModel):

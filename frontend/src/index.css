@@ -275,6 +275,8 @@ mark { background: var(--ambar-claro); color: inherit; padding: 0 .15rem; border
 .form-paciente label { margin: 0; }
 .form-paciente .largo { grid-column: 1 / -1; }
 .form-paciente input, .form-paciente select { width: 100%; }
+.form-paciente .check { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
+.form-paciente .check input { width: auto; }
 .paciente-card .sub { display: block; font-weight: 400; }
 .relato-card { background: #fff; border-radius: var(--raio); box-shadow: var(--sombra); padding: 1.1rem 1.2rem 1.2rem; margin-bottom: 1rem; }
 .relato-card h2 { margin: 0 0 .6rem; font-size: 1rem; }

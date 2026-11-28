@@ -262,7 +262,7 @@ def test_visita_registra_o_audio_enviado(client, monkeypatch):
     ).json()
     assert r["origem_relato"] == "audio_e_texto"
     assert r["audio"] == {
-        "origem": "arquivo", "nome_arquivo": "visita-dona-maria.ogg", "formato": "audio/ogg", "tamanho_kb": 3,
+        "origem": "arquivo", "nome_arquivo": "arquivo.ogg", "formato": "audio/ogg", "tamanho_kb": 3,
         "duracao_s": 13.2, "transcricao": "Está com tontura desde ontem.", "transcrito_por": "IA local (Whisper base)",
     }
     assert r["ficha_por"].startswith("modo simulado")
@@ -289,3 +289,14 @@ def test_falta_de_remedio_de_cada_condicao_conta_no_relato_inteiro(client):
         r = client.post("/visitas", data={"paciente_id": "p2", "relato_texto": relato}).json()
         ids = {c["indicador"]["id"] for c in client.get(f"/visitas/{r['id']}/contexto-municipal").json()}
         assert "mortalidade_circulatorio" in ids, relato
+
+
+def test_paciente_novo_gestante_sem_comorbidade(client):
+    p = client.post("/pacientes", json={"nome": "Júlia Reis", "idade": 24, "condicoes": [], "microarea": "MA-01", "gestante": True}).json()
+    assert p["grupo"] == "gestante"
+
+
+def test_falta_de_remedio_da_pressao_nao_vira_sinal_da_diabetes_por_insulina_em_uso(client):
+    r = client.post("/visitas", data={"paciente_id": "p2", "relato_texto": "Está sem o remédio da pressão há 3 dias. Usa a insulina certinho."}).json()
+    ids = {c["indicador"]["id"] for c in client.get(f"/visitas/{r['id']}/contexto-municipal").json()}
+    assert "mortalidade_circulatorio" in ids and "internacao_diabetes" not in ids

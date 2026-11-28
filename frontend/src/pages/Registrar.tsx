@@ -35,7 +35,8 @@ function motivoMicrofone(e: unknown): string {
   return 'Não foi possível acessar o microfone. Use o campo de texto.'
 }
 const MAX_RELATO = 5000
-const NOVO_VAZIO = { nome: '', idade: '', condicoes: '', endereco: '', microarea: '' }
+const NOVO_VAZIO = { nome: '', idade: '', condicoes: '', endereco: '', microarea: '', gestante: false }
+const semEndereco = ({ endereco: _endereco, ...p }: Paciente): Paciente => p
 const tamanho = (b: Blob) => (b.size >= 1024 * 1024 ? `${(b.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b.size / 1024))} KB`)
 
 export default function Registrar() {
@@ -77,7 +78,7 @@ export default function Registrar() {
       if (ps[0]) setPacienteId(ps[0].id)
     }
     api.pacientes().then((ps) => {
-      localStorage.setItem(CACHE_PACIENTES, JSON.stringify(ps))
+      localStorage.setItem(CACHE_PACIENTES, JSON.stringify(ps.map(semEndereco)))
       usar(ps)
     }).catch((e) => {
       const cache = localStorage.getItem(CACHE_PACIENTES)
@@ -174,12 +175,13 @@ export default function Registrar() {
       condicoes: novo.condicoes.split(/[,;\n]/).map((c) => c.trim()).filter(Boolean),
       endereco: novo.endereco.trim(),
       microarea: novo.microarea,
+      gestante: novo.gestante,
     }
     try {
       const p = await api.criarPaciente(dados)
       const todos = [...pacientes, p]
       setPacientes(todos)
-      localStorage.setItem(CACHE_PACIENTES, JSON.stringify(todos))
+      localStorage.setItem(CACHE_PACIENTES, JSON.stringify(todos.map(semEndereco)))
       setPacienteId(p.id)
       setModoNovo(false)
       setNovo(NOVO_VAZIO)
@@ -307,6 +309,10 @@ export default function Registrar() {
             Comorbidades
             <input value={novo.condicoes} maxLength={300} onChange={(e) => setNovo({ ...novo, condicoes: e.target.value })} placeholder="Separe por vírgula. Ex.: hipertensão, diabetes" />
           </label>
+          <label className="largo check">
+            <input type="checkbox" checked={novo.gestante} onChange={(e) => setNovo({ ...novo, gestante: e.target.checked })} />
+            Gestante
+          </label>
           <label className="largo">
             Endereço
             <input value={novo.endereco} maxLength={200} autoComplete="off" onChange={(e) => setNovo({ ...novo, endereco: e.target.value })} placeholder="Rua, número, referência" />
@@ -315,7 +321,7 @@ export default function Registrar() {
         </div>
       )}
 
-      {tarefas.length > 0 && (
+      {!modoNovo && tarefas.length > 0 && (
         <div className="pedidos-ubs">
           <h2>Pedidos da UBS para esta visita</h2>
           <ul className="tarefas">

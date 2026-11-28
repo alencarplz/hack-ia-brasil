@@ -200,4 +200,5 @@ export interface PacienteNovo {
   condicoes: string[]
   endereco: string
   microarea: string
+  gestante: boolean
 }
