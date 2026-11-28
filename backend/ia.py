@@ -287,7 +287,7 @@ def _parece_data(m: re.Match, n: str) -> bool:
     return bool(
         re.search(_DATA_ANTES, antes)
         or ("/" in m[0] and re.search(r"\bem\s*$", antes))
-        or re.match(r"/\d", n[m.end(1):])
+        or re.match(r"\s*/\s*\d", n[m.end(1):])
     )
 
 

@@ -184,6 +184,8 @@ def test_nega_ter_fraldas_e_falta():
 
 def test_glicemia_com_data_nao_vira_medida():
     assert not any("Glicemia" in i for i in estruturar_local("A glicemia em 18/11 ficou para depois.").informacoes_adicionais)
+    assert not any("Glicemia" in i for i in estruturar_local("Glicemia em 18 / 11 ficou para depois.").informacoes_adicionais)
+    assert any("Pressão arterial referida: 12 por 8" in i for i in estruturar_local("Pressão em 12 por 8 hoje.").informacoes_adicionais)
 
 
 def test_nega_ter_dificuldade_financeira_nao_vira_necessidade():
