@@ -65,3 +65,10 @@ def test_negacao_nao_atravessa_mas():
 def test_tontas_plural():
     ficha = VISITAS["v-p2-1"].ficha
     assert calcular_prioridade(detectar_sinais("Ficamos tontas ao levantar.", ficha, PACIENTES["p2"])) == "revisao_prioritaria"
+
+
+def test_necessidade_negada_nao_gera_alerta():
+    ficha = VISITAS["v-p2-1"].ficha
+    for relato in ["Não precisa de curativo.", "Não esquece o remédio.", "Nega dificuldade com a medicação."]:
+        assert detectar_sinais(relato, ficha, PACIENTES["p3"]) == [], relato
+    assert detectar_sinais("Está sem o remédio.", ficha, PACIENTES["p3"])

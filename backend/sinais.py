@@ -20,7 +20,8 @@ REGRAS: list[dict] = [
 ]
 
 NEGACAO = re.compile(r"\b(nega|negou|negando|sem|nao (tem|teve|sente|sentiu|apresenta|relata))\b[^,;]{0,30}$")
-MOTIVOS_SEM_NEGACAO = {"relato de dificuldade com medicação", "necessidade de insumo/curativo", "dificuldade de acesso ao serviço"}
+NEGACAO_NECESSIDADE = re.compile(r"\b(nega|negou|negando|nao (precisa|precisou|necessita|relata|relatou))\b[^,;]{0,30}$|\bnao $")
+MOTIVOS_NECESSIDADE = {"relato de dificuldade com medicação", "necessidade de insumo/curativo", "dificuldade de acesso ao serviço"}
 
 SINAIS_GESTANTE = [r"dor de cabeca forte", r"inchac", r"perda de liquido", r"sangr", r"nao sente o bebe mexer"]
 
@@ -34,18 +35,18 @@ def _frases(relato: str) -> list[str]:
     return [f.strip() for f in re.split(r"(?<=[.!?])\s+", relato) if f.strip()]
 
 
-def _afirmado(norm: str, padrao: str, aceita_negacao: bool) -> bool:
+def _afirmado(norm: str, padrao: str, negacao: re.Pattern) -> bool:
     for m in re.finditer(padrao, norm):
         prefixo = re.split(r"\b(mas|porem|so que|entretanto|contudo)\b", norm[: m.start()])[-1]
-        if aceita_negacao or not NEGACAO.search(prefixo):
+        if not negacao.search(prefixo):
             return True
     return False
 
 
-def _primeiro_trecho(frases: list[str], padroes: list[str], aceita_negacao: bool = False) -> str | None:
+def _primeiro_trecho(frases: list[str], padroes: list[str], negacao: re.Pattern = NEGACAO) -> str | None:
     for frase in frases:
         norm = normalizar(frase)
-        if any(_afirmado(norm, p, aceita_negacao) for p in padroes):
+        if any(_afirmado(norm, p, negacao) for p in padroes):
             return frase
     return None
 
@@ -54,7 +55,8 @@ def detectar_sinais(relato: str, ficha: FichaIA, paciente: Paciente) -> list[Ale
     frases = _frases(relato or "")
     alertas: list[Alerta] = []
     for regra in REGRAS:
-        trecho = _primeiro_trecho(frases, regra["padroes"], regra["motivo"] in MOTIVOS_SEM_NEGACAO)
+        negacao = NEGACAO_NECESSIDADE if regra["motivo"] in MOTIVOS_NECESSIDADE else NEGACAO
+        trecho = _primeiro_trecho(frases, regra["padroes"], negacao)
         if trecho:
             alertas.append(Alerta(categoria=regra["categoria"], motivo=regra["motivo"], trecho=trecho, origem="regra"))
 
