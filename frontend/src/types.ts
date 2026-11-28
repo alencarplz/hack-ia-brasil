@@ -19,6 +19,7 @@ export interface FichaIA {
   proximo_acompanhamento: string
   resumo: string
   campos_ausentes: string[]
+  informacoes_adicionais?: string[]
 }
 
 export interface Alerta {
@@ -172,6 +173,7 @@ export interface VisitaEdicao {
   necessidade_relatada: string
   proximo_acompanhamento: string
   resumo: string
+  informacoes_adicionais?: string[]
 }
 
 export const CAMPO_LABEL: Record<string, string> = {
@@ -180,6 +182,7 @@ export const CAMPO_LABEL: Record<string, string> = {
   adesao_medicacao: 'Adesão / medicação',
   necessidade_relatada: 'Necessidade relatada',
   proximo_acompanhamento: 'Próximo acompanhamento',
+  informacoes_adicionais: 'Outras informações',
 }
 
 export interface Usuario {

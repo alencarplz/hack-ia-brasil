@@ -51,6 +51,7 @@ class FichaIA(BaseModel):
     proximo_acompanhamento: str
     resumo: str
     campos_ausentes: list[str]
+    informacoes_adicionais: list[str] = Field(default_factory=list)
 
 
 class Alerta(BaseModel):
@@ -135,6 +136,7 @@ class VisitaEdicao(BaseModel):
     necessidade_relatada: Annotated[str, Field(max_length=1000)]
     proximo_acompanhamento: Annotated[str, Field(max_length=1000)]
     resumo: Annotated[str, Field(max_length=1000)]
+    informacoes_adicionais: Optional[list[Annotated[str, Field(max_length=500)]]] = Field(default=None, max_length=30)
 
 
 class VisitaFila(VisitaRegistro):

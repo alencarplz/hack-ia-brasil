@@ -96,6 +96,7 @@ export function EditarVisita({ visita, onSalvo, onCancelar }: { visita: VisitaRe
     necessidade_relatada: limpo(f.necessidade_relatada),
     proximo_acompanhamento: limpo(f.proximo_acompanhamento),
     resumo: f.resumo,
+    informacoes_adicionais: (f.informacoes_adicionais ?? []).join('\n'),
   })
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
@@ -114,6 +115,7 @@ export function EditarVisita({ visita, onSalvo, onCancelar }: { visita: VisitaRe
       onSalvo(await api.editarVisita(visita.id, {
         ...form,
         sintomas: form.sintomas === sintomasOriginais ? f.sintomas : form.sintomas.split(/[,;\n]/).map((s) => s.trim()).filter(Boolean),
+        informacoes_adicionais: form.informacoes_adicionais.split('\n').map((s) => s.trim()).filter(Boolean),
       }))
     } catch (e) {
       setErro((e as Error).message)
@@ -133,6 +135,10 @@ export function EditarVisita({ visita, onSalvo, onCancelar }: { visita: VisitaRe
         {campo('necessidade_relatada', CAMPO_LABEL.necessidade_relatada)}
         {campo('proximo_acompanhamento', CAMPO_LABEL.proximo_acompanhamento)}
       </div>
+      <label>
+        Outras informações (uma por linha)
+        <textarea rows={3} maxLength={5000} value={form.informacoes_adicionais} onChange={(e) => setForm({ ...form, informacoes_adicionais: e.target.value })} />
+      </label>
       <label>
         Resumo
         <textarea rows={3} maxLength={1000} value={form.resumo} onChange={(e) => setForm({ ...form, resumo: e.target.value })} />
@@ -200,6 +206,7 @@ export function RegistroFormal({ visita, paciente }: { visita: VisitaRegistro; p
     ...(visita.audio?.transcrito_por ? [['Transcrição', visita.audio.transcrito_por] as [string, string]] : []),
     ['Ficha preenchida por', visita.ficha_por ?? 'ACS'],
   ]
+  const outras = f.informacoes_adicionais ?? []
   const previaAlertas = visita.alertas.length === 1 ? '1 sinal de atenção' : `${visita.alertas.length} sinais de atenção`
   const secoes: [string, ReactNode, string][] = [
     ['1. Queixas e sintomas referidos', f.sintomas.length ? <ul>{f.sintomas.map((s) => <li key={s}>{s}</li>)}</ul> : valor(NAO_INFORMADO), f.sintomas.join('; ') || NAO_INFORMADO],
@@ -207,14 +214,15 @@ export function RegistroFormal({ visita, paciente }: { visita: VisitaRegistro; p
     ['3. Mobilidade', valor(f.mobilidade), f.mobilidade || NAO_INFORMADO],
     ['4. Necessidades relatadas', valor(f.necessidade_relatada), f.necessidade_relatada || NAO_INFORMADO],
     ['5. Próximo acompanhamento', valor(f.proximo_acompanhamento), f.proximo_acompanhamento || NAO_INFORMADO],
-    ['6. Sinais de atenção identificados', visita.alertas.length ? (
+    ['6. Outras informações colhidas', outras.length ? <ul>{outras.map((s) => <li key={s}>{s}</li>)}</ul> : valor(NAO_INFORMADO), outras.join('; ') || NAO_INFORMADO],
+    ['7. Sinais de atenção identificados', visita.alertas.length ? (
       <ul className="colhido-alertas">
         {visita.alertas.map((a, i) => <li key={i}><BadgePrioridade p={a.categoria} /> {a.motivo}{a.trecho ? <> — <q>{a.trecho}</q></> : null}</li>)}
       </ul>
     ) : 'Nenhum sinal de atenção identificado pelas regras.', visita.alertas.length ? previaAlertas : 'Nenhum sinal'],
-    ['7. Prioridade sugerida', PRIORIDADE_TEXTO[visita.prioridade] ?? visita.prioridade, PRIORIDADE_TEXTO[visita.prioridade] ?? visita.prioridade],
-    ['8. Síntese', f.resumo, f.resumo],
-    ['9. Relato integral', <p className="relato-integral">{visita.relato_original}</p>, visita.relato_original],
+    ['8. Prioridade sugerida', PRIORIDADE_TEXTO[visita.prioridade] ?? visita.prioridade, PRIORIDADE_TEXTO[visita.prioridade] ?? visita.prioridade],
+    ['9. Síntese', f.resumo, f.resumo],
+    ['10. Relato integral', <p className="relato-integral">{visita.relato_original}</p>, visita.relato_original],
   ]
   const visiveis = secoes.filter(([t]) => !ocultas.has(t))
   return (

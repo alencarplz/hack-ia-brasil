@@ -132,3 +132,18 @@ def test_regras_locais_fome():
 def test_passando_muita_fome_vira_necessidade():
     assert "Alimentação" in estruturar_local("A família está passando muita fome.").necessidade_relatada
     assert "Alimentação" not in estruturar_local("Não tem muita fome.").necessidade_relatada
+
+
+def test_outras_informacoes_do_relato_falado():
+    f = estruturar_local(
+        "A pressão estava 16 por 10 e a glicemia deu 250. Teve febre de 38,5 graus. Não fuma, mas bebe todo dia. "
+        "Mora sozinha. A casa tem muito mofo. A vacina da gripe está atrasada. Tem diabetes há 10 anos."
+    )
+    info = "\n".join(f.informacoes_adicionais)
+    for esperado in ("Pressão arterial referida: 16 por 10", "Glicemia referida: 250 mg/dL", "Temperatura referida: 38,5 °C",
+                     "Cigarro: “Não fuma”", "Álcool: “bebe todo dia”", "Com quem mora e quem cuida: “Mora sozinha”",
+                     "Condições da casa", "Vacinação"):
+        assert esperado in info
+    assert "Glicemia referida: 10" not in info
+    assert any("38,5" in s for s in f.sintomas)
+    assert "Outras informações:" in f.resumo

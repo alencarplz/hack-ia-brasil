@@ -358,6 +358,9 @@ def editar_visita(visita_id: str, body: VisitaEdicao, usuario: Optional[Usuario]
             "necessidade_relatada": texto(body.necessidade_relatada),
             "proximo_acompanhamento": texto(body.proximo_acompanhamento),
             "resumo": remover_identificadores(body.resumo.strip()),
+            **({} if body.informacoes_adicionais is None else {
+                "informacoes_adicionais": [remover_identificadores(i.strip()) for i in body.informacoes_adicionais if i.strip()],
+            }),
         }))
         alertas = detectar_sinais(relato, ficha, paciente)
         anterior = next((v for v in _visitas_do_paciente(db, visita.paciente_id) if v.data <= visita.data and v.id != visita.id), None)
