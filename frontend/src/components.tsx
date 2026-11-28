@@ -218,13 +218,10 @@ export function RegistroFormal({ visita, paciente }: { visita: VisitaRegistro; p
   ]
   const visiveis = secoes.filter(([t]) => !ocultas.has(t))
   return (
-    <article className="registro-formal" data-tela-cheia>
+    <article className="registro-formal">
       <header>
         <h2>Registro de visita domiciliar</h2>
-        <span className="registro-acoes">
-          <button className="nao-imprimir" onClick={() => window.print()}>Imprimir</button>
-          <BotaoTelaCheia />
-        </span>
+        <button className="nao-imprimir" onClick={() => window.print()}>Imprimir</button>
       </header>
       <dl className="registro-cabecalho">
         {cabecalho.map(([l, v], i) => <div key={l} className={i >= 4 && !detalhes ? 'extra' : undefined}><dt>{l}</dt><dd>{v}</dd></div>)}
@@ -303,31 +300,6 @@ export function SeletorMunicipio({ valor, onChange }: { valor: MunicipioEscolhid
       </label>
       {erro && <p className="erro">{erro}</p>}
     </div>
-  )
-}
-
-export function BotaoTelaCheia() {
-  const ref = useRef<HTMLButtonElement>(null)
-  const [cheia, setCheia] = useState(false)
-  useEffect(() => {
-    const mudou = () => setCheia(!!document.fullscreenElement?.contains(ref.current))
-    document.addEventListener('fullscreenchange', mudou)
-    return () => document.removeEventListener('fullscreenchange', mudou)
-  }, [])
-  if (!document.fullscreenEnabled) return null
-  const alternar = () => {
-    if (document.fullscreenElement) void document.exitFullscreen()
-    else void ref.current?.closest<HTMLElement>('[data-tela-cheia]')?.requestFullscreen()
-  }
-  const rotulo = cheia ? 'Sair da tela cheia' : 'Tela cheia'
-  return (
-    <button ref={ref} type="button" className="btn-tela-cheia nao-imprimir" onClick={alternar} aria-label={rotulo} title={rotulo}>
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {cheia
-          ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
-          : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}
-      </svg>
-    </button>
   )
 }
 

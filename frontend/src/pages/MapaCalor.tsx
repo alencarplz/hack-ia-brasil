@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { api } from '../api'
-import { BotaoTelaCheia } from '../components'
 import type { MapaCalor } from '../types'
 
 const TODAS = 'todas'
@@ -37,9 +36,7 @@ export default function MapaCalorPagina() {
     camada.current = L.layerGroup().addTo(m)
     mapa.current = m
     const lista = circulos.current
-    const ajustar = () => m.invalidateSize()
-    document.addEventListener('fullscreenchange', ajustar)
-    return () => { document.removeEventListener('fullscreenchange', ajustar); m.remove(); mapa.current = null; lista.clear() }
+    return () => { m.remove(); mapa.current = null; lista.clear() }
   }, [])
 
   const valor = (contagens: Record<string, number>) =>
@@ -107,8 +104,7 @@ export default function MapaCalorPagina() {
         </fieldset>
       </div>
 
-      <div className="painel mapa-wrap" data-tela-cheia>
-        <BotaoTelaCheia />
+      <div className="painel mapa-wrap">
         <div ref={elemento} className="mapa" aria-label={`Mapa de calor de ${nomeCategoria}`} />
         <div className="legenda">
           <span><i style={{ background: cor(0) }} />Sem registro</span>
@@ -119,8 +115,7 @@ export default function MapaCalorPagina() {
       </div>
 
       <h2 className="titulo-secao">Bairro × sinal</h2>
-      <div className="painel tabela-calor-wrap" data-tela-cheia>
-        <BotaoTelaCheia />
+      <div className="painel tabela-calor-wrap">
         <table className="tabela-calor">
           <thead>
             <tr>

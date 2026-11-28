@@ -399,19 +399,6 @@ mark { background: var(--ambar-claro); color: inherit; padding: 0 .15rem; border
   .menu-fechado .lateral { width: 100%; flex-direction: row; padding: .6rem 1rem; }
 }
 
-/* Tela cheia */
-[data-tela-cheia] { position: relative; }
-.btn-tela-cheia { position: absolute; top: .75rem; right: .75rem; z-index: 2; display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 8px; border: 1px solid #cfd8ec; color: var(--marinho); background: #fff; }
-.btn-tela-cheia:active { transform: scale(.97); }
-[data-tela-cheia] > h2, [data-tela-cheia] > .titulo-acao, [data-tela-cheia] > .titulo-secao { padding-right: 2.75rem; }
-.area-tela-cheia { padding-top: .25rem; }
-.area-tela-cheia > .btn-tela-cheia { top: 1.4rem; right: 0; }
-.registro-acoes { display: inline-flex; align-items: center; gap: .5rem; }
-.registro-acoes .btn-tela-cheia { position: static; }
-[data-tela-cheia]:fullscreen { overflow: auto; padding: 2rem; background: var(--nevoa); max-width: none; }
-.painel[data-tela-cheia]:fullscreen, .registro-formal:fullscreen { background: #fff; }
-.mapa-wrap:fullscreen .mapa { height: calc(100vh - 6rem); }
-
 /* Ler mais */
 .recolhido { max-height: calc(var(--linhas, 4) * 1.6em); overflow: hidden; }
 .recolhido.cortado { -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent); mask-image: linear-gradient(to bottom, #000 60%, transparent); }
@@ -430,7 +417,7 @@ mark { background: var(--ambar-claro); color: inherit; padding: 0 .15rem; border
 .secao-corpo { padding: .25rem 0 .5rem; line-height: 1.5; }
 .secao-registro.aberta .secao-corpo { animation: abrir-secao 200ms var(--ease-out); }
 @keyframes abrir-secao { from { opacity: 0; transform: translateY(-4px); } }
-@media (prefers-reduced-motion: reduce) { .secao-registro.aberta .secao-corpo { animation: none; } .btn-menu:active, .btn-tela-cheia:active { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .secao-registro.aberta .secao-corpo { animation: none; } .btn-menu:active { transform: none; } }
 
 /* Ver detalhes */
 .ver-detalhes { margin-top: .4rem; padding: .25rem .7rem; font-size: .8rem; border-radius: 999px; }
