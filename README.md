@@ -1,5 +1,7 @@
 # PortaAporta — Copiloto de Visita Domiciliar do ACS
 
+![PortaAporta — o ACS fala o que viu, a UBS sabe por onde começar](docs/capa.png)
+
 > O ACS fala o que viu na casa. A UBS recebe uma ficha formal, a prioridade explicada e o retrato do bairro.
 > **A IA sugere, a equipe valida. Não é diagnóstico.**
 
