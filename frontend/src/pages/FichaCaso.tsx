@@ -216,7 +216,7 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
             <h2>Por que este alerta?</h2>
             {visita.alertas.length === 0 && <p className="sub">Nenhum sinal de atenção identificado pelas regras.</p>}
             <ListaResumida className="lista-explicada" max={3} itens={visita.alertas} item={(a, i) => (
-              <CartaoAlerta key={i} alerta={a} relato={visita.relato_original} />
+              <CartaoAlerta key={i} alerta={a} />
             )} />
           </div>
 
