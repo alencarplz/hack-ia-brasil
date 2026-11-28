@@ -324,3 +324,10 @@ def test_primeiro_nome_precisa_bater():
 
     assert not _mesmo_nome(["paula"], ["ana", "paula"])
     assert _mesmo_nome(["ana"], ["ana", "paula"])
+
+
+def test_falta_de_remedio_mantem_condicao():
+    from ia import extrair_paciente
+
+    d = extrair_paciente("Seu Zé, 70 anos, está sem insulina.")
+    assert d.condicoes == ["diabetes"] and d.grupo == "cronico"
