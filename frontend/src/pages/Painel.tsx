@@ -92,7 +92,7 @@ export default function Painel({ usuario }: { usuario: Usuario | null }) {
                 ? 'Sem visita anterior para comparar.'
                 : destaque.comparacao.diferencas.length
                   ? destaque.comparacao.diferencas.join(' ')
-                  : 'Sem mudança relevante desde a visita anterior.'}</span>
+                  : 'Nenhuma diferença nos campos que os dois relatos trazem; veja a comparação completa na ficha.'}</span>
           </div>
           <div className="caixa-azul">
             <strong>Resumo da IA</strong>
