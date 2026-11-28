@@ -459,3 +459,12 @@ def test_migracao_refaz_ficha_simulada_sem_ficha_por():
     v = _migrar({"visitas": [{"id": "c", "relato_original": "Está com tosse.", "status": "pendente",
                               "ficha": {"resumo": "[modo simulado] Está com tosse. Pendente de revisão profissional.", "sintomas": []}}]})["visitas"][0]
     assert v["ficha"]["sintomas"] == ["tosse"] and v["ficha_por"].startswith("regras locais")
+
+
+def test_mapa_calor_conta_por_bairro_sem_nomes(client):
+    r = client.get("/territorio/mapa-calor").json()
+    assert len(r["microareas"]) == 12 and {c["id"] for c in r["categorias"]} >= {"hipertensao", "alarme", "social"}
+    total = sum(a["pessoas"] for a in r["microareas"])
+    assert total == len(client.get("/pacientes").json())
+    assert all(-7.3 < a["lat"] < -7.0 and -35 < a["lng"] < -34.7 for a in r["microareas"])
+    assert "Maria" not in str(r)

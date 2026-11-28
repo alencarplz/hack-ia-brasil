@@ -56,6 +56,7 @@ from sinais import normalizar, calcular_prioridade, detectar_sinais  # noqa: E40
 from storage import db_lock, load_db, save_db  # noqa: E402
 from territorio import busca_ativa as calcular_busca_ativa  # noqa: E402
 from territorio import radar as calcular_radar  # noqa: E402
+from territorio import mapa_calor as calcular_mapa_calor  # noqa: E402
 
 MAX_AUDIO_BYTES = 10 * 1024 * 1024
 MAX_RELATO_CHARS = 5000
@@ -494,6 +495,13 @@ def radar(usuario: Optional[Usuario] = Depends(qualquer_perfil)):
     return calcular_radar(
         [Paciente(**p) for p in db["pacientes"]], [VisitaRegistro(**v) for v in db["visitas"]], datetime.now()
     )
+
+
+@app.get("/territorio/mapa-calor")
+def mapa_calor(usuario: Optional[Usuario] = Depends(qualquer_perfil)):
+    db = load_db()
+    auditar(usuario, "ver_mapa_calor")
+    return calcular_mapa_calor([Paciente(**p) for p in db["pacientes"]], [VisitaRegistro(**v) for v in db["visitas"]])
 
 
 @app.get("/busca-ativa", response_model=list[ItemBuscaAtiva])

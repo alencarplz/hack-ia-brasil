@@ -6,6 +6,7 @@ import Painel from './pages/Painel'
 import Registrar from './pages/Registrar'
 import FichaCaso from './pages/FichaCaso'
 import Territorio from './pages/Territorio'
+import MapaCalorPagina from './pages/MapaCalor'
 import { definirDono, eDoDono, limparDadosLocais, sincronizar, useFilaOffline } from './filaOffline'
 import { IconeCasa } from './components'
 
@@ -87,6 +88,7 @@ export default function App() {
           <nav>
             <NavLink to="/" end>Painel UBS</NavLink>
             <NavLink to="/territorio">Território</NavLink>
+            <NavLink to="/mapa">Mapa de calor</NavLink>
             <NavLink to="/registrar">
               Registrar visita
               {aguardando > 0 && <span className="contador" title="Visitas aguardando envio">{aguardando}</span>}
@@ -116,6 +118,7 @@ export default function App() {
             <Routes>
               <Route path="/" element={<Painel usuario={sessao.usuario} />} />
               <Route path="/territorio" element={<Territorio />} />
+              <Route path="/mapa" element={<MapaCalorPagina />} />
               <Route path="/registrar" element={<Registrar />} />
               <Route path="/visitas/:id" element={<FichaCaso usuario={sessao.usuario} />} />
             </Routes>

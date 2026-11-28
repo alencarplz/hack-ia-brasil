@@ -266,7 +266,7 @@ def _clausulas(relato: str) -> list[str]:
 
 
 _NEGACAO = r"\b(nao|sem|nega|negou|nunca)\b[^,]{0,25}$"
-_NEGA_NECESSIDADE = r"\bnao (precisa|falta|faltou|esta faltando)\b[^,]{0,25}$"
+_NEGA_NECESSIDADE = r"\bnao\s+((esta|tem)\s+|precisa\s+(mais\s+)?(de\s+)?(uma?\s+)?|falta\s+|faltou\s+|esta\s+faltando\s+)?$"
 
 
 def _busca(padrao: str, n: str, negacao: str = _NEGACAO):
@@ -328,7 +328,7 @@ def estruturar_local(relato: str) -> FichaIA:
         if re.search(_REMEDIO_LOCAL, n):
             classe = next((rotulo for p, rotulo in _ADESAO if _busca(p, n)), "Menção à medicação")
             adesao.append((classe, c))
-        mobilidade += [rotulo for p, rotulo in _MOBILIDADE if _busca(p, n)][:1]
+        mobilidade += [rotulo for p, rotulo in _MOBILIDADE if _busca(p, n)]
         necessidades += [(rotulo, c) for p, rotulo in _NECESSIDADES if _busca(p, n, _NEGA_NECESSIDADE)][:1]
         if re.search(_ACOMPANHAMENTO, n):
             acompanhamento.append(c[0].upper() + c[1:])

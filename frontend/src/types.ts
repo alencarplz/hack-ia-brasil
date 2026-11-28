@@ -250,3 +250,21 @@ export interface PacienteNovo {
   microarea: string
   gestante: boolean
 }
+
+export interface CategoriaCalor {
+  id: string
+  nome: string
+}
+
+export interface AreaCalor {
+  microarea: string
+  lat: number
+  lng: number
+  pessoas: number
+  contagens: Record<string, number>
+}
+
+export interface MapaCalor {
+  categorias: CategoriaCalor[]
+  microareas: AreaCalor[]
+}

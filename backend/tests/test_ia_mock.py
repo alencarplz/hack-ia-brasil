@@ -87,3 +87,20 @@ def test_regras_locais_dependencia_de_bengala():
 
     assert e("Sem a bengala não consegue andar.").mobilidade.startswith("Depende de apoio")
     assert e("Não usa bengala.").mobilidade == "não informado"
+
+
+def test_regras_locais_necessidade_negada():
+    from ia import estruturar_local as e
+
+    assert e("Não está faltando comida.").necessidade_relatada == "não informado"
+    assert e("Não precisa de uma cuidadora.").necessidade_relatada == "não informado"
+    assert e("Não precisa de curativo.").necessidade_relatada == "não informado"
+    assert e("Não tinha curativo no posto.").necessidade_relatada.startswith("Material para curativo")
+
+
+def test_regras_locais_varios_auxilios_na_mesma_oracao():
+    from ia import estruturar_local as e
+
+    m = e("Usa cadeira de rodas na rua e sem a bengala não consegue andar em casa.").mobilidade
+    assert "cadeira de rodas" in m and "Depende de apoio" in m
+    assert e("Sem a bengala não consegue andar.").mobilidade.count(";") == 0

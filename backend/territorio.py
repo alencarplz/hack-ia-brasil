@@ -1,9 +1,11 @@
 """Visão do território: radar por microárea e busca ativa de quem ficou sem acompanhamento."""
 
+import re
 from collections import defaultdict
 from datetime import datetime, timedelta
+from typing import get_args
 
-from schemas import ORDEM_PRIORIDADE, ItemBuscaAtiva, MicroareaRadar, Paciente, SinalColetivo, Tarefa, VisitaRegistro
+from schemas import ORDEM_PRIORIDADE, ItemBuscaAtiva, MicroareaRadar, Paciente, Microarea, SinalColetivo, Tarefa, VisitaRegistro
 
 JANELA_RADAR_DIAS = 14
 JANELA_SINAL_DIAS = 7
@@ -14,6 +16,7 @@ MOTIVOS_COLETIVOS = {"relato de febre", "relato de diarreia/vômito", "relato de
 RETORNO_MAX_DIAS = {"revisao_prioritaria": 7, "atencao": 15, "acompanhamento": 30}
 ENCAMINHADO_SEM_VISITA_DIAS = 7
 TAREFA_ABERTA_DIAS = 7
+from sinais import normalizar
 
 
 def _data(iso: str) -> datetime:
@@ -133,3 +136,63 @@ def busca_ativa(
             )
     itens.sort(key=lambda i: (-ORDEM_PRIORIDADE[i.gravidade], -(10**6 if i.dias_sem_visita is None else i.dias_sem_visita)))
     return itens
+
+
+# Centro aproximado de cada bairro de João Pessoa, só para posicionar o mapa.
+COORDENADAS = {
+    "Mangabeira": (-7.1720, -34.8370),
+    "Cruz das Armas": (-7.1420, -34.8920),
+    "Bairro dos Estados": (-7.1110, -34.8550),
+    "Valentina": (-7.2050, -34.8400),
+    "José Américo": (-7.1640, -34.8600),
+    "Bancários": (-7.1500, -34.8400),
+    "Cristo Redentor": (-7.1560, -34.8780),
+    "Torre": (-7.1200, -34.8660),
+    "Mandacaru": (-7.0950, -34.8760),
+    "Alto do Mateus": (-7.1360, -34.9120),
+    "Oitizeiro": (-7.1520, -34.9020),
+    "Jaguaribe": (-7.1290, -34.8810),
+}
+CATEGORIAS_CALOR = [
+    ("alarme", "Sinais de alarme"),
+    ("hipertensao", "Hipertensão"),
+    ("diabetes", "Diabetes"),
+    ("gestacao", "Gestação"),
+    ("acamados", "Acamados"),
+    ("febre_respiratorio", "Febre ou sintoma respiratório"),
+    ("quedas", "Quedas"),
+    ("saude_mental", "Saúde mental"),
+    ("social", "Necessidades sociais"),
+]
+
+
+def mapa_calor(pacientes: list[Paciente], visitas: list[VisitaRegistro]) -> dict:
+    """Contagem de pessoas por bairro e tipo de sinal (condições do cadastro + última visita). Sem nomes."""
+    ultimas = _ultimas(visitas)
+    areas = {
+        m: {"microarea": m, "lat": COORDENADAS[m][0], "lng": COORDENADAS[m][1], "pessoas": 0, "contagens": {c: 0 for c, _ in CATEGORIAS_CALOR}}
+        for m in get_args(Microarea)
+    }
+    for p in pacientes:
+        area = areas.get(p.microarea)
+        if area is None:
+            continue
+        area["pessoas"] += 1
+        v = ultimas.get(p.id)
+        cond = normalizar(" ".join(p.condicoes))
+        relato = normalizar(v.relato_original) if v else ""
+        sintomas = normalizar(" ".join(v.ficha.sintomas)) if v else ""
+        achados = {
+            "alarme": bool(v and v.prioridade == "revisao_prioritaria"),
+            "hipertensao": "hipertens" in cond,
+            "diabetes": "diabet" in cond,
+            "gestacao": p.grupo == "gestante" or bool(re.search(r"gestant|gravid", cond)),
+            "acamados": p.grupo == "idoso_acamado" or "acamad" in cond,
+            "febre_respiratorio": bool(re.search(r"febre|tosse|falta de ar", sintomas)),
+            "quedas": bool(re.search(r"\bqueda|\bcaiu", relato)),
+            "saude_mental": bool(re.search(r"trist|depress|ansied|chora|desanim|se matar|suicid|isolad", relato)),
+            "social": bool(v and any(a.origem == "social" for a in v.alertas)),
+        }
+        for c, sim in achados.items():
+            area["contagens"][c] += int(sim)
+    return {"categorias": [{"id": c, "nome": n} for c, n in CATEGORIAS_CALOR], "microareas": list(areas.values())}
