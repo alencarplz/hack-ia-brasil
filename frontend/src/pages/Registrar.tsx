@@ -209,7 +209,12 @@ export default function Registrar() {
         ) : (
           <button className="btn-parar" onClick={parar}>■ Parar ({segundos}s / {MAX_SEGUNDOS}s)</button>
         )}
-        {audio && !gravando && <audio controls src={URL.createObjectURL(audio)} />}
+        {audio && !gravando && (
+          <div className="audio-gravado">
+            <audio controls src={URL.createObjectURL(audio)} />
+            <button onClick={() => setAudio(null)}>Apagar gravação</button>
+          </div>
+        )}
       </div>
 
       <label>
