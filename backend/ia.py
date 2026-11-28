@@ -510,6 +510,7 @@ _FAMILIAR = (
     rf"|(?:seu|sua|seus|suas)\s+(?:{_PARENTESCO}|{_OUTRA_PESSOA}|mulher))\b"
 )
 _PARENTE_DE = rf"(?i:\b(?:{_PARENTESCO}|{_OUTRA_PESSOA}|mulher)\s+d[aeo]s?\s*)$"
+_APOSTO_FAMILIAR = rf"(?i:\s*,\s*{_ARTIGO}\s+(?:{_PARENTESCO}|{_OUTRA_PESSOA})\s*(?=,))"
 
 
 _SEM_TRATAMENTO = (
@@ -554,6 +555,8 @@ def extrair_paciente(texto: str) -> DadosPaciente:
             citados.append((m.start(1), m.end(), m.group(1), normalizar(m.group(1))))
     citados.sort()
     nome = citados[0] if len({c[3] for c in citados}) == 1 else None
+    if nome and (aposto := re.match(_APOSTO_FAMILIAR, texto[nome[1]:])):
+        texto = texto[:nome[1]] + texto[nome[1] + aposto.end():]
     perto_do_nome = re.split(r"[.!?;]", texto[nome[1]:])[0][:60] if nome else ""
     perto_do_nome = re.split(_FAMILIAR, perto_do_nome)[0]  # "Dona Maria e o neto de 8 anos": 8 é do neto
     idade = next((

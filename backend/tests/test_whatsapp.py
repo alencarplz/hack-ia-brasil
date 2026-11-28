@@ -438,6 +438,16 @@ def test_crianca_nomeada_pode_ser_a_paciente():
     assert dados.condicoes == ["diabetes"]
 
 
+def test_aposto_depois_do_nome_descreve_a_paciente():
+    from ia import extrair_paciente
+
+    dados = extrair_paciente("Visitei Dona Alice, a avó, 72 anos")
+    assert dados.nome == "Dona Alice"
+    assert dados.idade == 72
+    dados = extrair_paciente("Visitei Dona Alice, a avó, 72 anos, com hipertensão, e a cuidadora tem diabetes.")
+    assert dados.condicoes == ["hipertensão"]
+
+
 def test_tunel_so_libera_o_webhook(client):
     h = {"cf-connecting-ip": "1.2.3.4"}
     assert client.post("/whatsapp/simular", json={"texto": "x", "microarea": "y"}, headers=h).status_code == 403
