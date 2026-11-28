@@ -52,6 +52,7 @@ export default function Registrar() {
   const [obs, setObs] = useState<Record<string, string>>({})
   const recorder = useRef<MediaRecorder | null>(null)
   const timer = useRef<number | undefined>(undefined)
+  const seletorArquivo = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
   const pacienteSel = pacientes.find((p) => p.id === pacienteId)
 
@@ -268,10 +269,10 @@ export default function Registrar() {
           {gravando ? 'Toque de novo para parar.' : `Até ${MAX_SEGUNDOS} segundos. Fale livremente sobre o paciente, sintomas e observações.`}
         </span>
         {!gravando && (
-          <label className="btn-arquivo">
-            <input type="file" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav,.webm,.aac,.flac" onChange={escolherArquivo} disabled={enviando} hidden />
-            Enviar arquivo de áudio
-          </label>
+          <>
+            <input ref={seletorArquivo} type="file" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav,.webm,.aac,.flac,.amr,.3gp,.3gpp" onChange={escolherArquivo} hidden />
+            <button type="button" className="btn-arquivo" onClick={() => seletorArquivo.current?.click()} disabled={enviando}>Enviar arquivo de áudio</button>
+          </>
         )}
         {erroMic && (
           <p className="erro">
