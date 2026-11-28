@@ -44,6 +44,7 @@ export default function Registrar() {
   const concluir = async (t: Tarefa, status: 'feita' | 'nao_feita') => {
     try {
       const nova = await api.concluirTarefa(t.id, status, obs[t.id] ?? '')
+      setObs(({ [t.id]: _, ...resto }) => resto)
       setTarefas((ts) => (status === 'feita' ? ts.filter((x) => x.id !== t.id) : ts.map((x) => (x.id === t.id ? nova : x))))
     } catch (e) {
       setErro((e as Error).message)
