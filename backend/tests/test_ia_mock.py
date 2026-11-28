@@ -180,3 +180,11 @@ def test_medidas_com_em_continuam_valendo():
 
 def test_nega_ter_fraldas_e_falta():
     assert "Fraldas" in estruturar_local("Nega ter fraldas em casa.").necessidade_relatada
+
+
+def test_glicemia_com_data_nao_vira_medida():
+    assert not any("Glicemia" in i for i in estruturar_local("A glicemia em 18/11 ficou para depois.").informacoes_adicionais)
+
+
+def test_nega_ter_dificuldade_financeira_nao_vira_necessidade():
+    assert "financeira" not in estruturar_local("Nega ter dificuldade financeira.").necessidade_relatada

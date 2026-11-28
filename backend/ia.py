@@ -284,7 +284,11 @@ _OUTRAS = [
 def _parece_data(m: re.Match, n: str) -> bool:
     """'glicemia do dia 15' e 'pressão medida em 18/11' são datas; 'pressão em 12 por 8' é medida."""
     antes = n[: m.start(1)]
-    return bool(re.search(_DATA_ANTES, antes) or ("/" in m[0] and re.search(r"\bem\s*$", antes)))
+    return bool(
+        re.search(_DATA_ANTES, antes)
+        or ("/" in m[0] and re.search(r"\bem\s*$", antes))
+        or re.match(r"\s*/\s*\d", n[m.end():])
+    )
 
 
 def _outras_informacoes(clausulas: list[str]) -> list[str]:
@@ -308,7 +312,7 @@ def _clausulas(relato: str) -> list[str]:
 
 _NEGACAO = r"\b(nao|sem|nega|negou|nunca)\b[^,]{0,25}$"
 # "não tem transporte" é necessidade; "não precisa de material para curativo" e "não está faltando comida" não são.
-_NEGA_NECESSIDADE = r"\bnao\s+(precisa|falta|faltou)\w*\b[^,]{0,30}$|\bnao\s+(esta\s+)?(faltando\s+|sem\s+)?$|\bneg(a|ou|ando)\b(?!\s+(ter|possuir)\b)[^,]{0,25}$"
+_NEGA_NECESSIDADE = r"\bnao\s+(precisa|falta|faltou)\w*\b[^,]{0,30}$|\bnao\s+(esta\s+)?(faltando\s+|sem\s+)?$|\bneg(a|ou|ando)\b(?!\s+(ter|possuir)\s*$)[^,]{0,25}$"
 
 
 def _busca(padrao: str, n: str, negacao: str = _NEGACAO):
