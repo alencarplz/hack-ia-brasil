@@ -4,7 +4,7 @@ import unicodedata
 from schemas import ORDEM_PRIORIDADE, Alerta, FichaIA, Paciente, Prioridade
 
 REGRAS: list[dict] = [
-    {"categoria": "revisao_prioritaria", "motivo": "sinal de atenção relatado: tontura/desmaio", "padroes": [r"tontura", r"tont[oa]\b", r"desmai", r"vertigem"]},
+    {"categoria": "revisao_prioritaria", "motivo": "sinal de atenção relatado: tontura/desmaio", "padroes": [r"tontura", r"tont[oa]s?\b", r"desmai", r"vertigem"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de queda", "padroes": [r"\bqueda\b", r"\bcaiu\b", r"levou um tombo"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de falta de ar", "padroes": [r"falta de ar", r"cansaco forte", r"dificuldade (para|de) respirar"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de sangramento", "padroes": [r"sangr"]},
@@ -36,7 +36,8 @@ def _frases(relato: str) -> list[str]:
 
 def _afirmado(norm: str, padrao: str, aceita_negacao: bool) -> bool:
     for m in re.finditer(padrao, norm):
-        if aceita_negacao or not NEGACAO.search(norm[: m.start()]):
+        prefixo = re.split(r"\b(mas|porem|so que|entretanto|contudo)\b", norm[: m.start()])[-1]
+        if aceita_negacao or not NEGACAO.search(prefixo):
             return True
     return False
 

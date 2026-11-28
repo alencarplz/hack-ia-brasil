@@ -54,3 +54,14 @@ def test_negacao_nao_gera_alerta():
 def test_tonto_masculino():
     ficha = VISITAS["v-p2-1"].ficha
     assert calcular_prioridade(detectar_sinais("Ficou tonto hoje.", ficha, PACIENTES["p2"])) == "revisao_prioritaria"
+
+
+def test_negacao_nao_atravessa_mas():
+    ficha = VISITAS["v-p2-1"].ficha
+    motivos = [a.motivo for a in detectar_sinais("Nega tontura mas teve falta de ar hoje.", ficha, PACIENTES["p2"])]
+    assert motivos == ["relato de falta de ar"]
+
+
+def test_tontas_plural():
+    ficha = VISITAS["v-p2-1"].ficha
+    assert calcular_prioridade(detectar_sinais("Ficamos tontas ao levantar.", ficha, PACIENTES["p2"])) == "revisao_prioritaria"
