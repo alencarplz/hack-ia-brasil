@@ -18,6 +18,7 @@ def wa(client, monkeypatch):
     monkeypatch.setenv("WHATSAPP_APP_SECRET", SEGREDO)
     monkeypatch.setenv("WHATSAPP_VERIFY_TOKEN", "verifica")
     monkeypatch.setenv("WHATSAPP_ACS", f"{NUMERO}|Cruz das Armas|Carlos ACS")
+    monkeypatch.setattr(whatsapp, "limite_whatsapp", whatsapp.LimiteRequisicoes(10, 60))
     whatsapp.conversas.limpar()
     enviados: list[tuple[str, dict]] = []
     monkeypatch.setattr(whatsapp, "_enviar", lambda numero, conteudo: enviados.append((numero, conteudo)))
