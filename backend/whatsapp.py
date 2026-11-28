@@ -47,6 +47,7 @@ AJUDA = (
 
 
 LISTA_ANTIGA = object()
+ESPERA_TRANSCRICAO_S = 180
 SEM_RELATO = "Não há relato aguardando. Envie primeiro o áudio ou o texto da visita."
 
 
@@ -92,6 +93,16 @@ class _Conversas:
         self._lock = threading.Lock()
         self._pendentes: dict[str, tuple[float, dict]] = {}
         self._vistos: OrderedDict[str, None] = OrderedDict()
+        self._transcrevendo: dict[str, int] = {}
+
+    def transcricao(self, numero: str, iniciou: bool) -> None:
+        with self._lock:
+            n = self._transcrevendo.get(numero, 0) + (1 if iniciou else -1)
+            self._transcrevendo[numero] = max(n, 0)
+
+    def transcrevendo(self, numero: str) -> bool:
+        with self._lock:
+            return self._transcrevendo.get(numero, 0) > 0
 
     def nova(self, msg_id: str) -> bool:
         with self._lock:
@@ -208,6 +219,10 @@ def _pacientes_da_microarea(microarea: str) -> list[Paciente]:
 
 def _registrar(acs: AcsWhatsApp, paciente_id: str, lista: Optional[str] = None) -> None:
     relato = conversas.retirar(acs.numero, lista)
+    limite = time.monotonic() + ESPERA_TRANSCRICAO_S
+    while relato is None and conversas.transcrevendo(acs.numero) and time.monotonic() < limite:
+        time.sleep(0.5)  # código digitado enquanto o áudio anterior ainda é transcrito
+        relato = conversas.retirar(acs.numero, lista)
     if relato is None:
         enviar_texto(acs.numero, SEM_RELATO)
         return
@@ -250,8 +265,10 @@ def processar_mensagem(msg: dict) -> None:
     if acs is None:
         log.info("Mensagem de número não cadastrado em WHATSAPP_ACS ignorada")
         return
+    tipo = msg.get("type")
+    if tipo == "audio":
+        conversas.transcricao(acs.numero, iniciou=True)
     try:
-        tipo = msg.get("type")
         if tipo == "interactive" and msg.get("interactive", {}).get("type") == "list_reply":
             lista, _, paciente_id = msg["interactive"]["list_reply"]["id"].rpartition(":")
             _registrar(acs, paciente_id, lista)
@@ -316,6 +333,9 @@ def processar_mensagem(msg: dict) -> None:
             enviar_texto(acs.numero, "Não consegui registrar agora. Tente de novo em instantes.")
         except Exception:
             log.exception("Falha ao avisar o ACS")
+    finally:
+        if tipo == "audio":
+            conversas.transcricao(acs.numero, iniciou=False)
 
 
 def _mensagens(dados: dict) -> Iterator[dict]:

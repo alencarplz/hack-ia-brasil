@@ -66,7 +66,8 @@ def _mesmo_nome(citado: list[str], cadastrado: list[str]) -> bool:
 
 
 def paciente_do_relato(dados: DadosPaciente, microarea: str) -> tuple[Optional[Paciente], bool]:
-    """Paciente da microárea com o nome citado; cadastra um novo (exige idade) se não houver. (None, False) se não der."""
+    """Paciente da microárea com o nome (e a idade, se dita) do relato; mesmo nome com outra idade é outra pessoa.
+    Cadastra um novo (exige idade) se não houver. (None, False) se não der."""
     alvo = _partes_nome(dados.nome or "")
     if not alvo:
         return None, False
@@ -75,6 +76,7 @@ def paciente_do_relato(dados: DadosPaciente, microarea: str) -> tuple[Optional[P
         iguais = [
             Paciente(**p) for p in db["pacientes"]
             if p["microarea"] == microarea and _mesmo_nome(alvo, _partes_nome(p["nome_ficticio"]))
+            and (dados.idade is None or abs(p["idade"] - dados.idade) <= 1)
         ]
         if iguais:
             return (iguais[0], False) if len(iguais) == 1 else (None, False)

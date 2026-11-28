@@ -411,6 +411,16 @@ _PARENTE_DE = (
 )
 
 
+_SEM_TRATAMENTO = (
+    r"(?i:\bvisitei(?:\s+hoje)?(?:\s+[oa])?|\b[oa]\s+paciente|\bse\s+chama|\bnome\s+del[ea]\s+[ée]"
+    r"|\b(?:menin[oa]|jovem|crian[cç]a|rapaz|mo[cç][oa]|garot[oa]|bebê|beb[eê]))"
+)
+_NAO_E_NOME = {
+    "ubs", "hoje", "ele", "ela", "eu", "e", "a", "o", "ontem", "amanha", "agora", "seu", "dona", "sr", "sra", "senhor",
+    "senhora", "doutor", "doutora", "posto", "casa", "rua", "sus", "acs",
+}
+
+
 class DadosPaciente(BaseModel):
     nome: Optional[str] = None
     idade: Optional[int] = None
@@ -431,19 +441,23 @@ def _cita(norm: str, termos: tuple[str, ...]) -> bool:
 
 def extrair_paciente(texto: str) -> DadosPaciente:
     """Identificação do paciente no relato do WhatsApp, feita localmente: o nome não sai do servidor."""
-    nomes = [
-        m for m in re.finditer(rf"\b({_HONORIFICO_FALA})\s+({_NOME_PROPRIO})", texto)
-        if not re.search(_PARENTE_DE, texto[: m.start()])
-    ]
-    nome = nomes[0] if len({normalizar(m.group(2)) for m in nomes}) == 1 else None
-    perto_do_nome = re.split(r"[.!?;]", texto[nome.end():])[0][:60] if nome else ""
+    citados: list[tuple[int, int, str, str]] = []  # início, fim, nome exibido, chave
+    for m in re.finditer(rf"\b({_HONORIFICO_FALA})\s+({_NOME_PROPRIO})", texto):
+        if not re.search(_PARENTE_DE, texto[: m.start()]):
+            citados.append((m.start(), m.end(), f"{m.group(1).capitalize()} {m.group(2)}", normalizar(m.group(2))))
+    for m in re.finditer(rf"{_SEM_TRATAMENTO}\s+({_NOME_PROPRIO})", texto):
+        if normalizar(m.group(1).split()[0]) not in _NAO_E_NOME:
+            citados.append((m.start(1), m.end(), m.group(1), normalizar(m.group(1))))
+    citados.sort()
+    nome = citados[0] if len({c[3] for c in citados}) == 1 else None
+    perto_do_nome = re.split(r"[.!?;]", texto[nome[1]:])[0][:60] if nome else ""
     idade = next((
         int(m.group(2)) for m in re.finditer(r"(?i:\b(h[aá]|faz|desde|por|durante)\s+)?\b(\d{1,3})\s*anos\b", perto_do_nome)
         if not m.group(1) and int(m.group(2)) <= 120
     ), None)
     norm = normalizar(texto)
     return DadosPaciente(
-        nome=f"{nome.group(1).capitalize()} {nome.group(2)}" if nome else None,
+        nome=nome[2] if nome else None,
         idade=idade,
         grupo=next((g for g, termos in _GRUPOS_FALA if _cita(norm, termos)), None),
         condicoes=[c for c, termos in _CONDICOES_FALA.items() if _cita(norm, termos)],

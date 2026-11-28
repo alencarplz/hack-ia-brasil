@@ -331,3 +331,41 @@ def test_falta_de_remedio_mantem_condicao():
 
     d = extrair_paciente("Seu Zé, 70 anos, está sem insulina.")
     assert d.condicoes == ["diabetes"] and d.grupo == "cronico"
+
+
+def test_extrair_paciente_sem_tratamento():
+    from ia import extrair_paciente
+
+    d = extrair_paciente("É, eu visitei hoje Enzo Cordeiro, é um homem de 30 anos que está com dor de cabeça.")
+    assert (d.nome, d.idade) == ("Enzo Cordeiro", 30)
+    assert extrair_paciente("Eu visitei hoje Davi, homem de 50 anos, acamado.").nome == "Davi"
+    assert extrair_paciente("O paciente Lucas, 12 anos, tem asma.").nome == "Lucas"
+    assert extrair_paciente("Visitei a Dona Lúcia hoje.").nome == "Dona Lúcia"
+    assert extrair_paciente("Visitei hoje Ele estava bem.").nome is None
+
+
+def test_mesmo_nome_com_outra_idade_e_outra_pessoa(client, wa, monkeypatch):
+    davi = next(p for p in client.get("/pacientes").json() if p["id"] == "p6")
+    antes = {p["id"] for p in client.get("/pacientes").json()}
+    _post(client, _audio(monkeypatch, f"Eu visitei hoje Davi, {davi['idade'] + 40} anos, acamado."))
+    novos = [p for p in client.get("/pacientes").json() if p["id"] not in antes]
+    assert len(novos) == 1 and novos[0]["nome_ficticio"] == "Davi"
+    monkeypatch.setattr(whatsapp, "transcrever", lambda a, m: (f"Visitei o Davi, {davi['idade']} anos, com tosse.", 1.0, "t"))
+    _post(client, {"id": "a2", "from": "556199990001", "type": "audio", "audio": {"id": "midia-2"}})
+    assert "tosse" in client.get("/pacientes/p6/visitas").json()[0]["relato_original"]
+
+
+def test_codigo_espera_transcricao_em_andamento(client, wa):
+    import threading
+    import time as t
+
+    whatsapp.conversas.transcricao(NUMERO, iniciou=True)
+
+    def termina():
+        t.sleep(0.3)
+        whatsapp.conversas.guardar(NUMERO, {"texto": "Relato sem nome, com febre."})
+        whatsapp.conversas.transcricao(NUMERO, iniciou=False)
+
+    threading.Thread(target=termina).start()
+    _post(client, _texto("m1", "P4"))
+    assert "febre" in client.get("/pacientes/p4/visitas").json()[0]["relato_original"]
