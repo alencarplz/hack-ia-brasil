@@ -106,3 +106,32 @@ def test_ciclo_fechado_ubs_para_acs(client):
     assert client.get("/radar").status_code == 200
     longo = {**corpo, "tarefas_acs": ["x" * 201]}
     assert client.patch("/visitas/v-p2-1/validacao", json=longo).status_code == 422
+
+
+def test_reenvio_offline_nao_duplica_e_guarda_hora_do_registro(client):
+    from datetime import datetime, timedelta
+
+    dados = {
+        "paciente_id": "p1",
+        "relato_texto": "Está bem hoje.",
+        "id_local": "a1b2c3d4-0000-4000-8000-000000000001",
+        "registrada_em": (datetime.now() - timedelta(hours=3)).isoformat(),
+    }
+    a = client.post("/visitas", data=dados).json()
+    b = client.post("/visitas", data=dados).json()
+    assert a["id"] == b["id"] and a["data"] < a["recebida_em"]
+    visitas = client.get("/pacientes/p1/visitas").json()
+    assert sum(v["id_local"] == dados["id_local"] for v in visitas) == 1
+    assert client.post("/visitas", data={**dados, "paciente_id": "p2"}).status_code == 409
+
+
+def test_registro_offline_rejeita_dados_invalidos(client):
+    from datetime import datetime, timedelta, timezone
+
+    base = {"paciente_id": "p1", "relato_texto": "Está bem."}
+    futuro = (datetime.now() + timedelta(days=1)).isoformat()
+    antigo = (datetime.now() - timedelta(days=40)).isoformat()
+    for extra in ({"registrada_em": futuro}, {"registrada_em": antigo}, {"registrada_em": "ontem"}, {"id_local": "x"}):
+        assert client.post("/visitas", data={**base, **extra}).status_code == 422
+    agora_utc = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    assert client.post("/visitas", data={**base, "registrada_em": agora_utc}).status_code == 200

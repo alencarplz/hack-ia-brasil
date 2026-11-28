@@ -4,15 +4,30 @@ const API_URL = import.meta.env.VITE_API_URL ?? '/api'
 
 export const EVENTO_SESSAO_EXPIRADA = 'copiloto:sessao-expirada'
 
+export class ErroRede extends Error {}
+
+export class ErroApi extends Error {
+  status: number
+  constructor(mensagem: string, status: number) {
+    super(mensagem)
+    this.status = status
+  }
+}
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers)
   headers.set('X-Requested-With', 'copiloto')
-  const res = await fetch(`${API_URL}${path}`, { ...init, headers, credentials: 'include' })
+  let res: Response
+  try {
+    res = await fetch(`${API_URL}${path}`, { ...init, headers, credentials: 'include' })
+  } catch {
+    throw new ErroRede('Sem conexão com o servidor')
+  }
   if (res.status === 401 && path !== '/login') window.dispatchEvent(new Event(EVENTO_SESSAO_EXPIRADA))
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
     const detalhe = Array.isArray(body.detail) ? body.detail.map((d: { msg?: string }) => d.msg).join('; ') : body.detail
-    throw new Error(detalhe || `Erro ${res.status}`)
+    throw new ErroApi(detalhe || `Erro ${res.status}`, res.status)
   }
   return res.status === 204 ? (undefined as T) : res.json()
 }

@@ -54,6 +54,8 @@ export interface VisitaRegistro {
   comparacao: Comparacao | null
   status: Status
   historico_revisao: RevisaoLog[]
+  id_local?: string | null
+  recebida_em?: string | null
 }
 
 export interface VisitaFila extends VisitaRegistro {
