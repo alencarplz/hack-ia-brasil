@@ -510,7 +510,7 @@ _FAMILIAR = (
     rf"|(?:seu|sua|seus|suas)\s+(?:{_PARENTESCO}|{_OUTRA_PESSOA}|mulher))\b"
 )
 _PARENTE_DE = rf"(?i:\b(?:{_PARENTESCO}|{_OUTRA_PESSOA}|mulher)\s+d[aeo]s?\s*)$"
-_APOSTO_FAMILIAR = rf"(?i:\s*,\s*{_ARTIGO}\s+(?:{_PARENTESCO}|{_OUTRA_PESSOA})\s*(?=,))"
+_APOSTO_FAMILIAR = rf"(?i:\s*,\s*(?:o|a|um|uma)\s+(?:{_PARENTESCO}|{_OUTRA_PESSOA})(?<!s)\s*(?=,))"
 
 
 _SEM_TRATAMENTO = (
