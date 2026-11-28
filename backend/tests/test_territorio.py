@@ -52,6 +52,13 @@ def test_busca_ativa_prioritario_sem_retorno_e_encaminhado():
     assert any("Encaminhado pela UBS há 11 dias" in m for m in itens["p1"].motivos)
 
 
+def test_negacao_nao_apaga_sintoma_presente_apos_com():
+    p = Paciente(id="x", nome_ficticio="X", idade=40, grupo="cronico", microarea="MA-09")
+    f = FichaIA(mobilidade="", sintomas=[], adesao_medicacao="", necessidade_relatada="", proximo_acompanhamento="", resumo="", campos_ausentes=[])
+    motivos = {a.motivo for a in detectar_sinais("Sem febre e com vômitos desde ontem.", f, p)}
+    assert "relato de diarreia/vômito" in motivos and "relato de febre" not in motivos
+
+
 def test_regras_sociais_e_negacao():
     p = Paciente(id="x", nome_ficticio="X", idade=40, grupo="cronico", microarea="MA-09")
     f = FichaIA(mobilidade="", sintomas=[], adesao_medicacao="", necessidade_relatada="", proximo_acompanhamento="", resumo="", campos_ausentes=[])
