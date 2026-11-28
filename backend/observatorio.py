@@ -25,13 +25,14 @@ TERMOS_CONDICAO = {
     "hipertens": ("pressão", "hipertens", "losartana", "captopril", "enalapril"),
 }
 
+PROBLEMA = r"acab|falt|\bsem\b|parou|esquec|n[ãa]o (?:est[áa] )?tom|atras|dificuldade|n[ãa]o consegu|deixou de"
 REMEDIO = r"rem[ée]dio|medica|insulina|comprimido|metformina|losartana|captopril|enalapril|glibenclamida|hidroclorotiazida"
 
 
 def _sinais(alertas: list[Alerta], condicao: str, relato: str) -> list[str]:
     """Motivos de descompensação que valem para a condição; falta de remédio só não conta quando o relato liga o remédio só a outra condição."""
     texto = relato.lower() or " ".join(a.trecho.lower() for a in alertas)
-    oracoes = [o for o in re.split(r"[,;.!?\n]|\bmas\b", texto) if re.search(REMEDIO, o)]
+    oracoes = [o for o in re.split(r"[,;.!?\n]|\bmas\b", texto) if re.search(REMEDIO, o) and re.search(PROBLEMA, o)]
     citadas = {c for c, termos in TERMOS_CONDICAO.items() for o in oracoes if any(t in o for t in termos)}
     sinais = set()
     for a in alertas:
