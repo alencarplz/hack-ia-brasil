@@ -414,6 +414,30 @@ def test_idade_de_familiar_nao_vai_para_o_paciente():
     assert extrair_paciente("Visitei Dona Maria, 72 anos, e o neto de 8 anos").idade == 72
 
 
+@pytest.mark.parametrize("trecho", [
+    " e o bebê tem 2 anos",
+    " e a criança tem 6 anos",
+    ". A cuidadora tem diabetes",
+    ". A vizinha tem diabetes",
+])
+def test_dados_de_outra_pessoa_nao_vao_para_o_paciente(trecho):
+    from ia import extrair_paciente
+
+    dados = extrair_paciente("Visitei Dona Alice" + trecho)
+    assert dados.nome == "Dona Alice"
+    assert dados.idade is None
+    assert dados.condicoes == []
+
+
+def test_crianca_nomeada_pode_ser_a_paciente():
+    from ia import extrair_paciente
+
+    dados = extrair_paciente("A criança Lucas, 12 anos, tem diabetes.")
+    assert dados.nome == "Lucas"
+    assert dados.idade == 12
+    assert dados.condicoes == ["diabetes"]
+
+
 def test_tunel_so_libera_o_webhook(client):
     h = {"cf-connecting-ip": "1.2.3.4"}
     assert client.post("/whatsapp/simular", json={"texto": "x", "microarea": "y"}, headers=h).status_code == 403

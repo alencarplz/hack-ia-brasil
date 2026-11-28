@@ -503,12 +503,13 @@ _CONDICOES_FALA = {
     "acamado": ("acamad",),
 }
 _PARENTESCO = r"(?:filh[oa]s?|(?:bis)?net[oa]s?|m[aã]es?|pais?|maridos?|espos[oa]s?|irm[aã]o?s?|av[oóô]s?|ti[oa]s?|sobrinh[oa]s?|genros?|noras?)"
-_VINCULO_COM_POSSESSIVO = r"(?:mulher|vizinh[oa]s?|cuidador[a]?|beb[eê])"
+_OUTRA_PESSOA = r"(?:beb[eê]s?|crian[cç]as?|cuidador(?:as?|es)?|vizinh[oa]s?)"
+_ARTIGO = r"(?:o|a|os|as|um|uma)"
 _FAMILIAR = (
-    rf"(?i)\b(?:(?:o|a|os|as|um|uma)\s+(?:{_PARENTESCO}|{_VINCULO_COM_POSSESSIVO}\s+d(?:[aeo]|el[ae])s?)"
-    rf"|(?:seu|sua|seus|suas)\s+(?:{_PARENTESCO}|{_VINCULO_COM_POSSESSIVO}))\b"
+    rf"(?i)\b(?:{_ARTIGO}\s+(?:{_PARENTESCO}|{_OUTRA_PESSOA}|mulher\s+d(?:[aeo]|el[ae])s?)"
+    rf"|(?:seu|sua|seus|suas)\s+(?:{_PARENTESCO}|{_OUTRA_PESSOA}|mulher))\b"
 )
-_PARENTE_DE = rf"(?i:\b(?:{_PARENTESCO}|{_VINCULO_COM_POSSESSIVO})\s+d[aeo]s?\s*)$"
+_PARENTE_DE = rf"(?i:\b(?:{_PARENTESCO}|{_OUTRA_PESSOA}|mulher)\s+d[aeo]s?\s*)$"
 
 
 _SEM_TRATAMENTO = (
@@ -559,6 +560,8 @@ def extrair_paciente(texto: str) -> DadosPaciente:
         int(m.group(2)) for m in re.finditer(r"(?i:\b(h[aá]|faz|desde|por|durante)\s+)?\b(\d{1,3})\s*anos\b", perto_do_nome)
         if not m.group(1) and int(m.group(2)) <= 120
     ), None)
+    if nome and (titulo := re.search(rf"(?i:\b{_ARTIGO}\s+{_OUTRA_PESSOA}\s+)$", texto[:nome[0]])):
+        texto = texto[:titulo.start()] + texto[nome[0]:]
     frases = re.split(r"[.!?;]", texto)
     norm = normalizar(". ".join(re.split(_FAMILIAR, frase, maxsplit=1)[0] for frase in frases))
     return DadosPaciente(
