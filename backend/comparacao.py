@@ -8,9 +8,14 @@ NAO_INFORMADO = "não informado"
 CAMPOS = ["sintomas", "adesao_medicacao", "mobilidade", "necessidade_relatada"]
 
 
+_REMEDIOS = r"insulina|metformina|losartana|captopril|enalapril|glibenclamida|hidroclorotiazida|anlodipino|atenolol|sinvastatina"
+
+
 def _categoria(valor: str) -> str:
-    """Tira as citações do relato que as regras locais anexam, como 'Relato de falta do medicamento (“…”)'."""
-    return normalizar(re.sub(r"\s*\((“[^”]*”(;\s*)?)+\)", "", valor))
+    """Tira as citações que as regras locais anexam, mas mantém os remédios citados: trocar losartana por insulina é mudança."""
+    n = normalizar(valor)
+    remedios = sorted(set(re.findall(_REMEDIOS, n)))
+    return normalizar(re.sub(r"\s*\((“[^”]*”(;\s*)?)+\)", "", valor)) + (" | " + ",".join(remedios) if remedios else "")
 
 
 def _informado(valor: str) -> bool:

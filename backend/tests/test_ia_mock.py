@@ -62,3 +62,14 @@ def test_comparacao_ignora_redacao_diferente_da_mesma_adesao():
     comp, alertas = comparar_visitas(e("Está com tosse. Esqueceu a losartana de novo."), anterior)
     assert [a.categoria for a in alertas] == ["atencao"]
     assert not any("adesão" in d for d in comp.diferencas)
+
+
+def test_comparacao_detecta_troca_do_remedio_esquecido():
+    from comparacao import comparar_visitas
+    from ia import estruturar_local as e
+    from schemas import VisitaRegistro
+
+    anterior = VisitaRegistro(id="v0", paciente_id="p1", data="2026-11-01T10:00", relato_original="x", ficha=e("Esqueceu a losartana."),
+                              alertas=[], prioridade="atencao", comparacao=None, status="revisado", historico_revisao=[])
+    _, alertas = comparar_visitas(e("Está com tosse. Esqueceu a insulina."), anterior)
+    assert [a.categoria for a in alertas] == ["revisao_prioritaria"]
