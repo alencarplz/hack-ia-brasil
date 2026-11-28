@@ -414,3 +414,22 @@ def test_gemini_recebe_texto_anonimizado_mas_registro_guarda_o_nome(client, monk
     r = client.post("/visitas", data={"paciente_id": "p1", "relato_texto": "Dona Maria com tontura."}).json()
     assert "Maria" not in enviado["texto"]
     assert "Dona Maria" in r["relato_original"] and r["ficha"]["resumo"].startswith("pessoa citada")
+
+
+def test_visita_antiga_perde_marcadores_e_modo_simulado():
+    from storage import _migrar
+
+    db = _migrar({"pacientes": [], "visitas": [{
+        "id": "v-x", "relato_original": "Visitei o paciente [NOME REMOVIDO] [NOME REMOVIDO] que está com febre de 40 graus.",
+        "ficha_por": "modo simulado (sem chave do Gemini)",
+        "ficha": {"resumo": "[modo simulado] Visitei o paciente [NOME REMOVIDO] Pendente de revisão profissional.", "sintomas": []},
+        "alertas": [{"trecho": "paciente [NOME REMOVIDO] que está com febre"}],
+    }]})
+    v = db["visitas"][0]
+    assert v["relato_original"] == "Visitei o paciente que está com febre de 40 graus."
+    assert "REMOVIDO" not in str(v) and "simulado" not in str(v)
+    assert v["ficha"]["sintomas"] == ["febre de 40 graus"] and v["ficha_por"].startswith("regras locais")
+
+    from ia import estruturar_local
+    f = estruturar_local("Falta de recursos para comprar os medicamentos e ele precisa de uma ajuda recorrente.")
+    assert "Dificuldade financeira" in f.necessidade_relatada and "Apoio social" in f.necessidade_relatada

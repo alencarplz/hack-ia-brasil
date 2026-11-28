@@ -253,6 +253,8 @@ _NECESSIDADES = [
     (r"cuidador|sozinh|ningu[eé]m (para )?cuidar", "Apoio de cuidador"),
     (r"n[aã]o tinha no posto|faltou no posto|em falta", "Medicamento em falta no serviço"),
     (r"consulta|exame|vaga|marcar|especialista", "Acesso a consulta ou exame"),
+    (r"recursos|dinheiro|financeir|condi[cç][oõ]es? de comprar|sem renda|desempreg", "Dificuldade financeira"),
+    (r"precisa de (uma )?ajuda|apoio social|benef[ií]cio|cras\b", "Apoio social"),
 ]
 _ACOMPANHAMENTO = r"pr[oó]xim[ao] (consulta|visita)|retorno|agendad|marcad|voltar|semana que vem|amanh[aã]"
 
