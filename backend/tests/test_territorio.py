@@ -468,3 +468,23 @@ def test_mapa_calor_conta_por_bairro_sem_nomes(client):
     assert total == len(client.get("/pacientes").json())
     assert all(-7.3 < a["lat"] < -7.0 and -35 < a["lng"] < -34.7 for a in r["microareas"])
     assert "Maria" not in str(r)
+
+
+def test_mapa_calor_respeita_negacao_e_alertas():
+    from schemas import Alerta, FichaIA, Paciente, VisitaRegistro
+    from territorio import mapa_calor
+
+    p = Paciente(id="p-x", nome_ficticio="X", idade=70, microarea="Torre", condicoes=[], grupo="geral")
+
+    def visita(relato, alertas, prioridade):
+        ficha = FichaIA(mobilidade="", sintomas=[], adesao_medicacao="", necessidade_relatada="", proximo_acompanhamento="", resumo="", campos_ausentes=[])
+        return VisitaRegistro(id="v-x", paciente_id="p-x", data="2026-11-28T10:00:00", relato_original=relato, ficha=ficha, alertas=alertas, prioridade=prioridade, status="revisado")
+
+    def torre(v):
+        return next(a for a in mapa_calor([p], [v])["microareas"] if a["microarea"] == "Torre")["contagens"]
+
+    c = torre(visita("Não teve nenhuma queda. Nega ansiedade.", [], "acompanhamento"))
+    assert c["quedas"] == 0 and c["saude_mental"] == 0
+    ar = Alerta(categoria="revisao_prioritaria", motivo="relato de falta de ar", trecho="dificuldade para respirar", origem="regra")
+    c = torre(visita("Teve dificuldade para respirar ontem.", [ar], "acompanhamento"))
+    assert c["febre_respiratorio"] == 1 and c["alarme"] == 1
