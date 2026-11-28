@@ -145,3 +145,9 @@ def test_escolha_em_lista_antiga_nao_vale_para_relato_novo(client, wa):
     assert "relato anterior" in wa[-1][1]["text"]["body"]
     _post(client, _escolha("m4", "p4", _ultima_lista(wa)))
     assert "febre" in client.get("/pacientes/p4/visitas").json()[0]["relato_original"]
+
+
+def test_codigo_sem_relato_pendente_nao_vira_relato(client, wa):
+    _post(client, _texto("m1", "P5"))
+    assert "Não há relato aguardando" in wa[-1][1]["text"]["body"]
+    assert all(c.get("type") != "interactive" for _, c in wa)

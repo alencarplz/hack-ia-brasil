@@ -252,7 +252,7 @@ def processar_mensagem(msg: dict) -> None:
                 conversas.retirar(acs.numero)
                 enviar_texto(acs.numero, "Relato descartado.")
                 return
-            if re.fullmatch(r"[pP]\d+", texto) and conversas.tem_pendente(acs.numero):
+            if re.fullmatch(r"[pP]\d+", texto):
                 _registrar(acs, texto)
                 return
             if normalizar(texto).strip(" .!") in {"oi", "ola", "ajuda", "menu"}:
