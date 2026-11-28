@@ -6,6 +6,28 @@ import type { Paciente, Tarefa } from '../types'
 import { Avatar, IconeMic } from '../components'
 
 const MAX_SEGUNDOS = 60
+
+const emJanelaIncorporada = () => {
+  try {
+    return window.self !== window.top
+  } catch {
+    return true
+  }
+}
+
+function motivoMicrofone(e: unknown): string {
+  const nome = (e as DOMException | undefined)?.name
+  if (!window.isSecureContext) return 'O microfone só funciona em endereço HTTPS ou localhost.'
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') return 'Este navegador não grava áudio. Use o Chrome ou o campo de texto.'
+  if (nome === 'NotAllowedError' || nome === 'SecurityError') {
+    return emJanelaIncorporada()
+      ? 'Esta janela incorporada bloqueia o microfone. Abra o app numa aba própria.'
+      : 'Permissão do microfone negada. Clique no cadeado ao lado do endereço, permita o microfone e tente de novo.'
+  }
+  if (nome === 'NotFoundError') return 'Nenhum microfone encontrado neste aparelho.'
+  if (nome === 'NotReadableError') return 'O microfone está em uso por outro aplicativo. Feche-o e tente de novo.'
+  return 'Não foi possível acessar o microfone. Use o campo de texto.'
+}
 const MAX_RELATO = 5000
 
 export default function Registrar() {
@@ -14,6 +36,7 @@ export default function Registrar() {
   const [texto, setTexto] = useState('')
   const [audio, setAudio] = useState<Blob | null>(null)
   const [gravando, setGravando] = useState(false)
+  const [erroMic, setErroMic] = useState('')
   const [segundos, setSegundos] = useState(0)
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState('')
@@ -79,7 +102,9 @@ export default function Registrar() {
 
   const gravar = async () => {
     setErro('')
+    setErroMic('')
     try {
+      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error('sem suporte')
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       const rec = new MediaRecorder(stream)
       const partes: Blob[] = []
@@ -99,8 +124,8 @@ export default function Registrar() {
           return s + 1
         })
       }, 1000)
-    } catch {
-      setErro('Não foi possível acessar o microfone. Use o campo de texto.')
+    } catch (e) {
+      setErroMic(motivoMicrofone(e))
     }
   }
 
@@ -220,6 +245,12 @@ export default function Registrar() {
         <span className="sub">
           {gravando ? 'Toque de novo para parar.' : `Até ${MAX_SEGUNDOS} segundos. Fale livremente sobre o paciente, sintomas e observações.`}
         </span>
+        {erroMic && (
+          <p className="erro">
+            {erroMic}{' '}
+            {emJanelaIncorporada() && <a href={window.location.href} target="_blank" rel="noopener noreferrer">Abrir em nova aba</a>}
+          </p>
+        )}
         {audio && !gravando && (
           <div className="audio-gravado">
             <audio controls src={URL.createObjectURL(audio)} />
