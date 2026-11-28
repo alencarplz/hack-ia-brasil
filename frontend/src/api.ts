@@ -1,23 +1,26 @@
-import type { Paciente, Usuario, Prioridade, Status, ValidacaoInput, VisitaFila, VisitaRegistro } from './types'
+import type { Paciente, Sessao, Usuario, Prioridade, Status, ValidacaoInput, VisitaFila, VisitaRegistro } from './types'
 
 const API_URL = import.meta.env.VITE_API_URL ?? '/api'
 
-export const TOKEN_KEY = 'copiloto-token'
+export const EVENTO_SESSAO_EXPIRADA = 'copiloto:sessao-expirada'
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const token = localStorage.getItem(TOKEN_KEY)
   const headers = new Headers(init?.headers)
-  if (token) headers.set('Authorization', `Bearer ${token}`)
-  const res = await fetch(`${API_URL}${path}`, { ...init, headers })
+  headers.set('X-Requested-With', 'copiloto')
+  const res = await fetch(`${API_URL}${path}`, { ...init, headers, credentials: 'same-origin' })
+  if (res.status === 401 && path !== '/login') window.dispatchEvent(new Event(EVENTO_SESSAO_EXPIRADA))
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
     throw new Error(body.detail ?? `Erro ${res.status}`)
   }
-  return res.json()
+  return res.status === 204 ? (undefined as T) : res.json()
 }
 
 export const api = {
-  me: () => req<Usuario | null>('/me'),
+  sessao: () => req<Sessao>('/sessao'),
+  login: (login: string, senha: string) =>
+    req<Usuario>('/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login, senha }) }),
+  logout: () => req<void>('/logout', { method: 'POST' }),
   pacientes: () => req<Paciente[]>('/pacientes'),
   visitasPaciente: (id: string) => req<VisitaRegistro[]>(`/pacientes/${id}/visitas`),
   fila: (filtros: { prioridade?: Prioridade | ''; status?: Status | '' }) => {

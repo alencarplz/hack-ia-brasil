@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, formatarData } from '../api'
 import { BadgePrioridade, BadgeStatus } from '../components'
-import type { Paciente, Prioridade, Status, ValidacaoInput, VisitaRegistro } from '../types'
+import type { Paciente, Prioridade, Status, Usuario, ValidacaoInput, VisitaRegistro } from '../types'
 import { CAMPO_LABEL, PRIORIDADE_LABEL, STATUS_LABEL } from '../types'
 
 function destacar(texto: string, trechos: string[]): ReactNode {
@@ -19,7 +19,7 @@ function Valor({ v }: { v: unknown }) {
   return texto === 'não informado' ? <em className="ausente">não informado</em> : <>{texto}</>
 }
 
-export default function FichaCaso() {
+export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
   const { id } = useParams()
   const [visita, setVisita] = useState<VisitaRegistro | null>(null)
   const [paciente, setPaciente] = useState<Paciente | null>(null)
@@ -27,7 +27,7 @@ export default function FichaCaso() {
   const [salvando, setSalvando] = useState(false)
   const [erroForm, setErroForm] = useState('')
   const [form, setForm] = useState<ValidacaoInput>({
-    revisor: '', status: 'revisado', prioridade_final: 'acompanhamento', conduta: '', observacao: '',
+    revisor: usuario?.nome ?? '', status: 'revisado', prioridade_final: 'acompanhamento', conduta: '', observacao: '',
   })
 
   useEffect(() => {
@@ -36,7 +36,6 @@ export default function FichaCaso() {
       setVisita(v)
       setForm((f) => ({ ...f, prioridade_final: v.prioridade, status: v.status === 'pendente' ? 'revisado' : v.status }))
       api.pacientes().then((ps) => setPaciente(ps.find((p) => p.id === v.paciente_id) ?? null))
-      api.me().then((u) => u && setForm((f) => ({ ...f, revisor: u.nome }))).catch(() => {})
     }).catch((e) => setErro(e.message))
   }, [id])
 
@@ -144,7 +143,7 @@ export default function FichaCaso() {
             <h2>Validação profissional</h2>
             <p className="sub">A prioridade acima é só uma sugestão. Quem decide é a equipe.</p>
             <label>Revisor(a)
-              <input value={form.revisor} onChange={(e) => setForm({ ...form, revisor: e.target.value })} placeholder="Enf. / Dr(a)." />
+              <input value={form.revisor} onChange={(e) => setForm({ ...form, revisor: e.target.value })} placeholder="Enf. / Dr(a)." readOnly={!!usuario} />
             </label>
             <div className="linha">
               <label>Prioridade final

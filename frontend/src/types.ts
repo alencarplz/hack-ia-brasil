@@ -92,3 +92,8 @@ export interface Usuario {
   nome: string
   papel: 'acs' | 'ubs'
 }
+
+export interface Sessao {
+  login_obrigatorio: boolean
+  usuario: Usuario | null
+}

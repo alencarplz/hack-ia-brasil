@@ -92,17 +92,28 @@ mark { background: #fefcbf; padding: 0 .1rem; border-radius: 3px; }
 
 .acesso {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
 }
-.acesso input {
-  width: 150px;
-  padding: 6px 8px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.4);
-}
+
 .acesso button {
   padding: 6px 10px;
   border-radius: 6px;
   border: none;
   cursor: pointer;
+}
+
+.login {
+  max-width: 360px;
+  margin: 40px auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.login label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
