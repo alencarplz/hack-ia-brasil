@@ -36,9 +36,14 @@ def _texto(msg_id: str, texto: str, de: str = "556199990001") -> dict:
     return {"id": msg_id, "from": de, "type": "text", "text": {"body": texto}}
 
 
-def _escolha(msg_id: str, paciente_id: str) -> dict:
+def _ultima_lista(enviados) -> str:
+    lista = next(c for _, c in reversed(enviados) if c.get("type") == "interactive")
+    return lista["interactive"]["action"]["sections"][0]["rows"][0]["id"].split(":")[0]
+
+
+def _escolha(msg_id: str, paciente_id: str, lista: str) -> dict:
     return {"id": msg_id, "from": "556199990001", "type": "interactive",
-            "interactive": {"type": "list_reply", "list_reply": {"id": paciente_id, "title": paciente_id.upper()}}}
+            "interactive": {"type": "list_reply", "list_reply": {"id": f"{lista}:{paciente_id}", "title": paciente_id.upper()}}}
 
 
 def test_verificacao_do_webhook(client, wa):
@@ -61,10 +66,10 @@ def test_fluxo_texto_lista_e_registro(client, wa):
     numero, lista = wa[-1]
     assert numero == NUMERO
     linhas = lista["interactive"]["action"]["sections"][0]["rows"]
-    assert {linha["id"] for linha in linhas} == {"p3", "p4", "p5", "p6"}
+    assert {linha["id"].split(":")[1] for linha in linhas} == {"p3", "p4", "p5", "p6"}
     assert all("fictíc" not in json.dumps(linha) for linha in linhas)
 
-    assert _post(client, _escolha("m2", "p5")).status_code == 200
+    assert _post(client, _escolha("m2", "p5", _ultima_lista(wa))).status_code == 200
     confirmacao = wa[-1][1]["text"]["body"]
     assert confirmacao.startswith("Visita registrada (#") and "febre" not in confirmacao
 
@@ -88,15 +93,16 @@ def test_numero_nao_cadastrado_e_duplicada(client, wa):
     _post(client, _texto("m1", "Relato qualquer", de="5511988887777"))
     assert wa == []
     _post(client, _texto("m2", "Relato"))
-    _post(client, _escolha("m3", "p5"))
-    _post(client, _escolha("m3", "p5"))
+    _post(client, _escolha("m3", "p5", _ultima_lista(wa)))
+    _post(client, _escolha("m3", "p5", _ultima_lista(wa)))
     assert len(client.get("/pacientes/p5/visitas").json()) == antes + 1
 
 
 def test_cancelar_e_escolha_sem_relato(client, wa):
     _post(client, _texto("m1", "Relato"))
+    lista = _ultima_lista(wa)
     _post(client, _texto("m2", "Cancelar"))
-    _post(client, _escolha("m3", "p5"))
+    _post(client, _escolha("m3", "p5", lista))
     assert "Não há relato aguardando" in wa[-1][1]["text"]["body"]
 
 
@@ -117,7 +123,7 @@ def test_audio_baixado_e_transcrito(client, wa, monkeypatch):
     monkeypatch.setattr(whatsapp, "baixar_midia", baixar)
     monkeypatch.setattr(registro, "estruturar_relato", estruturar)
     _post(client, {"id": "m1", "from": "556199990001", "type": "audio", "audio": {"id": "midia-1", "mime_type": "audio/ogg; codecs=opus"}})
-    _post(client, _escolha("m2", "p4"))
+    _post(client, _escolha("m2", "p4", _ultima_lista(wa)))
     assert baixados == ["midia-1"]
     visita = client.get("/pacientes/p4/visitas").json()[0]
     assert visita["canal"] == "whatsapp" and visita["relato_original"] == "Paciente com tontura."
@@ -129,3 +135,13 @@ def test_normalizar_numero_e_config(monkeypatch):
     monkeypatch.setenv("WHATSAPP_ACS", "5561999990001")
     with pytest.raises(RuntimeError):
         whatsapp.acs_cadastrados()
+
+
+def test_escolha_em_lista_antiga_nao_vale_para_relato_novo(client, wa):
+    _post(client, _texto("m1", "Primeiro relato, sem queixas."))
+    antiga = _ultima_lista(wa)
+    _post(client, _texto("m2", "Segundo relato: febre desde ontem."))
+    _post(client, _escolha("m3", "p5", antiga))
+    assert "relato anterior" in wa[-1][1]["text"]["body"]
+    _post(client, _escolha("m4", "p4", _ultima_lista(wa)))
+    assert "febre" in client.get("/pacientes/p4/visitas").json()[0]["relato_original"]

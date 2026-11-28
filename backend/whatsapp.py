@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import re
+import secrets
 import threading
 import time
 from collections import OrderedDict
@@ -41,6 +42,9 @@ AJUDA = (
     "Olá! Envie um áudio ou um texto com o relato da visita. Em seguida eu pergunto de qual paciente é. "
     "Para desistir de um relato, envie *cancelar*."
 )
+
+
+SEM_RELATO = "Não há relato aguardando. Envie primeiro o áudio ou o texto da visita."
 
 
 class AcsWhatsApp(BaseModel):
@@ -95,9 +99,11 @@ class _Conversas:
                 self._vistos.popitem(last=False)
             return True
 
-    def guardar(self, numero: str, relato: dict) -> None:
+    def guardar(self, numero: str, relato: dict) -> dict:
+        relato.setdefault("lista", secrets.token_hex(4))
         with self._lock:
             self._pendentes[numero] = (time.monotonic() + PENDENTE_TTL_S, relato)
+        return relato
 
     def retirar(self, numero: str) -> Optional[dict]:
         with self._lock:
@@ -142,10 +148,10 @@ def enviar_texto(numero: str, texto: str) -> None:
     _enviar(numero, {"type": "text", "text": {"body": texto}})
 
 
-def enviar_lista_pacientes(acs: AcsWhatsApp, pacientes: list[Paciente]) -> None:
+def enviar_lista_pacientes(acs: AcsWhatsApp, pacientes: list[Paciente], lista: str) -> None:
     linhas = [
         {
-            "id": p.id,
+            "id": f"{lista}:{p.id}",
             "title": f"{p.id.upper()} · {p.microarea}"[:24],
             "description": f"{GRUPO_LABEL.get(p.grupo, p.grupo)}, {p.idade} anos"[:72],
         }
@@ -185,10 +191,14 @@ def _pacientes_da_microarea(microarea: str) -> list[Paciente]:
     return sorted(pacientes, key=lambda p: (len(p.id), p.id))
 
 
-def _registrar(acs: AcsWhatsApp, paciente_id: str) -> None:
+def _registrar(acs: AcsWhatsApp, paciente_id: str, lista: Optional[str] = None) -> None:
     relato = conversas.retirar(acs.numero)
     if relato is None:
-        enviar_texto(acs.numero, "Não há relato aguardando. Envie primeiro o áudio ou o texto da visita.")
+        enviar_texto(acs.numero, SEM_RELATO)
+        return
+    if lista is not None and lista != relato["lista"]:
+        conversas.guardar(acs.numero, relato)
+        enviar_texto(acs.numero, "Essa lista é de um relato anterior. Escolha o paciente na lista mais recente.")
         return
     paciente = next((p for p in _pacientes_da_microarea(acs.microarea) if p.id == paciente_id.lower()), None)
     if paciente is None:
@@ -231,7 +241,8 @@ def processar_mensagem(msg: dict) -> None:
     try:
         tipo = msg.get("type")
         if tipo == "interactive" and msg.get("interactive", {}).get("type") == "list_reply":
-            _registrar(acs, msg["interactive"]["list_reply"]["id"])
+            lista, _, paciente_id = msg["interactive"]["list_reply"]["id"].rpartition(":")
+            _registrar(acs, paciente_id, lista)
             return
         if tipo == "audio":
             relato = {"media_id": msg["audio"]["id"]}
@@ -258,8 +269,8 @@ def processar_mensagem(msg: dict) -> None:
         if not pacientes:
             enviar_texto(acs.numero, f"Nenhum paciente cadastrado na microárea {acs.microarea}.")
             return
-        conversas.guardar(acs.numero, relato)
-        enviar_lista_pacientes(acs, pacientes)
+        relato = conversas.guardar(acs.numero, relato)
+        enviar_lista_pacientes(acs, pacientes, relato["lista"])
     except Exception:
         log.exception("Falha ao processar mensagem do WhatsApp")
         try:
