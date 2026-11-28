@@ -38,6 +38,8 @@ def test_busca_ativa_pega_atraso_e_pedido_aberto():
     assert itens["p7"].dias_sem_visita == 44 and "pede retorno em até 30 dias" in itens["p7"].motivos[0]
     assert any("Levar material de curativo" in m for m in itens["p1"].motivos)
     assert "p3" not in itens
+    ordem = [i.paciente_id for i in busca_ativa(pacientes, visitas, tarefas, HOJE)]
+    assert ordem.index("p7") < ordem.index("p1")
 
 
 def test_busca_ativa_prioritario_sem_retorno_e_encaminhado():

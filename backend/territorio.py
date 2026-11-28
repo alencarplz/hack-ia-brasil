@@ -131,5 +131,5 @@ def busca_ativa(
                     motivos=motivos,
                 )
             )
-    itens.sort(key=lambda i: (-ORDEM_PRIORIDADE[i.gravidade], -(i.dias_sem_visita or 10**6)))
+    itens.sort(key=lambda i: (-ORDEM_PRIORIDADE[i.gravidade], -(10**6 if i.dias_sem_visita is None else i.dias_sem_visita)))
     return itens
