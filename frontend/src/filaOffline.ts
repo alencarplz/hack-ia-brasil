@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, ErroApi, ErroRede } from './api'
+import { api, ErroApi } from './api'
 import type { VisitaRegistro } from './types'
 
 export interface EnvioPendente {
@@ -80,8 +80,7 @@ export function novoIdLocal(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
 }
 
-export const falhaTemporaria = (e: unknown) =>
-  e instanceof ErroRede || (e instanceof ErroApi && STATUS_TEMPORARIOS.has(e.status))
+export const falhaTemporaria = (e: unknown) => !(e instanceof ErroApi) || STATUS_TEMPORARIOS.has(e.status)
 
 export async function enviarVisita(e: EnvioPendente): Promise<VisitaRegistro> {
   const form = new FormData()
