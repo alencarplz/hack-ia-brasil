@@ -52,6 +52,8 @@ def _frases(relato: str) -> list[str]:
 
 
 def _afirmado(norm: str, padrao: str, negacao: re.Pattern) -> bool:
+    if padrao.startswith("nao "):  # o próprio padrão já é a negação ("não consegue respirar", "não anda")
+        return re.search(padrao, norm) is not None
     for m in re.finditer(padrao, norm):
         prefixo = re.split(r"\b(mas|porem|so que|entretanto|contudo)\b", norm[: m.start()])[-1]
         if not negacao.search(prefixo):

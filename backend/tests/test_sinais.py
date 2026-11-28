@@ -100,3 +100,7 @@ def _alertas(relato):
 def test_tosse_com_sangue_variantes():
     assert "relato de tosse com sangue" in _alertas("Está tossindo com sangue.")
     assert "relato de tosse com sangue" not in _alertas("Tem tosse e sangue nas fezes.")
+
+
+def test_negacao_anterior_nao_apaga_padrao_negativo():
+    assert "relato de falta de ar" in _alertas("Está sem febre e não consegue respirar.")
