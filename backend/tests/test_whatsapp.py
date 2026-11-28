@@ -432,3 +432,15 @@ def test_status_token_expirado(client, monkeypatch):
 def test_mulher_de_45_anos_e_a_paciente():
     from ia import extrair_paciente
     assert extrair_paciente("Visitei Dona Alice, mulher de 45 anos, está bem").idade == 45
+
+
+def test_whatsapp_nao_registra_no_homonimo_com_um_ano_de_diferenca(client, wa):
+    pacientes = client.get("/pacientes").json()
+    davi = next(p for p in pacientes if p["id"] == "p6")
+    idade = davi["idade"] + 1
+    visita_anterior = client.get("/pacientes/p6/visitas").json()
+    assert _post(client, _texto("idade", f"Visitei o Davi, {idade} anos, com tosse.")).status_code == 200
+    cadastrados = [p for p in client.get("/pacientes").json() if p not in pacientes]
+    assert [(p["nome_ficticio"], p["idade"]) for p in cadastrados] == [("Davi", idade)]
+    assert client.get(f"/pacientes/{cadastrados[0]['id']}/visitas").json()[0]["canal"] == "whatsapp"
+    assert client.get("/pacientes/p6/visitas").json() == visita_anterior

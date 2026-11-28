@@ -76,7 +76,7 @@ def paciente_do_relato(dados: DadosPaciente, microarea: str) -> tuple[Optional[P
         iguais = [
             Paciente(**p) for p in db["pacientes"]
             if p["microarea"] == microarea and _mesmo_nome(alvo, _partes_nome(p["nome_ficticio"]))
-            and (dados.idade is None or abs(p["idade"] - dados.idade) <= 1)
+            and (dados.idade is None or p["idade"] == dados.idade)
         ]
         if iguais:
             return (iguais[0], False) if len(iguais) == 1 else (None, False)
