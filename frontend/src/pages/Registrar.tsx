@@ -221,7 +221,7 @@ export default function Registrar() {
       {corrigindo && (
         <p className="aviso-fila">
           Corrigindo a visita registrada em {formatarData(corrigindo.registrada_em)}; ela continua na fila até ser reenviada.{' '}
-          <button onClick={() => setCorrigindo(null)}>Cancelar correção</button>
+          <button onClick={() => { setCorrigindo(null); setTexto(''); setAudio(null) }}>Cancelar correção</button>
         </p>
       )}
       {erro && <p className="erro">{erro}</p>}
