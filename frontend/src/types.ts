@@ -64,6 +64,7 @@ export interface VisitaRegistro {
   editada_em?: string | null
   editada_por?: string | null
   decisoes_sugeridas?: DecisaoSugerida[]
+  canal?: 'app' | 'whatsapp'
 }
 
 export interface DecisaoSugerida {

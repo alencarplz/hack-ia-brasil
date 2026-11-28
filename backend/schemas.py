@@ -20,6 +20,7 @@ Microarea = Literal[
 ]
 StatusTarefa = Literal["aberta", "feita", "nao_feita"]
 Grupo = Literal["idoso_acamado", "cronico", "gestante", "vulnerabilidade_social", "geral"]
+Canal = Literal["app", "whatsapp"]
 
 ORDEM_PRIORIDADE: dict[str, int] = {"revisao_prioritaria": 3, "atencao": 2, "acompanhamento": 1}
 
@@ -135,6 +136,7 @@ class VisitaRegistro(BaseModel):
     editada_em: Optional[str] = None
     editada_por: Optional[str] = None
     decisoes_sugeridas: list[DecisaoSugerida] = Field(default_factory=list)
+    canal: Canal = "app"
 
 
 class VisitaEdicao(BaseModel):

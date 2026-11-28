@@ -72,3 +72,48 @@ def test_necessidade_negada_nao_gera_alerta():
     for relato in ["Não precisa de curativo.", "Não esquece o remédio.", "Nega dificuldade com a medicação."]:
         assert detectar_sinais(relato, ficha, PACIENTES["p3"]) == [], relato
     assert detectar_sinais("Está sem o remédio.", ficha, PACIENTES["p3"])
+
+
+def test_caso_grave_com_respiracao_e_tosse_com_sangue_e_prioritario():
+    from ia import ficha_falha
+    from schemas import Paciente
+    from sinais import calcular_prioridade, detectar_sinais
+
+    p = Paciente(id="px", nome_ficticio="Jubileu", idade=65, grupo="idoso_acamado", microarea="Cruz das Armas")
+    relato = ("Ele está com atosse, com sangue, ele está com muito problema de respiração e precisa tomar "
+              "nebulização urgentemente. O caso dele é absurdamente grave, ele está acamado.")
+    alertas = detectar_sinais(relato, ficha_falha(), p)
+    motivos = {a.motivo for a in alertas}
+    assert {"relato de falta de ar", "relato de tosse com sangue", "ACS relata caso grave/urgente"} <= motivos
+    assert calcular_prioridade(alertas) == "revisao_prioritaria"
+
+
+def _alertas(relato):
+    from ia import ficha_falha
+    from schemas import Paciente
+    from sinais import detectar_sinais
+
+    p = Paciente(id="px", nome_ficticio="X", idade=40, grupo="geral", microarea="Cruz das Armas")
+    return {a.motivo for a in detectar_sinais(relato, ficha_falha(), p)}
+
+
+def test_tosse_com_sangue_variantes():
+    assert "relato de tosse com sangue" in _alertas("Está tossindo com sangue.")
+    assert "relato de tosse com sangue" not in _alertas("Tem tosse e sangue nas fezes.")
+
+
+def test_negacao_anterior_nao_apaga_padrao_negativo():
+    assert "relato de falta de ar" in _alertas("Está sem febre e não consegue respirar.")
+
+
+def test_nao_e_grave_e_nao_esta_tossindo():
+    assert "ACS relata caso grave/urgente" not in _alertas("Não é grave, só um resfriado.")
+    assert "relato de tosse" not in _alertas("Não está tossindo.")
+
+
+def test_sangue_no_catarro():
+    assert "relato de tosse com sangue" in _alertas("Tem tosse e sangue no catarro.")
+
+
+def test_nao_ha_sangue_no_catarro():
+    assert "relato de tosse com sangue" not in _alertas("Tem tosse, mas não há sangue no catarro.")

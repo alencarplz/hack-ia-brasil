@@ -6,7 +6,9 @@ from schemas import ORDEM_PRIORIDADE, Alerta, FichaIA, Paciente, Prioridade
 REGRAS: list[dict] = [
     {"categoria": "revisao_prioritaria", "motivo": "sinal de atenção relatado: tontura/desmaio", "padroes": [r"tontura", r"tont[oa]s?\b", r"desmai", r"vertigem"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de queda", "padroes": [r"\bqueda\b", r"\bcaiu\b", r"levou um tombo"]},
-    {"categoria": "revisao_prioritaria", "motivo": "relato de falta de ar", "padroes": [r"falta de ar", r"cansaco forte", r"dificuldade (para|de) respirar"]},
+    {"categoria": "revisao_prioritaria", "motivo": "relato de falta de ar", "padroes": [r"falta de ar", r"cansaco forte", r"dificuldade (para|de|em) respirar", r"problemas? (de|na|para|pra) respira", r"nao consegue respirar", r"respirando mal"]},
+    {"categoria": "revisao_prioritaria", "motivo": "relato de tosse com sangue", "padroes": [r"tosse\w*,? com sangue", r"tossindo (com )?sangue", r"escarr\w* (com )?sangue", r"sangue no (catarro|escarro)", r"catarro (com )?sangue"]},
+    {"categoria": "revisao_prioritaria", "motivo": "ACS relata caso grave/urgente", "padroes": [r"\bgrave\b", r"\bgravissim", r"\burgen(te|cia|temente)\b", r"\bemergencia\b"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de sangramento", "padroes": [r"sangr"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de febre alta", "padroes": [r"febre alta"]},
     {"categoria": "atencao", "motivo": "relato de febre", "padroes": [r"\bfebre\b"]},
@@ -18,6 +20,7 @@ REGRAS: list[dict] = [
     {"categoria": "atencao", "motivo": "dificuldade de acesso ao serviço", "padroes": [r"nao conseguiu (marcar )?consulta", r"faltou (a|na) consulta", r"perdeu a consulta"]},
     {"categoria": "atencao", "motivo": "relato de piora", "padroes": [r"\bpior(ou|a|ando)\b"]},
     {"categoria": "atencao", "motivo": "relato de dor", "padroes": [r"\bdor(es)?\b"]},
+    {"categoria": "atencao", "motivo": "relato de tosse", "padroes": [r"tosse", r"tossindo"]},
     {"categoria": "acompanhamento", "motivo": "pessoa acamada/mobilidade reduzida", "padroes": [r"acamad", r"mobilidade reduzida", r"nao anda", r"cadeira de rodas"]},
     {"categoria": "acompanhamento", "motivo": "pessoa mora sozinha", "padroes": [r"mora (so|sozinh)", r"vive sozinh"]},
 ]
@@ -31,7 +34,7 @@ REGRAS_SOCIAIS: list[dict] = [
 ]
 
 # Na dúvida, "e/mas/porém com" encerra a negação: um alerta a mais é mais seguro que um sintoma perdido.
-NEGACAO = re.compile(r"\b(nega|negou|negando|sem|nao (tem|teve|sente|sentiu|apresenta|relata))\b(?: \w+(?:ar|er|ir)\b(?:(?!\b(e|mas|porem) com\b)[^,;]){0,30}|(?:(?!\b(e|so|mas|porem|apenas) com\b)[^,;]){0,30})$")
+NEGACAO = re.compile(r"\b(nega|negou|negando|sem|nao (tem|teve|sente|sentiu|apresenta|relata|e|esta|ta|ha|houve))\b(?: \w+(?:ar|er|ir)\b(?:(?!\b(e|mas|porem) com\b)[^,;]){0,30}|(?:(?!\b(e|so|mas|porem|apenas) com\b)[^,;]){0,30})$")
 NEGACAO_NECESSIDADE = re.compile(r"\b(nega|negou|negando|nao (precisa|precisou|necessita|relata|relatou))\b[^,;]{0,30}$|\bnao $")
 NEGACAO_SOCIAL = re.compile(r"\b(nega|negou|nao|nunca|jamais)( \w+){0,2}\s*$")
 MOTIVOS_NECESSIDADE = {"relato de dificuldade com medicação", "necessidade de insumo/curativo", "dificuldade de acesso ao serviço"}
@@ -49,6 +52,8 @@ def _frases(relato: str) -> list[str]:
 
 
 def _afirmado(norm: str, padrao: str, negacao: re.Pattern) -> bool:
+    if padrao.startswith("nao "):  # o próprio padrão já é a negação ("não consegue respirar", "não anda")
+        return re.search(padrao, norm) is not None
     for m in re.finditer(padrao, norm):
         prefixo = re.split(r"\b(mas|porem|so que|entretanto|contudo)\b", norm[: m.start()])[-1]
         if not negacao.search(prefixo):

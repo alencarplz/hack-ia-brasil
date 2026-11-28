@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 import time
@@ -8,10 +9,12 @@ from typing import Literal, Optional
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 load_dotenv()
+logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
 os.environ.setdefault("TZ", "America/Sao_Paulo")  # horas gravadas sem fuso = hora local da equipe
 if hasattr(time, "tzset"):
     time.tzset()
@@ -58,6 +61,7 @@ from storage import db_lock, load_db, save_db  # noqa: E402
 from territorio import busca_ativa as calcular_busca_ativa  # noqa: E402
 from territorio import radar as calcular_radar  # noqa: E402
 from territorio import mapa_calor as calcular_mapa_calor  # noqa: E402
+from whatsapp import router as whatsapp_router  # noqa: E402
 
 MAX_AUDIO_BYTES = 10 * 1024 * 1024
 MAX_RELATO_CHARS = 5000
@@ -74,6 +78,15 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH"],
     allow_headers=["Content-Type", HEADER_CSRF],
 )
+app.include_router(whatsapp_router)
+
+
+@app.middleware("http")
+async def tunel_so_webhook_sem_login(request: Request, call_next):
+    """Pelo túnel do cloudflared (cabeçalho Cf-Connecting-Ip) e sem USUARIOS, só o webhook do WhatsApp fica aberto."""
+    if "cf-connecting-ip" in request.headers and not login_obrigatorio() and not request.url.path.startswith("/whatsapp/"):
+        return JSONResponse({"detail": "Acesso pelo túnel exige login (defina USUARIOS no .env)"}, status_code=403)
+    return await call_next(request)
 
 
 def _agora() -> str:
