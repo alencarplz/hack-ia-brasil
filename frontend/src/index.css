@@ -57,6 +57,7 @@ main { flex: 1; min-width: 0; padding: 2rem 2rem 3rem; max-width: 1200px; width:
 @media (max-width: 860px) {
   .app { flex-direction: column; }
   .lateral { width: 100%; height: auto; position: static; flex-direction: row; flex-wrap: wrap; align-items: center; padding: .75rem 1rem; gap: .75rem; }
+  .rodape { position: static; }
   .marca { flex-direction: row; text-align: left; }
   .marca small { display: none; }
   nav { flex-direction: row; flex-wrap: wrap; }
