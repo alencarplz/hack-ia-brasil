@@ -66,7 +66,7 @@ export default function MapaCalorPagina() {
       const i = v / maximo
       c.setRadius(450 + 650 * i)
       c.setStyle({ color: v ? cor(i) : '#94a3b8', fillColor: cor(i), fillOpacity: v ? 0.3 + 0.4 * i : 0.5 })
-      c.bindTooltip(`<b>${a.microarea}</b><br>${plural(v, 'pessoa', 'pessoas')} com ${nomeCategoria.toLowerCase()} · ${plural(a.pessoas, 'pessoa acompanhada', 'pessoas acompanhadas')}`)
+      c.bindTooltip(`<b>${a.microarea}</b><br>${categoria === TODAS ? `${plural(v, 'sinal', 'sinais')} somados entre as categorias` : `${plural(v, 'pessoa', 'pessoas')} com ${nomeCategoria.toLowerCase()}`} · ${plural(a.pessoas, 'pessoa acompanhada', 'pessoas acompanhadas')}`)
       grupo.addLayer(c)
     }
   }, [dados, ocultas, categoria, maximo, nomeCategoria])
