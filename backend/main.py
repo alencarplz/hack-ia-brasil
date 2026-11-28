@@ -17,7 +17,7 @@ if hasattr(time, "tzset"):
     time.tzset()
 
 from comparacao import comparar_visitas  # noqa: E402
-from ia import NAO_INFORMADO, AudioInvalido, anonimizar, estruturar_relato, normalizar_ficha, transcricao_local  # noqa: E402
+from ia import NAO_INFORMADO, AudioInvalido, estruturar_relato, normalizar_ficha, remover_identificadores, transcricao_local  # noqa: E402
 from schemas import (  # noqa: E402
     VisitaEdicao,
     ContextoMunicipal,
@@ -348,16 +348,15 @@ def editar_visita(visita_id: str, body: VisitaEdicao, usuario: Optional[Usuario]
         if visita.status != "pendente":
             raise HTTPException(409, "A UBS já validou esta visita; ela não pode mais ser editada")
         paciente = _get_paciente(db, visita.paciente_id)
-        nomes = [paciente.nome_ficticio]
-        texto = lambda v: anonimizar(v.strip(), nomes) or NAO_INFORMADO
-        relato = anonimizar(body.relato.strip(), nomes)
+        texto = lambda v: remover_identificadores(v.strip()) or NAO_INFORMADO
+        relato = remover_identificadores(body.relato.strip())
         ficha = normalizar_ficha(visita.ficha.model_copy(update={
             "mobilidade": texto(body.mobilidade),
-            "sintomas": [anonimizar(s.strip(), nomes) for s in body.sintomas if s.strip()],
+            "sintomas": [remover_identificadores(s.strip()) for s in body.sintomas if s.strip()],
             "adesao_medicacao": texto(body.adesao_medicacao),
             "necessidade_relatada": texto(body.necessidade_relatada),
             "proximo_acompanhamento": texto(body.proximo_acompanhamento),
-            "resumo": anonimizar(body.resumo.strip(), nomes),
+            "resumo": remover_identificadores(body.resumo.strip()),
         }))
         alertas = detectar_sinais(relato, ficha, paciente)
         anterior = next((v for v in _visitas_do_paciente(db, visita.paciente_id) if v.data <= visita.data and v.id != visita.id), None)

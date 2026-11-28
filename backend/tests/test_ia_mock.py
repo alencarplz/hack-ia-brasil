@@ -12,7 +12,7 @@ def test_mock_estrutura_dona_maria(monkeypatch):
     r = estruturar_relato(relato, None, None)
     transcricao, ficha = r.texto, r.ficha
     assert transcricao == relato
-    assert ficha.mobilidade == "acamada (relato)"
+    assert ficha.mobilidade == "Acamado(a), conforme relato"
     assert ficha.sintomas == ["tontura desde ontem"]
     assert "esqueceu" in ficha.adesao_medicacao
     assert "curativo" in ficha.necessidade_relatada

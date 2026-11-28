@@ -226,37 +226,117 @@ def ficha_falha() -> FichaIA:
     )
 
 
-_MOCK_SINTOMAS = ["tontura", "desmaio", "falta de ar", "febre", "dor de cabeça", "dor", "inchaço", "sangramento", "tosse", "cansaço", "confusão"]
+_SINTOMAS_LOCAL = [
+    "falta de ar", "dor de cabeça", "dor no peito", "dor nas costas", "tontura", "desmaio", "febre", "inchaço",
+    "sangramento", "tosse", "cansaço", "confusão", "vômito", "diarreia", "queda", "caiu", "dor",
+]
+_REMEDIO_LOCAL = r"rem[ée]dio|medica|insulina|comprimido|metformina|losartana|captopril|enalapril|glibenclamida|hidroclorotiazida"
+_ADESAO = [
+    (r"esquec", "Relato de esquecimento de doses"),
+    (r"parou|deixou de|n[aã]o (est[aá] )?tom", "Relato de interrupção do uso"),
+    (r"acab|falt|n[aã]o (tinha|tem|havia)|\bsem\b|em falta", "Relato de falta do medicamento"),
+    (r"certinho|regular|em dia|tomando|toma ", "Uso referido como regular"),
+]
+_MOBILIDADE = [
+    (r"acamad", "Acamado(a), conforme relato"),
+    (r"cadeira de rodas", "Usa cadeira de rodas, conforme relato"),
+    (r"bengala|andador|muleta", "Deambula com apoio (bengala/andador), conforme relato"),
+    (r"dificuldade (para|de) andar|anda com dificuldade|n[aã]o (consegue )?anda", "Dificuldade para deambular, conforme relato"),
+    (r"anda sozinh|caminha|deambula", "Deambula sem auxílio, conforme relato"),
+]
+_NECESSIDADES = [
+    (r"curativo", "Material para curativo"),
+    (r"fralda", "Fraldas"),
+    (r"insumo|fita|glicos[ií]metro|seringa", "Insumos"),
+    (r"comida|fome|aliment|cesta b", "Alimentação"),
+    (r"transporte|[oô]nibus|passagem|carro", "Transporte"),
+    (r"cuidador|sozinh|ningu[eé]m (para )?cuidar", "Apoio de cuidador"),
+    (r"n[aã]o tinha no posto|faltou no posto|em falta", "Medicamento em falta no serviço"),
+    (r"consulta|exame|vaga|marcar|especialista", "Acesso a consulta ou exame"),
+]
+_ACOMPANHAMENTO = r"pr[oó]xim[ao] (consulta|visita)|retorno|agendad|marcad|voltar|semana que vem|amanh[aã]"
 
 
-def estruturar_mock(relato: str) -> FichaIA:
-    norm = normalizar(relato)
-    frases = [f.strip() for f in re.split(r"[.!?,;]\s*|\s+e\s+", relato) if f.strip()]
+def _clausulas(relato: str) -> list[str]:
+    return [c.strip(" \t\"'") for c in re.split(r"[.!?;,\n]|\s+(?:e|mas|porém|porque)\s+", relato) if c.strip(" \t\"'")]
 
-    def frase_com(*termos: str) -> Optional[str]:
-        return next((f.rstrip(".,") for f in frases if any(normalizar(t) in normalizar(f) for t in termos)), None)
 
-    sintomas = []
-    for s in _MOCK_SINTOMAS:
-        m = re.search(rf"{normalizar(s)}[^,.;]*", norm)
-        if m and not any(normalizar(s) in normalizar(x) for x in sintomas):
-            sintomas.append(m.group(0).strip())
+def _citar(clausula: str) -> str:
+    return f"“{clausula[:120]}”"
+
+
+def _juntar(itens: list[str]) -> str:
+    return "; ".join(dict.fromkeys(itens)) or NAO_INFORMADO
+
+
+def estruturar_local(relato: str) -> FichaIA:
+    """Preenche a ficha por regras fixas, sem IA generativa, com o texto formal e o trecho do relato que sustenta cada campo."""
+    clausulas = _clausulas(relato)
+    sintomas: list[str] = []
+    adesao: list[str] = []
+    mobilidade: list[str] = []
+    necessidades: list[str] = []
+    acompanhamento: list[str] = []
+    for c in clausulas:
+        n = normalizar(c)
+        for termo in _SINTOMAS_LOCAL:
+            i = n.find(normalizar(termo))
+            if i < 0 or re.search(r"\b(nao|sem|nega|negou)\b[^,]{0,25}$", n[:i]):
+                continue
+            trecho = c[i:i + 80].strip()
+            if termo == "caiu":
+                trecho = "queda (" + trecho + ")"
+            if not any(normalizar(trecho) in normalizar(s) or normalizar(s) in normalizar(trecho) for s in sintomas):
+                sintomas.append(trecho)
+            break
+        if re.search(_REMEDIO_LOCAL, n):
+            classe = next((rotulo for p, rotulo in _ADESAO if re.search(p, n)), "Menção à medicação")
+            adesao.append(f"{classe} ({_citar(c)})")
+        mobilidade += [rotulo for p, rotulo in _MOBILIDADE if re.search(p, n)][:1]
+        necessidades += [f"{rotulo} ({_citar(c)})" for p, rotulo in _NECESSIDADES if re.search(p, n)][:1]
+        if re.search(_ACOMPANHAMENTO, n):
+            acompanhamento.append(c[0].upper() + c[1:])
     ficha = FichaIA(
-        mobilidade="acamada (relato)" if "acamad" in norm else NAO_INFORMADO,
+        mobilidade=_juntar(mobilidade),
         sintomas=sintomas,
-        adesao_medicacao=frase_com("esquec", "remédio", "medicação", "parou de tomar") or NAO_INFORMADO,
-        necessidade_relatada=frase_com("curativo", "insumo", "fralda", "não tinha no posto", "dificuldade") or NAO_INFORMADO,
-        proximo_acompanhamento=frase_com("próxima consulta", "retorno", "agendad", "marcad") or NAO_INFORMADO,
-        resumo=f"[modo simulado] {relato[:180]} Pendente de revisão profissional.",
+        adesao_medicacao=_juntar(adesao),
+        necessidade_relatada=_juntar(necessidades),
+        proximo_acompanhamento=_juntar(acompanhamento),
+        resumo="",
         campos_ausentes=[],
     )
-    return normalizar_ficha(ficha)
+    partes = [
+        f"Visita domiciliar com relato de {', '.join(sintomas)}." if sintomas else "Nenhum sintoma mencionado no relato.",
+        *(f"{rotulo}: {valor}." for rotulo, valor in (
+            ("Medicação", ficha.adesao_medicacao), ("Mobilidade", ficha.mobilidade),
+            ("Necessidades", ficha.necessidade_relatada), ("Próximo acompanhamento", ficha.proximo_acompanhamento),
+        ) if valor != NAO_INFORMADO),
+        "Registro sujeito à validação da equipe de saúde.",
+    ]
+    return normalizar_ficha(ficha.model_copy(update={"resumo": " ".join(partes)}))
+
+
+estruturar_mock = estruturar_local
+
+
+def remover_identificadores(texto: str) -> str:
+    """Tira documentos, telefone e endereço do texto guardado; o nome do paciente fica no registro."""
+    for padrao, troca in _PADROES_PII[:-1]:
+        texto = re.sub(padrao, troca, texto)
+    return texto
+
+
+def _sem_marcador_de_nome(ficha: FichaIA) -> FichaIA:
+    troca = lambda v: v.replace("[NOME REMOVIDO]", "pessoa citada")
+    return ficha.model_copy(update={
+        k: troca(getattr(ficha, k)) for k in ("mobilidade", "adesao_medicacao", "necessidade_relatada", "proximo_acompanhamento", "resumo")
+    } | {"sintomas": [troca(s) for s in ficha.sintomas]})
 
 
 def estruturar_relato(
     relato_texto: Optional[str], audio_bytes: Optional[bytes], mime: Optional[str], nomes: Iterable[str] = ()
 ) -> ResultadoRelato:
-    """Áudio é transcrito localmente (padrão), somado ao texto digitado, e só o texto anonimizado sai do servidor."""
+    """Áudio é transcrito localmente (padrão), somado ao texto digitado; o registro guarda o relato sem documentos/endereço e só o texto anonimizado sai do servidor."""
     duracao, transcrito_por = None, None
     try:
         try:
@@ -276,12 +356,13 @@ def estruturar_relato(
     except Exception as e:
         log.exception("Falha na transcrição")
         raise AudioInvalido(503, "Transcrição indisponível no momento; o áudio fica guardado para novo envio") from e
-    texto = anonimizar(transcricao, nomes)
-    base = dict(texto=texto, transcricao=anonimizar(so_audio, nomes) if so_audio else "", duracao_s=duracao, transcrito_por=transcrito_por)
+    texto = remover_identificadores(transcricao)
+    base = dict(texto=texto, transcricao=remover_identificadores(so_audio) if so_audio else "", duracao_s=duracao, transcrito_por=transcrito_por)
     if _modo_mock():
-        return ResultadoRelato(ficha=estruturar_mock(texto), estruturado_por="modo simulado (sem chave do Gemini)", **base)
+        return ResultadoRelato(ficha=estruturar_local(texto), estruturado_por="regras locais (sem IA generativa)", **base)
     try:
-        return ResultadoRelato(ficha=estruturar_texto(texto), estruturado_por=f"Gemini ({MODELO})", **base)
+        ficha = _sem_marcador_de_nome(estruturar_texto(anonimizar(transcricao, nomes)))
+        return ResultadoRelato(ficha=ficha, estruturado_por=f"Gemini ({MODELO})", **base)
     except Exception:
         log.exception("Falha na estruturação")
         return ResultadoRelato(ficha=ficha_falha(), estruturado_por="falha na IA; preencher manualmente", **base)

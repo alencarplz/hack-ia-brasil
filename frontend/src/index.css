@@ -339,3 +339,19 @@ mark { background: var(--ambar-claro); color: inherit; padding: 0 .15rem; border
 .seletor-municipio select { min-width: 12rem; max-width: 100%; }
 .seletor-municipio .erro { flex-basis: 100%; margin: 0; }
 @media (max-width: 560px) { .seletor-municipio label, .seletor-municipio select { width: 100%; } }
+
+.registro-formal { display: grid; gap: 1rem; }
+.registro-formal header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.registro-formal h2 { margin: 0; }
+.registro-formal h3 { font-size: .95rem; margin: 0 0 .35rem; }
+.registro-formal section > div { line-height: 1.5; }
+.registro-formal section ul { margin: 0; padding-left: 1.1rem; }
+.registro-cabecalho { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .6rem 1.2rem; margin: 0; padding: .9rem 1rem; border-radius: 12px; background: var(--fundo-suave, #f6f7f9); }
+.registro-cabecalho dt { font-size: .78rem; opacity: .7; }
+.registro-cabecalho dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.relato-integral { margin: 0; white-space: pre-wrap; font-style: italic; }
+.registro-formal footer { font-size: .82rem; opacity: .8; border-top: 1px solid rgba(0,0,0,.08); padding-top: .7rem; }
+@media print {
+  .nao-imprimir, nav, aside, .editar-acoes, .sidebar, .topbar { display: none !important; }
+  .registro-formal { box-shadow: none; }
+}

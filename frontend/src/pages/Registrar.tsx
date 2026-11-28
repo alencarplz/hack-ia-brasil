@@ -4,7 +4,7 @@ import { api, formatarData } from '../api'
 import { CACHE_PACIENTES, descartar, donoAtual, eDoDono, enviarVisita, falhaTemporaria, guardar, novoIdLocal, sincronizar, useFilaOffline, type EnvioPendente } from '../filaOffline'
 import type { Paciente, PacienteNovo, Tarefa, VisitaRegistro } from '../types'
 import { MICROAREAS } from '../types'
-import { Avatar, BadgePrioridade, EditarVisita, IconeMic, ResumoColhido } from '../components'
+import { Avatar, BadgePrioridade, EditarVisita, IconeMic, RegistroFormal } from '../components'
 
 const MAX_SEGUNDOS = 60
 const MAX_ARQUIVO_MB = 10
@@ -294,12 +294,8 @@ export default function Registrar() {
             <EditarVisita visita={resultado} onSalvo={(v) => { setResultado(v); setEditando(false) }} onCancelar={() => setEditando(false)} />
           ) : (
             <>
-              <h2>O que foi colhido</h2>
-              {resultado.audio?.transcricao && (
-                <p className="transcricao"><b>Transcrição do áudio:</b> {resultado.audio.transcricao}</p>
-              )}
-              <ResumoColhido visita={resultado} />
-              <p className="sub">A IA sugere, a equipe valida. Confira e corrija antes da UBS revisar.</p>
+              <RegistroFormal visita={resultado} paciente={pacientes.find((p) => p.id === resultado.paciente_id)} />
+              <p className="sub">Confira e corrija antes da UBS revisar.</p>
               <div className="editar-acoes">
                 {resultado.status === 'pendente' && <button className="btn-primario" onClick={() => setEditando(true)}>Editar registro</button>}
                 <button onClick={() => navigate(`/visitas/${resultado.id}`)}>Ver ficha completa</button>

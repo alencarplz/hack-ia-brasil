@@ -149,7 +149,20 @@ export const STATUS_LABEL: Record<Status, string> = {
   encaminhado: 'Encaminhado',
 }
 
-export const MICROAREAS = ['Mangabeira', 'Cruz das Armas', 'Bairro dos Estados'] as const
+export const MICROAREAS = [
+  'Mangabeira',
+  'Cruz das Armas',
+  'Bairro dos Estados',
+  'Valentina',
+  'José Américo',
+  'Bancários',
+  'Cristo Redentor',
+  'Torre',
+  'Mandacaru',
+  'Alto do Mateus',
+  'Oitizeiro',
+  'Jaguaribe',
+] as const
 
 export interface VisitaEdicao {
   relato: string

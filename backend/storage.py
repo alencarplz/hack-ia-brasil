@@ -18,6 +18,10 @@ MICROAREAS_ANTIGAS = {
 def _migrar(db: dict) -> dict:
     for p in db.get("pacientes", []):
         p["microarea"] = MICROAREAS_ANTIGAS.get(p.get("microarea"), p.get("microarea"))
+    for v in db.get("visitas", []):
+        ficha = v.get("ficha") or {}
+        if str(ficha.get("resumo", "")).startswith("[modo simulado] "):
+            ficha["resumo"] = ficha["resumo"].removeprefix("[modo simulado] ")
     return db
 
 

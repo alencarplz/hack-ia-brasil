@@ -265,7 +265,7 @@ def test_visita_registra_o_audio_enviado(client, monkeypatch):
         "origem": "arquivo", "nome_arquivo": "arquivo.ogg", "formato": "audio/ogg", "tamanho_kb": 3,
         "duracao_s": 13.2, "transcricao": "Está com tontura desde ontem.", "transcrito_por": "IA local (Whisper base)",
     }
-    assert r["ficha_por"].startswith("modo simulado")
+    assert r["ficha_por"].startswith("regras locais")
     assert client.post("/visitas", data={"paciente_id": "p3", "relato_texto": "Tudo bem."}).json()["origem_relato"] == "texto"
 
 
@@ -277,7 +277,7 @@ def test_cadastra_paciente_novo_e_registra_visita(client):
     p = p.json()
     assert p["grupo"] == "cronico" and p["condicoes"] == ["diabetes", "hipertensão"] and p["endereco"] == "Rua das Flores, 12"
     v = client.post("/visitas", data={"paciente_id": p["id"], "relato_texto": "Dona Rosa Lima mora na Rua das Flores, 12 e está sem insulina."}).json()
-    assert "Rosa" not in v["relato_original"] and "Flores" not in v["relato_original"]
+    assert "Rosa" in v["relato_original"] and "Flores" not in v["relato_original"]
     assert client.post("/pacientes", json={"nome": "X", "idade": 200, "microarea": "Cruz das Armas"}).status_code == 422
 
 
@@ -318,7 +318,7 @@ def test_editar_registro_recalcula_alertas_e_bloqueia_depois_de_validada(client)
     e = client.patch(f"/visitas/{v['id']}", json=corpo)
     assert e.status_code == 200
     e = e.json()
-    assert e["editada_em"] and "Pedro" not in e["relato_original"]
+    assert e["editada_em"] and "Seu Pedro" in e["relato_original"]
     assert e["prioridade"] == "revisao_prioritaria"
     assert e["ficha"]["mobilidade"] == "não informado" and "mobilidade" in e["ficha"]["campos_ausentes"]
     client.patch(f"/visitas/{v['id']}/validacao", json={"revisor": "Enf. Ana", "status": "revisado", "prioridade_final": "atencao", "conduta": "ok"})
@@ -381,3 +381,36 @@ def test_observatorio_fora_do_ar_avisa_sem_quebrar_o_padrao(client, monkeypatch)
     monkeypatch.setattr(observatorio, "_cache_municipios", {})
     assert client.get("/observatorio", params={"ibge": "2611606"}).status_code == 502
     assert client.get("/observatorio").json()["municipio"] == "João Pessoa"
+
+
+def test_registro_local_formal_com_trechos_e_sem_marcadores(client):
+    r = client.post("/visitas", data={"paciente_id": "p1", "relato_texto": (
+        "Visitei a Dona Maria hoje. Ela relatou tontura desde ontem e esqueceu o remédio de pressão. "
+        "A filha disse que o curativo acabou. Não tem febre. Próxima visita na semana que vem."
+    )}).json()
+    f = r["ficha"]
+    assert "Dona Maria" in r["relato_original"]
+    assert f["sintomas"] == ["tontura desde ontem"]
+    assert f["adesao_medicacao"].startswith("Relato de esquecimento de doses") and "remédio de pressão" in f["adesao_medicacao"]
+    assert f["necessidade_relatada"].startswith("Material para curativo")
+    assert f["mobilidade"] == "não informado"
+    assert "semana que vem" in f["proximo_acompanhamento"]
+    assert f["resumo"].startswith("Visita domiciliar com relato de tontura desde ontem.") and f["resumo"].endswith("validação da equipe de saúde.")
+    assert "REMOVIDO" not in str(f) and "simulado" not in str(r)
+
+
+def test_gemini_recebe_texto_anonimizado_mas_registro_guarda_o_nome(client, monkeypatch):
+    import ia
+    enviado = {}
+
+    def falso(texto):
+        enviado["texto"] = texto
+        return ia.FichaIA(mobilidade="não informado", sintomas=["tontura"], adesao_medicacao="não informado", necessidade_relatada="não informado",
+                          proximo_acompanhamento="não informado", resumo="[NOME REMOVIDO] com tontura. Pendente de revisão profissional.", campos_ausentes=[])
+
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    monkeypatch.delenv("IA_MOCK", raising=False)
+    monkeypatch.setattr(ia, "estruturar_texto", falso)
+    r = client.post("/visitas", data={"paciente_id": "p1", "relato_texto": "Dona Maria com tontura."}).json()
+    assert "Maria" not in enviado["texto"]
+    assert "Dona Maria" in r["relato_original"] and r["ficha"]["resumo"].startswith("pessoa citada")

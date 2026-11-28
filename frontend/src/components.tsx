@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { api } from './api'
-import type { Estado, IndicadorMunicipal, Municipio, MunicipioEscolhido, Prioridade, Status, StatusTarefa, VisitaRegistro } from './types'
+import type { Estado, IndicadorMunicipal, Municipio, MunicipioEscolhido, Paciente, Prioridade, Status, StatusTarefa, VisitaRegistro } from './types'
 import { CAMPO_LABEL, PRIORIDADE_LABEL, STATUS_LABEL, TAREFA_LABEL } from './types'
 
 export function BadgePrioridade({ p }: { p: Prioridade }) {
@@ -147,29 +147,65 @@ export function EditarVisita({ visita, onSalvo, onCancelar }: { visita: VisitaRe
   )
 }
 
-export function ResumoColhido({ visita }: { visita: VisitaRegistro }) {
+const PRIORIDADE_TEXTO: Record<string, string> = {
+  revisao_prioritaria: 'Revisão prioritária',
+  atencao: 'Atenção',
+  acompanhamento: 'Acompanhamento de rotina',
+}
+
+function origemRelato(v: VisitaRegistro) {
+  if (!v.audio) return 'Relato digitado pelo ACS'
+  const tipo = v.audio.origem === 'arquivo' ? 'Arquivo de áudio enviado pelo ACS' : 'Gravação de áudio feita na visita'
+  const dur = v.audio.duracao_s ? `, ${Math.round(v.audio.duracao_s)} s` : ''
+  return `${tipo}${dur}${v.origem_relato === 'audio_e_texto' ? ', com complemento digitado' : ''}`
+}
+
+export function RegistroFormal({ visita, paciente }: { visita: VisitaRegistro; paciente?: Paciente }) {
   const f = visita.ficha
-  const itens: [string, string][] = [
-    [CAMPO_LABEL.sintomas, f.sintomas.join(', ') || NAO_INFORMADO],
-    [CAMPO_LABEL.adesao_medicacao, f.adesao_medicacao],
-    [CAMPO_LABEL.mobilidade, f.mobilidade],
-    [CAMPO_LABEL.necessidade_relatada, f.necessidade_relatada],
-    [CAMPO_LABEL.proximo_acompanhamento, f.proximo_acompanhamento],
+  const valor = (v: string) => (v === NAO_INFORMADO ? <em className="ausente">Não informado no relato</em> : v)
+  const cabecalho: [string, string][] = [
+    ['Data da visita', new Date(visita.data).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })],
+    ['Paciente', paciente?.nome_ficticio ?? visita.paciente_id],
+    ['Idade', paciente ? `${paciente.idade} anos` : '—'],
+    ['Condições conhecidas', paciente?.condicoes.join(', ') || 'Nenhuma registrada'],
+    ['Microárea', paciente?.microarea ?? '—'],
+    ['Origem do relato', origemRelato(visita)],
+    ...(visita.audio?.transcrito_por ? [['Transcrição', visita.audio.transcrito_por] as [string, string]] : []),
+    ['Ficha preenchida por', visita.ficha_por ?? 'ACS'],
+  ]
+  const secoes: [string, ReactNode][] = [
+    ['1. Queixas e sintomas referidos', f.sintomas.length ? <ul>{f.sintomas.map((s) => <li key={s}>{s}</li>)}</ul> : valor(NAO_INFORMADO)],
+    ['2. Uso de medicação', valor(f.adesao_medicacao)],
+    ['3. Mobilidade', valor(f.mobilidade)],
+    ['4. Necessidades relatadas', valor(f.necessidade_relatada)],
+    ['5. Próximo acompanhamento', valor(f.proximo_acompanhamento)],
+    ['6. Sinais de atenção identificados', visita.alertas.length ? (
+      <ul className="colhido-alertas">
+        {visita.alertas.map((a, i) => <li key={i}><BadgePrioridade p={a.categoria} /> {a.motivo}{a.trecho ? <> — <q>{a.trecho}</q></> : null}</li>)}
+      </ul>
+    ) : 'Nenhum sinal de atenção identificado pelas regras.'],
+    ['7. Prioridade sugerida', PRIORIDADE_TEXTO[visita.prioridade] ?? visita.prioridade],
+    ['8. Síntese', f.resumo],
+    ['9. Relato integral', <p className="relato-integral">{visita.relato_original}</p>],
   ]
   return (
-    <>
-      <p className="resumo-ia"><strong>Resumo:</strong> {f.resumo}</p>
-      <dl className="ficha">
-        {itens.map(([l, v]) => (
-          <div key={l}><dt>{l}</dt><dd>{v === NAO_INFORMADO ? <em className="ausente">{NAO_INFORMADO}</em> : v}</dd></div>
-        ))}
+    <article className="registro-formal">
+      <header>
+        <h2>Registro de visita domiciliar</h2>
+        <button className="nao-imprimir" onClick={() => window.print()}>Imprimir</button>
+      </header>
+      <dl className="registro-cabecalho">
+        {cabecalho.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{v}</dd></div>)}
       </dl>
-      {visita.alertas.length > 0 && (
-        <ul className="colhido-alertas">
-          {visita.alertas.map((a, i) => <li key={i}><BadgePrioridade p={a.categoria} /> {a.motivo}</li>)}
-        </ul>
-      )}
-    </>
+      {secoes.map(([t, c]) => (
+        <section key={t}><h3>{t}</h3><div>{c}</div></section>
+      ))}
+      <footer>
+        Situação: {visita.status === 'pendente' ? 'aguardando validação da UBS' : visita.status}
+        {visita.editada_em && ` · editado por ${visita.editada_por ?? 'ACS'} em ${new Date(visita.editada_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`}.
+        {' '}Registro gerado a partir do relato do ACS. A IA sugere, a equipe valida. Não é diagnóstico.
+      </footer>
+    </article>
   )
 }
 

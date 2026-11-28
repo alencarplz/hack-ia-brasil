@@ -80,9 +80,10 @@ def test_anonimizacao_ner_terceiros_e_falso_positivo():
     assert anonimizar("Encontrei Maria Aparecida da Silva com febre.", ["Dona Maria"]).endswith("[NOME REMOVIDO] com febre.")
 
 
-def test_relato_salvo_anonimizado_e_sem_alterar_seed(client):
+def test_relato_salvo_sem_documentos_e_sem_alterar_seed(client):
     r = client.post("/visitas", data={"paciente_id": "p1", "relato_texto": "Dona Maria, RG 12.345.678-9, com tontura."})
-    assert "Maria" not in r.json()["relato_original"] and "12.345" not in r.json()["relato_original"]
+    assert "Maria" in r.json()["relato_original"] and "12.345" not in r.json()["relato_original"]
+    assert "NOME REMOVIDO" not in str(r.json()) and "modo simulado" not in str(r.json())
     assert r.json()["prioridade"] == "revisao_prioritaria"
 
 
