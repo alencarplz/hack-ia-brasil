@@ -441,3 +441,13 @@ def test_edicao_aceita_campo_longo_da_ficha_local(client):
     corpo = {"relato": v["relato_original"], "mobilidade": f["mobilidade"], "sintomas": f["sintomas"], "adesao_medicacao": "x" * 900,
              "necessidade_relatada": f["necessidade_relatada"], "proximo_acompanhamento": f["proximo_acompanhamento"], "resumo": "Resumo corrigido."}
     assert client.patch(f"/visitas/{v['id']}", json=corpo).status_code == 200
+
+
+def test_migracao_preserva_ficha_simulada_ja_corrigida_ou_validada():
+    from storage import _migrar
+
+    base = {"relato_original": "Com febre.", "ficha_por": "modo simulado (sem chave do Gemini)",
+            "ficha": {"resumo": "[modo simulado] Corrigido pelo ACS.", "sintomas": ["febre alta corrigida"]}}
+    editada, validada = _migrar({"visitas": [base | {"id": "a", "editada_em": "2026-11-28T13:00"}, base | {"id": "b", "status": "revisado"}]})["visitas"]
+    for v in (editada, validada):
+        assert v["ficha"]["sintomas"] == ["febre alta corrigida"] and v["ficha"]["resumo"] == "Corrigido pelo ACS."

@@ -35,10 +35,13 @@ def _sem_marcador(valor):
 
 
 def _limpar_visita_antiga(v: dict) -> dict:
-    """Visitas gravadas antes do registro formal: tira os marcadores de nome e refaz a ficha do modo simulado."""
+    """Visitas gravadas antes do registro formal: tira os marcadores de nome e refaz a ficha simulada ainda não corrigida nem validada."""
     v = _sem_marcador(v)
     ficha = v.get("ficha") or {}
-    if str(ficha.get("resumo", "")).startswith("[modo simulado]") or str(v.get("ficha_por") or "").startswith("modo simulado"):
+    if str(ficha.get("resumo", "")).startswith("[modo simulado] "):
+        ficha["resumo"] = ficha["resumo"].removeprefix("[modo simulado] ")
+    simulada = str(ficha.get("resumo", "")).startswith("[modo simulado]") or str(v.get("ficha_por") or "").startswith("modo simulado")
+    if simulada and not v.get("editada_em") and v.get("status", "pendente") == "pendente":
         from ia import estruturar_local
 
         v["ficha"] = estruturar_local(v.get("relato_original", "")).model_dump()
