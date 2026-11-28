@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 
 Prioridade = Literal["acompanhamento", "atencao", "revisao_prioritaria"]
 Status = Literal["pendente", "revisado", "encaminhado"]
+Microarea = Literal["Japuíba", "Frade", "Parque Mambucaba"]
 StatusTarefa = Literal["aberta", "feita", "nao_feita"]
 Grupo = Literal["idoso_acamado", "cronico", "gestante", "vulnerabilidade_social", "geral"]
 
@@ -25,7 +26,7 @@ class PacienteNovo(BaseModel):
     idade: Annotated[int, Field(ge=0, le=120)]
     condicoes: list[Annotated[str, Field(max_length=60)]] = Field(default_factory=list, max_length=10)
     endereco: Annotated[str, Field(max_length=200)] = ""
-    microarea: Annotated[str, Field(pattern=r"^MA-\d{2}$")]
+    microarea: Microarea
     gestante: bool = False
 
 
@@ -107,6 +108,18 @@ class VisitaRegistro(BaseModel):
     origem_relato: Literal["texto", "audio", "audio_e_texto"] = "texto"
     audio: Optional[RegistroAudio] = None
     ficha_por: Optional[str] = None
+    editada_em: Optional[str] = None
+    editada_por: Optional[str] = None
+
+
+class VisitaEdicao(BaseModel):
+    relato: Annotated[str, Field(min_length=1, max_length=5000)]
+    mobilidade: Annotated[str, Field(max_length=300)]
+    sintomas: list[Annotated[str, Field(max_length=120)]] = Field(default_factory=list, max_length=20)
+    adesao_medicacao: Annotated[str, Field(max_length=300)]
+    necessidade_relatada: Annotated[str, Field(max_length=300)]
+    proximo_acompanhamento: Annotated[str, Field(max_length=300)]
+    resumo: Annotated[str, Field(max_length=1000)]
 
 
 class VisitaFila(VisitaRegistro):

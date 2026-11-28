@@ -21,16 +21,16 @@ def _dados():
 def test_radar_detecta_febre_em_tres_casas_da_mesma_microarea():
     pacientes, visitas, _ = _dados()
     areas = {r.microarea: r for r in radar(pacientes, visitas, HOJE)}
-    sinais = {s.motivo: s for s in areas["MA-02"].sinais_coletivos}
+    sinais = {s.motivo: s for s in areas["Frade"].sinais_coletivos}
     assert sinais["relato de febre"].casas == 3
-    assert areas["MA-01"].sinais_coletivos == [] and areas["MA-03"].sinais_coletivos == []
-    assert radar(pacientes, visitas, HOJE)[0].microarea == "MA-02"
+    assert areas["Japuíba"].sinais_coletivos == [] and areas["Parque Mambucaba"].sinais_coletivos == []
+    assert radar(pacientes, visitas, HOJE)[0].microarea == "Frade"
 
 
 def test_radar_ignora_casos_fora_da_janela():
     pacientes, visitas, _ = _dados()
     areas = {r.microarea: r for r in radar(pacientes, visitas, datetime(2026, 12, 20))}
-    assert areas["MA-02"].sinais_coletivos == []
+    assert areas["Frade"].sinais_coletivos == []
 
 
 def test_busca_ativa_pega_atraso_e_pedido_aberto():
@@ -56,7 +56,7 @@ def test_busca_ativa_prioritario_sem_retorno_e_encaminhado():
 
 
 def test_negacao_nao_apaga_sintoma_presente_apos_com():
-    p = Paciente(id="x", nome_ficticio="X", idade=40, grupo="cronico", microarea="MA-09")
+    p = Paciente(id="x", nome_ficticio="X", idade=40, grupo="cronico", microarea="Bracuí")
     f = FichaIA(mobilidade="", sintomas=[], adesao_medicacao="", necessidade_relatada="", proximo_acompanhamento="", resumo="", campos_ausentes=[])
     motivos = {a.motivo for a in detectar_sinais("Sem febre e com vômitos desde ontem.", f, p)}
     assert "relato de diarreia/vômito" in motivos and "relato de febre" not in motivos
@@ -76,7 +76,7 @@ def test_busca_ativa_prazo_conta_horas():
 
 
 def test_regras_sociais_e_negacao():
-    p = Paciente(id="x", nome_ficticio="X", idade=40, grupo="cronico", microarea="MA-09")
+    p = Paciente(id="x", nome_ficticio="X", idade=40, grupo="cronico", microarea="Bracuí")
     f = FichaIA(mobilidade="", sintomas=[], adesao_medicacao="", necessidade_relatada="", proximo_acompanhamento="", resumo="", campos_ausentes=[])
     motivos = lambda t: {a.motivo for a in detectar_sinais(t, f, p) if a.origem == "social"}
     assert motivos("Está passando fome. A casa alagou na chuva.") == {
@@ -271,14 +271,14 @@ def test_visita_registra_o_audio_enviado(client, monkeypatch):
 
 def test_cadastra_paciente_novo_e_registra_visita(client):
     p = client.post("/pacientes", json={
-        "nome": "Rosa Lima", "idade": 71, "condicoes": ["diabetes", " hipertensão "], "endereco": "Rua das Flores, 12", "microarea": "MA-02",
+        "nome": "Rosa Lima", "idade": 71, "condicoes": ["diabetes", " hipertensão "], "endereco": "Rua das Flores, 12", "microarea": "Frade",
     })
     assert p.status_code == 201
     p = p.json()
     assert p["grupo"] == "cronico" and p["condicoes"] == ["diabetes", "hipertensão"] and p["endereco"] == "Rua das Flores, 12"
     v = client.post("/visitas", data={"paciente_id": p["id"], "relato_texto": "Dona Rosa Lima mora na Rua das Flores, 12 e está sem insulina."}).json()
     assert "Rosa" not in v["relato_original"] and "Flores" not in v["relato_original"]
-    assert client.post("/pacientes", json={"nome": "X", "idade": 200, "microarea": "MA-02"}).status_code == 422
+    assert client.post("/pacientes", json={"nome": "X", "idade": 200, "microarea": "Frade"}).status_code == 422
 
 
 def test_falta_de_remedio_de_cada_condicao_conta_no_relato_inteiro(client):
@@ -293,9 +293,9 @@ def test_falta_de_remedio_de_cada_condicao_conta_no_relato_inteiro(client):
 
 
 def test_paciente_novo_gestante_sem_comorbidade(client):
-    p = client.post("/pacientes", json={"nome": "Júlia Reis", "idade": 24, "condicoes": [], "microarea": "MA-01", "gestante": True}).json()
+    p = client.post("/pacientes", json={"nome": "Júlia Reis", "idade": 24, "condicoes": [], "microarea": "Japuíba", "gestante": True}).json()
     assert p["grupo"] == "gestante" and p["condicoes"] == ["gestante"]
-    p = client.post("/pacientes", json={"nome": "Lia Reis", "idade": 30, "condicoes": ["grávida"], "microarea": "MA-01", "gestante": True}).json()
+    p = client.post("/pacientes", json={"nome": "Lia Reis", "idade": 30, "condicoes": ["grávida"], "microarea": "Japuíba", "gestante": True}).json()
     assert p["condicoes"] == ["grávida"]
 
 
@@ -306,3 +306,20 @@ def test_falta_de_remedio_da_pressao_nao_vira_sinal_da_diabetes_por_insulina_em_
     r = client.post("/visitas", data={"paciente_id": "p2", "relato_texto": "A losartana não tinha no posto. Toma a insulina certinho."}).json()
     ids = {c["indicador"]["id"] for c in client.get(f"/visitas/{r['id']}/contexto-municipal").json()}
     assert "internacao_diabetes" not in ids
+
+
+def test_editar_registro_recalcula_alertas_e_bloqueia_depois_de_validada(client):
+    v = client.post("/visitas", data={"paciente_id": "p3", "relato_texto": "Tudo bem com a família."}).json()
+    assert v["prioridade"] == "acompanhamento"
+    corpo = {
+        "relato": "Seu Pedro está com falta de ar desde ontem.", "mobilidade": "", "sintomas": ["falta de ar"],
+        "adesao_medicacao": "toma certinho", "necessidade_relatada": "", "proximo_acompanhamento": "voltar em 2 dias", "resumo": "Falta de ar desde ontem.",
+    }
+    e = client.patch(f"/visitas/{v['id']}", json=corpo)
+    assert e.status_code == 200
+    e = e.json()
+    assert e["editada_em"] and "Pedro" not in e["relato_original"]
+    assert e["prioridade"] == "revisao_prioritaria"
+    assert e["ficha"]["mobilidade"] == "não informado" and "mobilidade" in e["ficha"]["campos_ausentes"]
+    client.patch(f"/visitas/{v['id']}/validacao", json={"revisor": "Enf. Ana", "status": "revisado", "prioridade_final": "atencao", "conduta": "ok"})
+    assert client.patch(f"/visitas/{v['id']}", json=corpo).status_code == 409
