@@ -25,6 +25,11 @@ export default function Registrar() {
   const timer = useRef<number | undefined>(undefined)
   const navigate = useNavigate()
 
+  useEffect(() => () => {
+    window.clearInterval(timer.current)
+    if (recorder.current?.state === 'recording') recorder.current.stop()
+  }, [])
+
   useEffect(() => {
     const usar = (ps: Paciente[]) => {
       setPacientes(ps)
