@@ -157,3 +157,11 @@ def test_corpo_grande_recusado_antes_da_assinatura(client, wa):
     r = client.post("/whatsapp/webhook", content=b"x" * (whatsapp.MAX_WEBHOOK_BYTES + 1),
                     headers={"Content-Type": "application/json"})
     assert r.status_code == 413
+
+
+def test_tunel_sem_login_so_libera_webhook(client, wa):
+    tunel = {"Cf-Connecting-Ip": "203.0.113.9"}
+    assert client.get("/fila-ubs", headers=tunel).status_code == 403
+    assert client.get("/whatsapp/webhook", headers=tunel,
+                      params={"hub.mode": "subscribe", "hub.verify_token": "verifica", "hub.challenge": "1"}).text == "1"
+    assert client.get("/fila-ubs").status_code == 200

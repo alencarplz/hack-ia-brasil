@@ -33,7 +33,7 @@ O ACS manda um áudio ou texto para o número de teste, escolhe o paciente numa 
 
 1. Em developers.facebook.com, crie um app (tipo Empresa) com o caso de uso WhatsApp. Em **Etapa 1. Experimente**: gere o token (`WHATSAPP_TOKEN`), copie o ID do número de telefone (`WHATSAPP_PHONE_NUMBER_ID`) e cadastre em **Para** os celulares dos ACS. Em **Configurações do app > Básico**, copie a chave secreta (`WHATSAPP_APP_SECRET`).
 2. No `.env`: essas três variáveis, um `WHATSAPP_VERIFY_TOKEN` qualquer e `WHATSAPP_ACS=5561999998888|MA-02|Carlos ACS` (vários separados por `;`).
-3. Suba o backend e abra um túnel HTTPS grátis: `cloudflared tunnel --url http://127.0.0.1:8000` (a URL muda a cada execução).
+3. Suba o backend e abra um túnel HTTPS grátis: `cloudflared tunnel --url http://127.0.0.1:8000` (a URL muda a cada execução). Sem `USUARIOS`, quem chega pelo túnel só alcança `/whatsapp/webhook`; o painel continua em localhost.
 4. No app da Meta, em **WhatsApp > Configuração > Webhook**: URL `https://<túnel>/whatsapp/webhook`, token de verificação = `WHATSAPP_VERIFY_TOKEN`, e assine o campo **messages**.
 
 O token temporário dura 24 h; troque no `.env` e reinicie o backend.

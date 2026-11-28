@@ -6,6 +6,7 @@ from typing import Optional
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
@@ -65,6 +66,14 @@ app.add_middleware(
     allow_headers=["Content-Type", HEADER_CSRF],
 )
 app.include_router(whatsapp_router)
+
+
+@app.middleware("http")
+async def tunel_so_webhook_sem_login(request: Request, call_next):
+    """Pelo túnel do cloudflared (cabeçalho Cf-Connecting-Ip) e sem USUARIOS, só o webhook do WhatsApp fica aberto."""
+    if "cf-connecting-ip" in request.headers and not login_obrigatorio() and not request.url.path.startswith("/whatsapp/"):
+        return JSONResponse({"detail": "Acesso pelo túnel exige login (defina USUARIOS no .env)"}, status_code=403)
+    return await call_next(request)
 
 
 def _get_paciente(db: dict, paciente_id: str) -> Paciente:
