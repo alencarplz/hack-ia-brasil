@@ -115,7 +115,7 @@ class VisitaRegistro(BaseModel):
 class VisitaEdicao(BaseModel):
     relato: Annotated[str, Field(min_length=1, max_length=5000)]
     mobilidade: Annotated[str, Field(max_length=300)]
-    sintomas: list[Annotated[str, Field(max_length=120)]] = Field(default_factory=list, max_length=20)
+    sintomas: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=list, max_length=30)
     adesao_medicacao: Annotated[str, Field(max_length=300)]
     necessidade_relatada: Annotated[str, Field(max_length=300)]
     proximo_acompanhamento: Annotated[str, Field(max_length=300)]
