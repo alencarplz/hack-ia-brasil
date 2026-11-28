@@ -99,7 +99,7 @@ def busca_ativa(
             limite = RETORNO_MAX_DIAS[v.prioridade]
             if dias > limite:
                 motivos.append(f"Última visita há {dias} dias; a prioridade dela pede retorno em até {limite} dias")
-                gravidade = v.prioridade
+                gravidade = max(v.prioridade, "atencao", key=ORDEM_PRIORIDADE.get)
             if v.status == "encaminhado" and v.historico_revisao:
                 desde = (hoje - _data(v.historico_revisao[-1].data)).days
                 if desde > ENCAMINHADO_SEM_VISITA_DIAS:
