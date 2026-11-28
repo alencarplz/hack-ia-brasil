@@ -63,7 +63,7 @@ def test_negacao_nao_apaga_sintoma_presente_apos_com():
     assert "relato de falta de ar" in {a.motivo for a in detectar_sinais("Sem febre só com falta de ar.", f, p)}
     assert "relato de falta de ar" not in {a.motivo for a in detectar_sinais("Nega acordar só com falta de ar.", f, p)}
     assert "relato de falta de ar" in {a.motivo for a in detectar_sinais("Sem dormir desde a noite passada e com falta de ar.", f, p)}
-    assert "relato de falta de ar" not in {a.motivo for a in detectar_sinais("Nega estar com febre e com falta de ar.", f, p)}
+    assert "relato de falta de ar" in {a.motivo for a in detectar_sinais("Sem conseguir falar com a enfermeira e com falta de ar.", f, p)}
     m = {a.motivo for a in detectar_sinais("Sem falta de ar e com tontura.", f, p)}
     assert "relato de falta de ar" not in m and "sinal de atenção relatado: tontura/desmaio" in m
 
