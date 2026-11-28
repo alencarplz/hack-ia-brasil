@@ -7,7 +7,7 @@ REGRAS: list[dict] = [
     {"categoria": "revisao_prioritaria", "motivo": "sinal de atenção relatado: tontura/desmaio", "padroes": [r"tontura", r"tont[oa]s?\b", r"desmai", r"vertigem"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de queda", "padroes": [r"\bqueda\b", r"\bcaiu\b", r"levou um tombo"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de falta de ar", "padroes": [r"falta de ar", r"cansaco forte", r"dificuldade (para|de|em) respirar", r"problemas? (de|na|para|pra) respira", r"nao consegue respirar", r"respirando mal"]},
-    {"categoria": "revisao_prioritaria", "motivo": "relato de tosse com sangue", "padroes": [r"tosse\w*,? (com|e) sangue", r"tossindo sangue", r"escarr\w* (com )?sangue"]},
+    {"categoria": "revisao_prioritaria", "motivo": "relato de tosse com sangue", "padroes": [r"tosse\w*,? com sangue", r"tossindo (com )?sangue", r"escarr\w* (com )?sangue"]},
     {"categoria": "revisao_prioritaria", "motivo": "ACS relata caso grave/urgente", "padroes": [r"\bgrave\b", r"\bgravissim", r"\burgen(te|cia|temente)\b", r"\bemergencia\b"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de sangramento", "padroes": [r"sangr"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de febre alta", "padroes": [r"febre alta"]},

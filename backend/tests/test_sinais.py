@@ -86,3 +86,17 @@ def test_caso_grave_com_respiracao_e_tosse_com_sangue_e_prioritario():
     motivos = {a.motivo for a in alertas}
     assert {"relato de falta de ar", "relato de tosse com sangue", "ACS relata caso grave/urgente"} <= motivos
     assert calcular_prioridade(alertas) == "revisao_prioritaria"
+
+
+def _alertas(relato):
+    from ia import ficha_falha
+    from schemas import Paciente
+    from sinais import detectar_sinais
+
+    p = Paciente(id="px", nome_ficticio="X", idade=40, grupo="geral", microarea="Cruz das Armas")
+    return {a.motivo for a in detectar_sinais(relato, ficha_falha(), p)}
+
+
+def test_tosse_com_sangue_variantes():
+    assert "relato de tosse com sangue" in _alertas("Está tossindo com sangue.")
+    assert "relato de tosse com sangue" not in _alertas("Tem tosse e sangue nas fezes.")
