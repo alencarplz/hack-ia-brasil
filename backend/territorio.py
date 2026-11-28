@@ -152,6 +152,18 @@ COORDENADAS = {
     "Alto do Mateus": (-7.1360, -34.9120),
     "Oitizeiro": (-7.1520, -34.9020),
     "Jaguaribe": (-7.1290, -34.8810),
+    "Manaíra": (-7.0970, -34.8330),
+    "Tambaú": (-7.1150, -34.8240),
+    "Bessa": (-7.0780, -34.8350),
+    "Altiplano": (-7.1280, -34.8300),
+    "Castelo Branco": (-7.1360, -34.8450),
+    "Água Fria": (-7.1580, -34.8550),
+    "Ernesto Geisel": (-7.1820, -34.8700),
+    "Gramame": (-7.2200, -34.8650),
+    "Centro": (-7.1190, -34.8830),
+    "Roger": (-7.1080, -34.8880),
+    "Bairro das Indústrias": (-7.1900, -34.9200),
+    "Costa e Silva": (-7.1700, -34.8850),
 }
 CATEGORIAS_CALOR = [
     ("alarme", "Sinais de alarme"),
@@ -163,6 +175,14 @@ CATEGORIAS_CALOR = [
     ("quedas", "Quedas"),
     ("saude_mental", "Saúde mental"),
     ("social", "Necessidades sociais"),
+    ("arboviroses", "Dengue, zika ou chikungunya"),
+    ("tosse_prolongada", "Tosse prolongada"),
+    ("falta_medicacao", "Falta ou atraso de medicação"),
+    ("vacinacao", "Vacinação atrasada"),
+    ("idoso_sozinho", "Idoso morando sozinho"),
+    ("alimentar", "Insegurança alimentar"),
+    ("moradia", "Moradia precária"),
+    ("dor_cronica", "Dor crônica"),
 ]
 
 
@@ -207,6 +227,14 @@ def mapa_calor(pacientes: list[Paciente], visitas: list[VisitaRegistro]) -> dict
             "quedas": "relato de queda" in motivos or _cita(r"\bqueda|\bcaiu|tombo", relato, f"{_NEGA_NO_MAPA}|{_SO_RISCO}"),
             "saude_mental": _cita(r"trist|depress|ansied|chora|desanim|se matar|suicid|isolad", relato),
             "social": bool(v and any(a.origem == "social" for a in v.alertas)),
+            "arboviroses": _cita(r"dengue|zika|chikungunya|chicungunha|manchas vermelhas|dor nas juntas|dor atras dos olhos", relato),
+            "tosse_prolongada": _cita(r"tosse (?:ha|faz|desde|por) (?:mais de )?(?:\w+ )?(?:semana|mes)|tosse (?:persistente|que nao passa)", relato),
+            "falta_medicacao": "medica" in motivos or _cita(r"(?:acabou|faltou|falta|sem|parou)\w* (?:o |a |os |as )?(?:remedio|medicac|insulina|comprimido)", relato, r"\b(nao|nega|nunca)\b[^.;,]{0,20}$"),
+            "vacinacao": _cita(r"vacina\w*[^.;]{0,30}atrasad|caderneta[^.;]{0,30}atrasad|nao (?:tomou|fez) a vacina", relato, r"(?!)"),
+            "idoso_sozinho": p.idade >= 60 and bool(re.search(r"mora (?:sozinh|so\b)|vive sozinh", relato)),
+            "alimentar": _cita(r"fome|falta (?:de )?comida|sem comida|cesta basica|nao tem o que comer", relato),
+            "moradia": _cita(r"mofo|goteira|infiltra|esgoto|sem agua|falta de agua|sem luz|casa (?:precaria|alagad)|alagamento", relato),
+            "dor_cronica": _cita(r"dor (?:cronica|constante|todo dia|ha (?:meses|anos))|dor nas costas|dor no joelho|dor na coluna", relato),
         }
         for c, sim in achados.items():
             area["contagens"][c] += int(sim)

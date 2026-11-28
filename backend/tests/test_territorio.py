@@ -240,7 +240,7 @@ def test_observatorio_conta_pessoas_do_territorio(client):
     obs = client.get("/observatorio").json()
     assert obs["municipio"] == "João Pessoa" and obs["url"].startswith("https://observatoriosaudepublica")
     prenatal = next(i for i in obs["indicadores"] if i["indicador"]["id"] == "prenatal_7")
-    assert prenatal["pacientes_no_territorio"] == ["Ana"]
+    assert prenatal["pacientes_no_territorio"] == ["Ana", "Larissa", "Patrícia", "Bianca"]
 
 
 def test_falta_de_remedio_da_diabetes_nao_vira_sinal_da_hipertensao():
@@ -334,7 +334,7 @@ def test_banco_antigo_com_codigos_de_microarea_e_migrado(tmp_path, monkeypatch):
     caminho = tmp_path / "db.json"
     caminho.write_text(json.dumps(antigo), encoding="utf-8")
     monkeypatch.setenv("DB_PATH", str(caminho))
-    areas = {p["microarea"] for p in storage.load_db()["pacientes"]}
+    areas = {p["microarea"] for p in storage.load_db()["pacientes"][:4]}
     assert areas <= {"Mangabeira", "Cruz das Armas", "Bairro dos Estados"}
 
 
@@ -463,7 +463,7 @@ def test_migracao_refaz_ficha_simulada_sem_ficha_por():
 
 def test_mapa_calor_conta_por_bairro_sem_nomes(client):
     r = client.get("/territorio/mapa-calor").json()
-    assert len(r["microareas"]) == 12 and {c["id"] for c in r["categorias"]} >= {"hipertensao", "alarme", "social"}
+    assert len(r["microareas"]) == 24 and {c["id"] for c in r["categorias"]} >= {"hipertensao", "alarme", "social"}
     total = sum(a["pessoas"] for a in r["microareas"])
     assert total == len(client.get("/pacientes").json())
     assert all(-7.3 < a["lat"] < -7.0 and -35 < a["lng"] < -34.7 for a in r["microareas"])

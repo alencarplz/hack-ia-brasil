@@ -15,7 +15,8 @@ REGRAS: list[dict] = [
     {"categoria": "atencao", "motivo": "relato de diarreia/vômito", "padroes": [r"diarreia", r"vomit"]},
     {"categoria": "atencao", "motivo": "relato de manchas na pele", "padroes": [r"\bmanchas? (vermelhas? )?(na pele|no corpo|pelo corpo)", r"\bmanchas vermelhas\b"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de confusão/desorientação", "padroes": [r"confus", r"desorientad"]},
-    {"categoria": "atencao", "motivo": "relato de dificuldade com medicação", "padroes": [r"esque(ceu|cendo|ce)", r"parou de tomar", r"nao (esta|ta) tomando", r"sem tomar", r"acabou o remedio", r"sem (o |a )?(medicacao|remedio)", r"nao tinha no posto"]},
+    {"categoria": "atencao", "motivo": "relato de dificuldade com medicação", "padroes": [r"esque(ceu|cendo|ce)", r"parou de tomar", r"nao (esta|ta) tomando", r"sem tomar", r"acabou (o |a )?(remedio|insulina|medicacao)", r"parou (o |a )?(remedio|insulina|medicacao)", r"(remedio|insulina) acabou", r"sem (o |a )?(medicacao|remedio)", r"nao tinha no posto"]},
+    {"categoria": "atencao", "motivo": "relato de sofrimento emocional", "padroes": [r"\btriste", r"\bchora", r"depress", r"\bisolad", r"ansios"]},
     {"categoria": "atencao", "motivo": "necessidade de insumo/curativo", "padroes": [r"curativo", r"ferida", r"insumo", r"fralda"]},
     {"categoria": "atencao", "motivo": "dificuldade de acesso ao serviço", "padroes": [r"nao conseguiu (marcar )?consulta", r"faltou (a|na) consulta", r"perdeu a consulta"]},
     {"categoria": "atencao", "motivo": "relato de piora", "padroes": [r"\bpior(ou|a|ando)\b"]},
@@ -39,7 +40,7 @@ NEGACAO_NECESSIDADE = re.compile(r"\b(nega|negou|negando|nao (precisa|precisou|n
 NEGACAO_SOCIAL = re.compile(r"\b(nega|negou|nao|nunca|jamais)( \w+){0,2}\s*$")
 MOTIVOS_NECESSIDADE = {"relato de dificuldade com medicação", "necessidade de insumo/curativo", "dificuldade de acesso ao serviço"}
 
-SINAIS_GESTANTE = [r"dor de cabeca forte", r"inchac", r"perda de liquido", r"sangr", r"nao sente o bebe mexer"]
+SINAIS_GESTANTE = [r"dor de cabeca forte", r"inchac", r"perda de liquido", r"sangr", r"nao sente o bebe mexer", r"(bebe|nenem) (esta |ta )?mexendo menos", r"(bebe|nenem) parou de mexer"]
 
 
 def normalizar(texto: str) -> str:

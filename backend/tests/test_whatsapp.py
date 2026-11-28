@@ -67,7 +67,7 @@ def test_fluxo_texto_lista_e_registro(client, wa):
     numero, lista = wa[-1]
     assert numero == NUMERO
     linhas = lista["interactive"]["action"]["sections"][0]["rows"]
-    assert {linha["id"].split(":")[1] for linha in linhas} == {"p3", "p4", "p5", "p6"}
+    assert {linha["id"].split(":")[1] for linha in linhas} == {"p3", "p4", "p5", "p6", "p33"}
     assert all("fictíc" not in json.dumps(linha) for linha in linhas)
 
     assert _post(client, _escolha("m2", "p5", _ultima_lista(wa))).status_code == 200

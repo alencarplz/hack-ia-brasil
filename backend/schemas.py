@@ -17,6 +17,18 @@ Microarea = Literal[
     "Alto do Mateus",
     "Oitizeiro",
     "Jaguaribe",
+    "Manaíra",
+    "Tambaú",
+    "Bessa",
+    "Altiplano",
+    "Castelo Branco",
+    "Água Fria",
+    "Ernesto Geisel",
+    "Gramame",
+    "Centro",
+    "Roger",
+    "Bairro das Indústrias",
+    "Costa e Silva",
 ]
 StatusTarefa = Literal["aberta", "feita", "nao_feita"]
 Grupo = Literal["idoso_acamado", "cronico", "gestante", "vulnerabilidade_social", "geral"]
