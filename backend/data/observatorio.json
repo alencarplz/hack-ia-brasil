@@ -1,0 +1,22 @@
+{
+  "municipio": "Angra dos Reis",
+  "uf": "RJ",
+  "codigo_ibge": "3300100",
+  "capital": "Rio de Janeiro",
+  "fonte_geral": "Observatório da Saúde Pública (Umane), diagnóstico por município",
+  "url": "https://observatoriosaudepublica.com.br/menu-municipio/",
+  "consultado_em": "2026-11-28",
+  "indicadores": [
+    {"id": "icsap", "titulo": "Internações por condições sensíveis à APS", "tema": "Atenção primária", "valor": 847.5, "unidade": "por 100 mil hab.", "ano": 2024, "fonte": "DATASUS - SIH", "capital": 315.6, "estado": 552.4, "brasil": 759.6},
+    {"id": "internacao_diabetes", "titulo": "Internações por diabetes", "tema": "Diabetes", "valor": 99.9, "unidade": "por 100 mil hab.", "ano": 2024, "fonte": "DATASUS - SIH", "capital": 22.7, "estado": 38.0, "brasil": 47.6},
+    {"id": "mortalidade_diabetes", "titulo": "Mortalidade por diabetes", "tema": "Diabetes", "valor": 48.0, "unidade": "por 100 mil hab.", "ano": 2024, "fonte": "DATASUS - SIM", "capital": 39.9, "estado": 38.5, "brasil": 33.9},
+    {"id": "internacao_hipertensao", "titulo": "Internações por hipertensão", "tema": "Hipertensão", "valor": 6.1, "unidade": "por 100 mil hab.", "ano": 2024, "fonte": "DATASUS - SIH", "capital": 8.1, "estado": 9.7, "brasil": 12.6},
+    {"id": "mortalidade_circulatorio", "titulo": "Mortalidade por doenças do aparelho circulatório", "tema": "Hipertensão", "valor": 201.0, "unidade": "por 100 mil hab.", "ano": 2024, "fonte": "DATASUS - SIM", "capital": 236.6, "estado": 222.9, "brasil": 187.5},
+    {"id": "prenatal_7", "titulo": "Nascidos vivos com 7 ou mais consultas de pré-natal", "tema": "Gestação", "valor": 80.0, "unidade": "%", "ano": 2024, "fonte": "DATASUS - SINASC"},
+    {"id": "mortalidade_infantil", "titulo": "Mortalidade infantil (menores de 1 ano)", "tema": "Infância", "valor": 10.7, "unidade": "por 1 mil nascidos vivos", "ano": 2024, "fonte": "DATASUS - SIM"},
+    {"id": "internacao_desnutricao", "titulo": "Internações por desnutrição", "tema": "Social", "valor": 11.2, "unidade": "por 100 mil hab.", "ano": 2024, "fonte": "DATASUS - SIH", "capital": 1.7, "estado": 4.8, "brasil": 8.3},
+    {"id": "internacao_depressao", "titulo": "Internações por depressão", "tema": "Saúde mental", "valor": 16.2, "unidade": "por 100 mil hab.", "ano": 2024, "fonte": "DATASUS - SIH", "capital": 5.9, "estado": 7.3, "brasil": 14.3},
+    {"id": "suicidio", "titulo": "Mortalidade por suicídio", "tema": "Saúde mental", "valor": 5.6, "unidade": "por 100 mil hab.", "ano": 2024, "fonte": "DATASUS - SIM"},
+    {"id": "cobertura_esf", "titulo": "Cobertura da Estratégia Saúde da Família", "tema": "Atenção primária", "valor": 98.2, "unidade": "% da população", "ano": 2020, "fonte": "E-Gestor AB"}
+  ]
+}

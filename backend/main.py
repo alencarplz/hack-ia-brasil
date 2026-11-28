@@ -18,6 +18,7 @@ if hasattr(time, "tzset"):
 from comparacao import comparar_visitas  # noqa: E402
 from ia import AudioInvalido, estruturar_relato, transcricao_local  # noqa: E402
 from schemas import (  # noqa: E402
+    ContextoMunicipal,
     ORDEM_PRIORIDADE,
     ItemBuscaAtiva,
     MicroareaRadar,
@@ -46,6 +47,7 @@ from seguranca import (  # noqa: E402
     login_obrigatorio,
     sessoes,
 )
+from observatorio import contexto_visita, resumo_territorio  # noqa: E402
 from sinais import calcular_prioridade, detectar_sinais  # noqa: E402
 from storage import db_lock, load_db, save_db  # noqa: E402
 from territorio import busca_ativa as calcular_busca_ativa  # noqa: E402
@@ -279,6 +281,20 @@ def obter_visita(visita_id: str, usuario: Optional[Usuario] = Depends(qualquer_p
     visita = db["visitas"][_index_visita(db, visita_id)]
     auditar(usuario, "ver_visita", visita_id)
     return visita
+
+
+@app.get("/visitas/{visita_id}/contexto-municipal", response_model=list[ContextoMunicipal])
+def contexto_municipal(visita_id: str, usuario: Optional[Usuario] = Depends(qualquer_perfil)):
+    db = load_db()
+    visita = VisitaRegistro(**db["visitas"][_index_visita(db, visita_id)])
+    paciente = next((Paciente(**p) for p in db["pacientes"] if p["id"] == visita.paciente_id), None)
+    return contexto_visita(paciente, visita.alertas) if paciente else []
+
+
+@app.get("/observatorio")
+def observatorio(usuario: Optional[Usuario] = Depends(qualquer_perfil)):
+    db = load_db()
+    return resumo_territorio([Paciente(**p) for p in db["pacientes"]], [VisitaRegistro(**v) for v in db["visitas"]])
 
 
 @app.patch("/visitas/{visita_id}/validacao", response_model=VisitaRegistro)

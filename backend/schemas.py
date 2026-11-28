@@ -36,6 +36,25 @@ class Alerta(BaseModel):
     origem: Literal["regra", "comparacao", "social"]
 
 
+class IndicadorMunicipal(BaseModel):
+    id: str
+    titulo: str
+    tema: str
+    valor: float
+    unidade: str
+    ano: int
+    fonte: str
+    capital: Optional[float] = None
+    estado: Optional[float] = None
+    brasil: Optional[float] = None
+
+
+class ContextoMunicipal(BaseModel):
+    indicador: IndicadorMunicipal
+    por_que: str
+    municipio: str
+
+
 class Comparacao(BaseModel):
     visita_anterior_id: Optional[str] = None
     antes: dict = Field(default_factory=dict)

@@ -1,15 +1,16 @@
+import json
+from pathlib import Path
 from datetime import datetime
 
 from schemas import FichaIA, Paciente, RevisaoLog, Tarefa, VisitaRegistro
 from sinais import detectar_sinais
-from storage import load_db
 from territorio import busca_ativa, radar
 
 HOJE = datetime(2026, 11, 28, 12, 0)
 
 
 def _dados():
-    db = load_db()
+    db = json.loads((Path(__file__).parent.parent / "data" / "db.json").read_text(encoding="utf-8"))
     return (
         [Paciente(**p) for p in db["pacientes"]],
         [VisitaRegistro(**v) for v in db["visitas"]],
@@ -225,3 +226,18 @@ def test_audio_longo_com_texto_e_recusado(client, monkeypatch):
         files={"audio": ("relato.webm", b"x" * 100, "audio/webm")},
     )
     assert r.status_code == 413
+
+
+def test_contexto_municipal_liga_relato_ao_observatorio(client):
+    r = client.post("/visitas", data={"paciente_id": "p2", "relato_texto": "Parou de tomar o remédio da pressão e está com tontura."})
+    ctx = client.get(f"/visitas/{r.json()['id']}/contexto-municipal").json()
+    ids = {c["indicador"]["id"] for c in ctx}
+    assert {"icsap", "internacao_diabetes", "mortalidade_circulatorio"} <= ids
+    assert all(c["municipio"] == "Angra dos Reis" and c["indicador"]["fonte"] for c in ctx)
+
+
+def test_observatorio_conta_pessoas_do_territorio(client):
+    obs = client.get("/observatorio").json()
+    assert obs["municipio"] == "Angra dos Reis" and obs["url"].startswith("https://observatoriosaudepublica")
+    prenatal = next(i for i in obs["indicadores"] if i["indicador"]["id"] == "prenatal_7")
+    assert prenatal["pacientes_no_territorio"] == ["Ana"]
