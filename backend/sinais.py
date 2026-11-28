@@ -34,7 +34,7 @@ REGRAS_SOCIAIS: list[dict] = [
 ]
 
 # Na dúvida, "e/mas/porém com" encerra a negação: um alerta a mais é mais seguro que um sintoma perdido.
-NEGACAO = re.compile(r"\b(nega|negou|negando|sem|nao (tem|teve|sente|sentiu|apresenta|relata))\b(?: \w+(?:ar|er|ir)\b(?:(?!\b(e|mas|porem) com\b)[^,;]){0,30}|(?:(?!\b(e|so|mas|porem|apenas) com\b)[^,;]){0,30})$")
+NEGACAO = re.compile(r"\b(nega|negou|negando|sem|nao (tem|teve|sente|sentiu|apresenta|relata|e|esta|ta))\b(?: \w+(?:ar|er|ir)\b(?:(?!\b(e|mas|porem) com\b)[^,;]){0,30}|(?:(?!\b(e|so|mas|porem|apenas) com\b)[^,;]){0,30})$")
 NEGACAO_NECESSIDADE = re.compile(r"\b(nega|negou|negando|nao (precisa|precisou|necessita|relata|relatou))\b[^,;]{0,30}$|\bnao $")
 NEGACAO_SOCIAL = re.compile(r"\b(nega|negou|nao|nunca|jamais)( \w+){0,2}\s*$")
 MOTIVOS_NECESSIDADE = {"relato de dificuldade com medicação", "necessidade de insumo/curativo", "dificuldade de acesso ao serviço"}
