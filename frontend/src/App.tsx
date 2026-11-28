@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { NavLink, Route, Routes } from 'react-router-dom'
 import { api, EVENTO_SESSAO_EXPIRADA } from './api'
-import type { Sessao } from './types'
+import type { Sessao, Usuario } from './types'
 import Painel from './pages/Painel'
 import Registrar from './pages/Registrar'
 import FichaCaso from './pages/FichaCaso'
@@ -33,6 +33,7 @@ function Login({ onEntrar }: { onEntrar: () => void }) {
 
 export default function App() {
   const [sessao, setSessao] = useState<Sessao | null>(null)
+  const [ultimoUsuario, setUltimoUsuario] = useState<Usuario | null>(null)
   const carregar = useCallback(() => {
     api.sessao().then(setSessao).catch(() => setSessao({ login_obrigatorio: false, usuario: null }))
   }, [])
@@ -41,7 +42,13 @@ export default function App() {
     window.addEventListener(EVENTO_SESSAO_EXPIRADA, carregar)
     return () => window.removeEventListener(EVENTO_SESSAO_EXPIRADA, carregar)
   }, [carregar])
-  const sair = () => api.logout().finally(carregar)
+  useEffect(() => {
+    if (sessao?.usuario) setUltimoUsuario(sessao.usuario)
+  }, [sessao])
+  const sair = () => api.logout().finally(() => {
+    setUltimoUsuario(null)
+    carregar()
+  })
   const bloqueado = sessao?.login_obrigatorio && !sessao.usuario
 
   return (
@@ -72,14 +79,15 @@ export default function App() {
         </div>
       </header>
       <main>
-        {!sessao ? null : bloqueado ? (
-          <Login onEntrar={carregar} />
-        ) : (
-          <Routes>
-            <Route path="/" element={<Painel />} />
-            <Route path="/registrar" element={<Registrar />} />
-            <Route path="/visitas/:id" element={<FichaCaso usuario={sessao.usuario} />} />
-          </Routes>
+        {bloqueado && <Login onEntrar={carregar} />}
+        {sessao && (!bloqueado || ultimoUsuario) && (
+          <div key={ultimoUsuario?.nome ?? ''} hidden={bloqueado}>
+            <Routes>
+              <Route path="/" element={<Painel />} />
+              <Route path="/registrar" element={<Registrar />} />
+              <Route path="/visitas/:id" element={<FichaCaso usuario={sessao.usuario ?? ultimoUsuario} />} />
+            </Routes>
+          </div>
         )}
       </main>
       <footer className="rodape">
