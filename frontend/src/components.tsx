@@ -103,7 +103,7 @@ export function EditarVisita({ visita, onSalvo, onCancelar }: { visita: VisitaRe
   const campo = (k: keyof typeof form, label: string) => (
     <label key={k}>
       {label}
-      <input value={form[k]} maxLength={300} onChange={(e) => setForm({ ...form, [k]: e.target.value })} placeholder={NAO_INFORMADO} />
+      <input value={form[k]} maxLength={1000} onChange={(e) => setForm({ ...form, [k]: e.target.value })} placeholder={NAO_INFORMADO} />
     </label>
   )
   const salvar = async () => {

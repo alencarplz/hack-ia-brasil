@@ -433,3 +433,11 @@ def test_visita_antiga_perde_marcadores_e_modo_simulado():
     from ia import estruturar_local
     f = estruturar_local("Falta de recursos para comprar os medicamentos e ele precisa de uma ajuda recorrente.")
     assert "Dificuldade financeira" in f.necessidade_relatada and "Apoio social" in f.necessidade_relatada
+
+
+def test_edicao_aceita_campo_longo_da_ficha_local(client):
+    v = client.post("/visitas", data={"paciente_id": "p1", "relato_texto": "Tontura."}).json()
+    f = v["ficha"]
+    corpo = {"relato": v["relato_original"], "mobilidade": f["mobilidade"], "sintomas": f["sintomas"], "adesao_medicacao": "x" * 900,
+             "necessidade_relatada": f["necessidade_relatada"], "proximo_acompanhamento": f["proximo_acompanhamento"], "resumo": "Resumo corrigido."}
+    assert client.patch(f"/visitas/{v['id']}", json=corpo).status_code == 200
