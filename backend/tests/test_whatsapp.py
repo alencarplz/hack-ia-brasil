@@ -427,3 +427,8 @@ def test_status_token_expirado(client, monkeypatch):
     monkeypatch.setattr(whatsapp, "_token_valido", lambda: False)
     r = client.get("/whatsapp/status").json()
     assert r["configurado"] is True and r["token_valido"] is False
+
+
+def test_mulher_de_45_anos_e_a_paciente():
+    from ia import extrair_paciente
+    assert extrair_paciente("Visitei Dona Alice, mulher de 45 anos, está bem").idade == 45

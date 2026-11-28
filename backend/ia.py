@@ -502,7 +502,7 @@ _CONDICOES_FALA = {
     "gestante": ("gravida", "gestante", "gestacao", "gravidez"),
     "acamado": ("acamad",),
 }
-_FAMILIAR = r"(?i)\b(?:filh[oa]s?|net[oa]s?|bisnet[oa]s?|m[aã]e|pai|marido|esposa|mulher|irm[aã]o?s?|vizinh[oa]s?|sobrinh[oa]s?|genro|nora|cuidador[a]?|beb[eê])\b"
+_FAMILIAR = r"(?i)\b(?:o|a|os|as|seu|sua|seus|suas|um|uma)\s+(?:filh[oa]s?|net[oa]s?|bisnet[oa]s?|m[aã]e|pai|marido|esposa|mulher|irm[aã]o?s?|vizinh[oa]s?|sobrinh[oa]s?|genro|nora|cuidador[a]?|beb[eê])\b"
 _PARENTE_DE = (
     r"(?i:\b(filh[oa]|net[oa]|m[aã]e|pai|marido|esposa|mulher|irm[aã]o?|vizinh[oa]|sobrinh[oa]|genro|nora|cuidador[a]?)"
     r"\s+d[aeo]\s*)$"
