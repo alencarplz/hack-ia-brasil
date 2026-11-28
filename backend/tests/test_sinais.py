@@ -44,3 +44,13 @@ def test_sem_o_remedio():
     ficha = VISITAS["v-p2-1"].ficha
     alertas = detectar_sinais("Continua sem o remédio da diabetes.", ficha, PACIENTES["p2"])
     assert [a.motivo for a in alertas] == ["relato de dificuldade com medicação"]
+
+
+def test_negacao_nao_gera_alerta():
+    ficha = VISITAS["v-p2-1"].ficha
+    assert detectar_sinais("Nega falta de ar. Sem tontura e não tem dor.", ficha, PACIENTES["p2"]) == []
+
+
+def test_tonto_masculino():
+    ficha = VISITAS["v-p2-1"].ficha
+    assert calcular_prioridade(detectar_sinais("Ficou tonto hoje.", ficha, PACIENTES["p2"])) == "revisao_prioritaria"

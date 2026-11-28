@@ -4,7 +4,7 @@ import unicodedata
 from schemas import ORDEM_PRIORIDADE, Alerta, FichaIA, Paciente, Prioridade
 
 REGRAS: list[dict] = [
-    {"categoria": "revisao_prioritaria", "motivo": "sinal de atenção relatado: tontura/desmaio", "padroes": [r"tontura", r"tonta", r"desmai", r"vertigem"]},
+    {"categoria": "revisao_prioritaria", "motivo": "sinal de atenção relatado: tontura/desmaio", "padroes": [r"tontura", r"tont[oa]\b", r"desmai", r"vertigem"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de queda", "padroes": [r"\bqueda\b", r"\bcaiu\b", r"levou um tombo"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de falta de ar", "padroes": [r"falta de ar", r"cansaco forte", r"dificuldade (para|de) respirar"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de sangramento", "padroes": [r"sangr"]},
@@ -19,6 +19,9 @@ REGRAS: list[dict] = [
     {"categoria": "acompanhamento", "motivo": "pessoa mora sozinha", "padroes": [r"mora (so|sozinh)", r"vive sozinh"]},
 ]
 
+NEGACAO = re.compile(r"\b(nega|negou|negando|sem|nao (tem|teve|sente|sentiu|apresenta|relata))\b[^,;]{0,30}$")
+MOTIVOS_SEM_NEGACAO = {"relato de dificuldade com medicação", "necessidade de insumo/curativo", "dificuldade de acesso ao serviço"}
+
 SINAIS_GESTANTE = [r"dor de cabeca forte", r"inchac", r"perda de liquido", r"sangr", r"nao sente o bebe mexer"]
 
 
@@ -31,10 +34,17 @@ def _frases(relato: str) -> list[str]:
     return [f.strip() for f in re.split(r"(?<=[.!?])\s+", relato) if f.strip()]
 
 
-def _primeiro_trecho(frases: list[str], padroes: list[str]) -> str | None:
+def _afirmado(norm: str, padrao: str, aceita_negacao: bool) -> bool:
+    for m in re.finditer(padrao, norm):
+        if aceita_negacao or not NEGACAO.search(norm[: m.start()]):
+            return True
+    return False
+
+
+def _primeiro_trecho(frases: list[str], padroes: list[str], aceita_negacao: bool = False) -> str | None:
     for frase in frases:
         norm = normalizar(frase)
-        if any(re.search(p, norm) for p in padroes):
+        if any(_afirmado(norm, p, aceita_negacao) for p in padroes):
             return frase
     return None
 
@@ -43,7 +53,7 @@ def detectar_sinais(relato: str, ficha: FichaIA, paciente: Paciente) -> list[Ale
     frases = _frases(relato or "")
     alertas: list[Alerta] = []
     for regra in REGRAS:
-        trecho = _primeiro_trecho(frases, regra["padroes"])
+        trecho = _primeiro_trecho(frases, regra["padroes"], regra["motivo"] in MOTIVOS_SEM_NEGACAO)
         if trecho:
             alertas.append(Alerta(categoria=regra["categoria"], motivo=regra["motivo"], trecho=trecho, origem="regra"))
 
