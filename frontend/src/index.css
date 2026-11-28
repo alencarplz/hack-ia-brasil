@@ -89,3 +89,20 @@ mark { background: #fefcbf; padding: 0 .1rem; border-radius: 3px; }
 .linha { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 .timeline { padding-left: 1.2rem; margin: 0; display: grid; gap: .6rem; }
 .timeline p { margin: .2rem 0 0; font-size: .9rem; }
+
+.acesso {
+  display: flex;
+  gap: 6px;
+}
+.acesso input {
+  width: 150px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+.acesso button {
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+}

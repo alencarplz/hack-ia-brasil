@@ -87,3 +87,8 @@ export const CAMPO_LABEL: Record<string, string> = {
   necessidade_relatada: 'Necessidade relatada',
   proximo_acompanhamento: 'Próximo acompanhamento',
 }
+
+export interface Usuario {
+  nome: string
+  papel: 'acs' | 'ubs'
+}

@@ -1,9 +1,14 @@
-import type { Paciente, Prioridade, Status, ValidacaoInput, VisitaFila, VisitaRegistro } from './types'
+import type { Paciente, Usuario, Prioridade, Status, ValidacaoInput, VisitaFila, VisitaRegistro } from './types'
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 
+export const TOKEN_KEY = 'copiloto-token'
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, init)
+  const token = localStorage.getItem(TOKEN_KEY)
+  const headers = new Headers(init?.headers)
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  const res = await fetch(`${API_URL}${path}`, { ...init, headers })
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
     throw new Error(body.detail ?? `Erro ${res.status}`)
@@ -12,6 +17,7 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  me: () => req<Usuario | null>('/me'),
   pacientes: () => req<Paciente[]>('/pacientes'),
   visitasPaciente: (id: string) => req<VisitaRegistro[]>(`/pacientes/${id}/visitas`),
   fila: (filtros: { prioridade?: Prioridade | ''; status?: Status | '' }) => {
