@@ -76,6 +76,7 @@ def test_regras_sociais_e_negacao():
         "necessidade social: insegurança alimentar", "necessidade social: condição de moradia"}
     assert motivos("Não falta comida em casa. Nega febre.") == set()
     assert motivos("Está sem fome desde ontem.") == set()
+    assert motivos("A família tem passado fome.") == {"necessidade social: insegurança alimentar"}
     assert motivos("Não está passando fome. Não está sem água.") == set()
     assert motivos("Não levou na UBS porque não tem dinheiro para o ônibus.") == {"necessidade social: dificuldade de transporte"}
 
