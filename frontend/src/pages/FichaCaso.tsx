@@ -111,7 +111,7 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
             {editando && (
               <EditarVisita
                 visita={visita}
-                onSalvo={(v) => { setVisita(v); setEditando(false); api.contextoMunicipal(v.id).then(setContexto).catch(() => setContexto([])) }}
+                onSalvo={(v) => { setVisita(v); setEditando(false); setForm((f) => ({ ...f, prioridade_final: v.prioridade })); api.contextoMunicipal(v.id).then(setContexto).catch(() => setContexto([])) }}
                 onCancelar={() => setEditando(false)}
               />
             )}
