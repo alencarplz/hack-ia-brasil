@@ -29,7 +29,7 @@ def test_login_sessao_e_perfis(client, com_usuarios):
 
     r = client.post("/login", json={"login": "carlos", "senha": "senha-forte-1"})
     assert "httponly" in r.headers["set-cookie"].lower() and "samesite=strict" in r.headers["set-cookie"].lower()
-    assert client.get("/sessao").json()["usuario"] == {"nome": "Carlos ACS", "papel": "acs"}
+    assert client.get("/sessao").json()["usuario"] == {"nome": "Carlos ACS", "papel": "acs", "login": "carlos"}
     assert client.post("/visitas", data={"paciente_id": "p3", "relato_texto": "Pré-natal em dia."}).status_code == 403
     v = client.post("/visitas", data={"paciente_id": "p3", "relato_texto": "Pré-natal em dia."}, headers=csrf)
     assert v.status_code == 200
