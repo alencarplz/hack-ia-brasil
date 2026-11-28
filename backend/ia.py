@@ -173,6 +173,8 @@ def _decodificar_audio(audio_bytes: bytes):
     with arquivo:
         for quadro in arquivo.decode(audio=0):
             partes += [q.to_ndarray() for q in reamostrador.resample(quadro)]
+            if sum(p.shape[-1] for p in partes) > MAX_AUDIO_SEGUNDOS * 16000:
+                raise AudioInvalido(413, f"Áudio maior que {MAX_AUDIO_SEGUNDOS} s")
         partes += [q.to_ndarray() for q in reamostrador.resample(None)]
     if not partes:
         return np.zeros(0, dtype=np.float32)
@@ -182,6 +184,8 @@ def _decodificar_audio(audio_bytes: bytes):
 def transcrever_local(audio_bytes: bytes) -> tuple[str, float]:
     try:
         amostras = _decodificar_audio(audio_bytes)
+    except AudioInvalido:
+        raise
     except Exception as e:
         raise AudioInvalido(415, "Arquivo não pôde ser lido como áudio") from e
     if len(amostras) == 0:

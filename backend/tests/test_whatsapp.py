@@ -278,3 +278,21 @@ def test_nome_novo_sem_idade_nao_cadastra(client, wa, monkeypatch):
     assert len(client.get("/pacientes").json()) == total
     assert any("diga também a idade" in c.get("text", {}).get("body", "") for _, c in wa)
     assert wa[-1][1]["type"] == "interactive"
+
+
+def test_audio_longo_recusado_durante_a_decodificacao(monkeypatch):
+    import io
+    import wave
+
+    import ia
+
+    monkeypatch.setattr(ia, "MAX_AUDIO_SEGUNDOS", 1)
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(8000)
+        w.writeframes(b"\x00\x10" * 8000 * 3)
+    with pytest.raises(ia.AudioInvalido) as e:
+        ia._decodificar_audio(buf.getvalue())
+    assert e.value.status_code == 413
