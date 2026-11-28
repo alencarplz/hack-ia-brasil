@@ -125,3 +125,9 @@ def test_nao_esta_bem_nao_nega_queda_seguinte():
     ficha = FichaIA(mobilidade="", sintomas=[], adesao_medicacao="", necessidade_relatada="", proximo_acompanhamento="", resumo="", campos_ausentes=[])
     alertas = detectar_sinais("Não está bem e caiu ontem.", ficha, PACIENTES["p2"])
     assert any("queda" in a.motivo for a in alertas)
+
+
+def test_nao_esta_bem_e_nem_caiu():
+    ficha = FichaIA(mobilidade="", sintomas=[], adesao_medicacao="", necessidade_relatada="", proximo_acompanhamento="", resumo="", campos_ausentes=[])
+    alertas = detectar_sinais("Ela não está bem e nem caiu.", ficha, PACIENTES["p2"])
+    assert not any("queda" in a.motivo for a in alertas)
