@@ -317,3 +317,10 @@ def test_extrair_paciente_negou_ter():
 
     d = extrair_paciente("Seu Zé, 70 anos, negou ter diabetes e nunca teve pressão alta.")
     assert d.condicoes == [] and d.grupo is None
+
+
+def test_primeiro_nome_precisa_bater():
+    from registro import _mesmo_nome
+
+    assert not _mesmo_nome(["paula"], ["ana", "paula"])
+    assert _mesmo_nome(["ana"], ["ana", "paula"])

@@ -59,8 +59,10 @@ def _partes_nome(nome: str) -> list[str]:
 
 
 def _mesmo_nome(citado: list[str], cadastrado: list[str]) -> bool:
-    resto = iter(cadastrado)
-    return all(p in resto for p in citado)
+    if not citado or not cadastrado or citado[0] != cadastrado[0]:
+        return False
+    resto = iter(cadastrado[1:])
+    return all(p in resto for p in citado[1:])
 
 
 def paciente_do_relato(dados: DadosPaciente, microarea: str) -> tuple[Optional[Paciente], bool]:
