@@ -227,7 +227,7 @@ def mapa_calor(pacientes: list[Paciente], visitas: list[VisitaRegistro]) -> dict
             "quedas": "relato de queda" in motivos or _cita(r"\bqueda|\bcaiu|tombo", relato, f"{_NEGA_NO_MAPA}|{_SO_RISCO}"),
             "saude_mental": _cita(r"trist|depress|ansied|chora|desanim|se matar|suicid|isolad\w*\b(?! (?:por|pel[oa]|devido|com)\b)", relato),
             "social": bool(v and any(a.origem == "social" for a in v.alertas)),
-            "arboviroses": _cita(r"dengue|zika|chikungunya|chicungunha|manchas vermelhas|dor nas juntas|dor atras dos olhos", relato, rf"{_NEGA_NO_MAPA}|vacin\w*[^.;]{{0,20}}$"),
+            "arboviroses": _cita(r"dengue|zika|chikungunya|chicungunha|manchas vermelhas|dor nas juntas|dor atras dos olhos", relato, rf"{_NEGA_NO_MAPA}|vacin\w* (?:contra |da |de |para )?(?:a )?$"),
             "tosse_prolongada": _cita(r"tosse (?:ha|faz|desde|por) (?:mais de )?(?:(?:\w+ )?(?:semana|mes)|(?:2[1-9]|[3-9]\d|\d{3,}|trinta|quarenta) dias)|tosse (?:persistente|que nao passa)", relato),
             "falta_medicacao": "medica" in motivos or _cita(r"(?:acabou|faltou|falta|sem|parou)\w* (?:o |a |os |as )?(?:remedio|medicac|insulina|comprimido)", relato, r"\b(nao|nega|nunca)\b[^.;,]{0,20}$"),
             "vacinacao": _cita(r"vacina\w*[^.;]{0,30}atrasad|caderneta[^.;]{0,30}atrasad|nao (?:tomou|fez) a vacina", relato, r"(?!)"),
