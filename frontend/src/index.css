@@ -639,7 +639,7 @@ main > section { transition: opacity 220ms var(--ease-out), transform 220ms var(
 /* Relatório dos sintomas */
 .relatorio-sintomas { margin-top: 1rem; }
 .relatorio-topo { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
-.relatorio-sintomas > ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .8rem; }
+.lista-explicada { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .8rem; }
 .sintoma-card { position: relative; border-radius: 14px; padding: .9rem 1rem .9rem 1.15rem; background: var(--nevoa-2); box-shadow: 0 0 0 1px var(--borda); display: grid; gap: .55rem; overflow: hidden; }
 .sintoma-card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--azul); }
 .sintoma-card.p-revisao_prioritaria::before { background: var(--vermelho); }

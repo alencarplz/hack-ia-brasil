@@ -232,6 +232,7 @@ def listar_visitas_paciente(paciente_id: str, usuario: Optional[Usuario] = Depen
 def fila_ubs(
     prioridade: Optional[Prioridade] = None,
     status: Optional[Status] = None,
+    canal: Optional[str] = None,
     usuario: Optional[Usuario] = Depends(qualquer_perfil),
 ):
     db = load_db()
@@ -239,6 +240,8 @@ def fila_ubs(
     nomes = {p["id"]: p["nome_ficticio"] for p in db["pacientes"]}
     ultimas: dict[str, dict] = {}
     for v in db["visitas"]:
+        if canal and v.get("canal") != canal:
+            continue
         atual = ultimas.get(v["paciente_id"])
         if atual is None or v["data"] > atual["data"]:
             ultimas[v["paciente_id"]] = v

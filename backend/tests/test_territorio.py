@@ -494,6 +494,13 @@ def test_mapa_calor_respeita_negacao_e_alertas():
     assert torre(visita("Tem medo de cair de novo.", [], "acompanhamento"))["quedas"] == 0
     assert torre(visita("Nega tristeza e também relata ansiedade.", [], "acompanhamento"))["saude_mental"] == 1
     assert torre(visita("Nega tristeza e também qualquer ansiedade.", [], "acompanhamento"))["saude_mental"] == 0
+    assert torre(visita("A vacina contra dengue está em dia.", [], "acompanhamento"))["arboviroses"] == 0
+    assert torre(visita("Suspeita de dengue, febre alta.", [], "acompanhamento"))["arboviroses"] == 1
+    assert torre(visita("Tomou vacina e teve dengue.", [], "acompanhamento"))["arboviroses"] == 1
+    assert torre(visita("Tomou a primeira dose da vacina para prevenir dengue.", [], "acompanhamento"))["arboviroses"] == 0
+    assert torre(visita("Tosse há 30 dias.", [], "acompanhamento"))["tosse_prolongada"] == 1
+    assert torre(visita("Tosse há 3 dias.", [], "acompanhamento"))["tosse_prolongada"] == 0
+    assert torre(visita("Está isolada por causa da gripe.", [], "acompanhamento"))["saude_mental"] == 0
     ar = Alerta(categoria="revisao_prioritaria", motivo="relato de falta de ar", trecho="dificuldade para respirar", origem="regra")
     c = torre(visita("Teve dificuldade para respirar ontem.", [ar], "acompanhamento"))
     assert c["febre_respiratorio"] == 1 and c["alarme"] == 1
