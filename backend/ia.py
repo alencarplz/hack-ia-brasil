@@ -557,7 +557,8 @@ def extrair_paciente(texto: str) -> DadosPaciente:
         int(m.group(2)) for m in re.finditer(r"(?i:\b(h[aá]|faz|desde|por|durante)\s+)?\b(\d{1,3})\s*anos\b", perto_do_nome)
         if not m.group(1) and int(m.group(2)) <= 120
     ), None)
-    norm = normalizar(texto)
+    frases = re.split(r"[.!?;]", texto)
+    norm = normalizar(". ".join(re.split(_FAMILIAR, frase, maxsplit=1)[0] for frase in frases))
     return DadosPaciente(
         nome=nome[2] if nome else None,
         idade=idade,

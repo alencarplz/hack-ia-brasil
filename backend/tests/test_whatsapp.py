@@ -444,3 +444,11 @@ def test_whatsapp_nao_registra_no_homonimo_com_um_ano_de_diferenca(client, wa):
     assert [(p["nome_ficticio"], p["idade"]) for p in cadastrados] == [("Davi", idade)]
     assert client.get(f"/pacientes/{cadastrados[0]['id']}/visitas").json()[0]["canal"] == "whatsapp"
     assert client.get("/pacientes/p6/visitas").json() == visita_anterior
+
+
+def test_whatsapp_nao_cadastra_doenca_da_mae_na_paciente(client, wa):
+    relato = "Visitei Dona Elisa, 45 anos, com hipertensão, e a mãe tem diabetes. A irmã está grávida."
+    assert _post(client, _texto("mae", relato)).status_code == 200
+    elisa = next(p for p in client.get("/pacientes").json() if p["nome_ficticio"] == "Dona Elisa")
+    assert elisa["condicoes"] == ["hipertensão"]
+    assert elisa["grupo"] == "cronico"
