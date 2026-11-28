@@ -296,6 +296,12 @@ _CONDICOES_FALA = {
 }
 
 
+_PARENTE_DE = (
+    r"(?i:\b(filh[oa]|net[oa]|m[aã]e|pai|marido|esposa|mulher|irm[aã]o?|vizinh[oa]|sobrinh[oa]|genro|nora|cuidador[a]?)"
+    r"\s+d[aeo]\s*)$"
+)
+
+
 class DadosPaciente(BaseModel):
     nome: Optional[str] = None
     idade: Optional[int] = None
@@ -311,7 +317,10 @@ def _cita(norm: str, termos: tuple[str, ...]) -> bool:
 
 def extrair_paciente(texto: str) -> DadosPaciente:
     """Identificação do paciente no relato, feita localmente: o nome não sai do servidor."""
-    nome = re.search(rf"\b({_HONORIFICO_FALA})\s+({_NOME_PROPRIO})", texto)
+    nome = next((
+        m for m in re.finditer(rf"\b({_HONORIFICO_FALA})\s+({_NOME_PROPRIO})", texto)
+        if not re.search(_PARENTE_DE, texto[: m.start()])
+    ), None)
     idade = next((
         int(m.group(2)) for m in re.finditer(r"(?i:\b(h[aá]|faz|desde|por|durante)\s+)?\b(\d{1,3})\s*anos\b", texto)
         if not m.group(1) and int(m.group(2)) <= 120

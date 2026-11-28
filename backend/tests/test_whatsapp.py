@@ -242,3 +242,9 @@ def test_extrair_paciente_ignora_negacao():
 
     d = extrair_paciente("Dona Rita disse que não está grávida e não tem diabetes.")
     assert d.grupo is None and d.condicoes == []
+
+
+def test_extrair_paciente_ignora_parente():
+    from ia import extrair_paciente
+
+    assert extrair_paciente("Visitei a filha da dona Lúcia, que está com febre.").nome is None
