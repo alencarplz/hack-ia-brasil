@@ -1,6 +1,8 @@
+import io
 import logging
 import os
 import re
+from functools import lru_cache
 from typing import Iterable, Optional
 
 from schemas import FichaIA
@@ -12,6 +14,7 @@ NAO_INFORMADO = "não informado"
 CAMPOS_OPCIONAIS = ["mobilidade", "sintomas", "adesao_medicacao", "necessidade_relatada", "proximo_acompanhamento"]
 MODELO = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 TIMEOUT_MS = 20_000
+MAX_AUDIO_SEGUNDOS = 120
 
 PROMPT_SISTEMA = """
 Você organiza relatos de visitas domiciliares de Agentes Comunitários de Saúde (ACS) em uma ficha estruturada.
@@ -35,6 +38,11 @@ PROMPT_TRANSCRICAO = "Transcreva literalmente este áudio em português do Brasi
 _NOME_VIA = r"([A-ZÀ-Ý][^\W\d]*|\d+)"
 
 _NOME_PROPRIO = r"[A-ZÀ-Ý][^\W\d]*(([ \t]+d[aeo]s?)?[ \t]+[A-ZÀ-Ý][^\W\d]*)*"
+_TERMOS_CLINICOS = {
+    "tontura", "tonta", "tonto", "desmaio", "caiu", "queda", "febre", "dor", "sangramento", "inchaco", "tosse",
+    "cansaco", "confusao", "falta", "ar", "insulina", "metformina", "remedio", "medicacao", "curativo", "pressao",
+    "diabetes", "acamada", "acamado", "gestante", "gravida", "pre-natal", "posto", "ubs",
+}
 _HONORIFICOS = {"dona", "seu", "sr", "sra", "senhor", "senhora", "d", "da", "de", "do", "das", "dos"}
 
 _PADROES_PII = [
@@ -55,17 +63,43 @@ _PADROES_PII = [
         "[ENDEREÇO REMOVIDO]",
     ),
     (rf"\b(?i:bairro)\s+(d[aeo]s?\s+)?{_NOME_VIA}((\s+d[aeo]s?)?\s+{_NOME_VIA})*", "[BAIRRO REMOVIDO]"),
-    (rf"\b(Dona|Seu|Sr\.?|Sra\.?|Senhor|Senhora|D\.)\s+{_NOME_PROPRIO}", "[NOME REMOVIDO]"),
+    (rf"\b(?i:dona|seu|sr\.?|sra\.?|senhor|senhora|d\.)[ \t]+{_NOME_PROPRIO}", "[NOME REMOVIDO]"),
 ]
+
+
+@lru_cache
+def _nlp():
+    if os.getenv("ANONIMIZAR_NER", "1") == "0":
+        return None
+    try:
+        import spacy
+
+        return spacy.load("pt_core_news_sm", disable=["parser", "lemmatizer", "attribute_ruler", "morphologizer"])
+    except Exception:
+        log.warning("spaCy/pt_core_news_sm indisponível: nomes de terceiros só são removidos por regex")
+        return None
+
+
+def _remover_pessoas(texto: str) -> str:
+    nlp = _nlp()
+    if nlp is None:
+        return texto
+    for ent in reversed(nlp(texto).ents):
+        palavras = {normalizar(w) for w in re.findall(r"[\w-]+", ent.text)}
+        if ent.label_ != "PER" or "REMOVIDO" in ent.text or not ent.text[0].isupper() or palavras & _TERMOS_CLINICOS:
+            continue
+        texto = texto[: ent.start_char] + "[NOME REMOVIDO]" + texto[ent.end_char :]
+    return texto
 
 
 def anonimizar(texto: str, nomes: Iterable[str] = ()) -> str:
     for padrao, troca in _PADROES_PII:
         texto = re.sub(padrao, troca, texto)
-    partes = {p for nome in nomes for p in re.findall(r"[^\W\d]+", nome) if len(p) > 1 and p.lower() not in _HONORIFICOS}
+    partes = {p for nome in nomes for p in re.findall(r"[^\W\d]+", nome) if len(p) > 1 and p[0].isupper() and p.lower() not in _HONORIFICOS}
     for parte in sorted(partes, key=len, reverse=True):
-        texto = re.sub(rf"\b{re.escape(parte)}\b", "[NOME REMOVIDO]", texto, flags=re.IGNORECASE)
-    return texto
+        texto = re.sub(rf"\b({re.escape(parte)}|{re.escape(parte.upper())})\b", "[NOME REMOVIDO]", texto)
+    texto = _remover_pessoas(texto)
+    return re.sub(r"\[NOME REMOVIDO\](([ \t]+d[aeo]s?)?[ \t]+[A-ZÀ-Ý][^\W\d]*)+", "[NOME REMOVIDO]", texto)
 
 
 def _modo_mock() -> bool:
@@ -93,6 +127,49 @@ def _normalizar_ficha(ficha: FichaIA) -> FichaIA:
         if (c == "sintomas" and not ficha.sintomas) or (c != "sintomas" and normalizar(getattr(ficha, c)) == normalizar(NAO_INFORMADO))
     ]
     return ficha.model_copy(update={"campos_ausentes": ausentes})
+
+
+class AudioInvalido(Exception):
+    def __init__(self, status_code: int, detalhe: str):
+        super().__init__(detalhe)
+        self.status_code, self.detalhe = status_code, detalhe
+
+
+def transcricao_local() -> bool:
+    return os.getenv("TRANSCRICAO", "local") != "gemini"
+
+
+@lru_cache
+def _whisper():
+    from faster_whisper import WhisperModel
+
+    return WhisperModel(os.getenv("WHISPER_MODEL", "base"), device="cpu", compute_type="int8")
+
+
+def transcrever_local(audio_bytes: bytes) -> str:
+    from faster_whisper import decode_audio
+
+    try:
+        amostras = decode_audio(io.BytesIO(audio_bytes))
+    except Exception as e:
+        raise AudioInvalido(415, "Arquivo não pôde ser lido como áudio") from e
+    if len(amostras) == 0:
+        raise AudioInvalido(415, "Áudio sem conteúdo")
+    if len(amostras) / 16000 > MAX_AUDIO_SEGUNDOS:
+        raise AudioInvalido(413, f"Áudio maior que {MAX_AUDIO_SEGUNDOS} s")
+    segmentos, _ = _whisper().transcribe(amostras, language="pt", vad_filter=True)
+    texto = " ".join(seg.text.strip() for seg in segmentos).strip()
+    if not texto:
+        raise ValueError("Transcrição vazia")
+    return texto
+
+
+def transcrever(audio_bytes: bytes, mime: str) -> str:
+    if transcricao_local():
+        return transcrever_local(audio_bytes)
+    if _modo_mock():
+        raise RuntimeError("Transcrição pelo Gemini exige GEMINI_API_KEY")
+    return transcrever_audio(audio_bytes, mime)
 
 
 def transcrever_audio(audio_bytes: bytes, mime: str) -> str:
@@ -166,15 +243,17 @@ def estruturar_mock(relato: str) -> FichaIA:
 def estruturar_relato(
     relato_texto: Optional[str], audio_bytes: Optional[bytes], mime: Optional[str], nomes: Iterable[str] = ()
 ) -> tuple[str, FichaIA]:
-    if _modo_mock():
-        texto = anonimizar(relato_texto or "[áudio recebido; a transcrição exige GEMINI_API_KEY]", nomes)
-        return texto, estruturar_mock(texto)
+    """Áudio é transcrito localmente (padrão) e só o texto anonimizado sai do servidor."""
     try:
-        transcricao = relato_texto or transcrever_audio(audio_bytes or b"", mime or "audio/webm")
+        transcricao = relato_texto or transcrever(audio_bytes or b"", mime or "audio/webm")
+    except AudioInvalido:
+        raise
     except Exception:
         log.exception("Falha na transcrição")
         return "[falha na transcrição do áudio; registrar o relato por texto]", ficha_falha()
     texto = anonimizar(transcricao, nomes)
+    if _modo_mock():
+        return texto, estruturar_mock(texto)
     try:
         return texto, estruturar_texto(texto)
     except Exception:
