@@ -167,7 +167,7 @@ def sessao_atual(request: Request):
 def login(body: LoginInput, request: Request, response: Response):
     if not login_obrigatorio():
         raise HTTPException(400, "Login desativado: defina USUARIOS no .env")
-    limite_login.registrar(f"{request.client.host if request.client else '?'}:{body.login}")
+    limite_login.registrar(f"ip:{request.client.host if request.client else '?'}")
     conta = contas().get(body.login)
     senha_ok = conferir_senha(body.senha, conta.senha_hash if conta else _HASH_FALSO)
     if not conta or not senha_ok:
