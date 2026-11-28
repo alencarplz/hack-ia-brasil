@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api } from './api'
 import type { Estado, IndicadorMunicipal, Municipio, MunicipioEscolhido, Paciente, Prioridade, Status, StatusTarefa, VisitaRegistro } from './types'
 import { CAMPO_LABEL, PRIORIDADE_LABEL, STATUS_LABEL, TAREFA_LABEL } from './types'
@@ -211,7 +211,10 @@ export function RegistroFormal({ visita, paciente }: { visita: VisitaRegistro; p
     <article className="registro-formal">
       <header>
         <h2>Registro de visita domiciliar</h2>
-        <button className="nao-imprimir" onClick={() => window.print()}>Imprimir</button>
+        <div className="registro-acoes">
+          <BotaoOuvir escopo=".registro-formal" rotulo="Ouvir registro" />
+          <button className="nao-imprimir" onClick={() => window.print()}>Imprimir</button>
+        </div>
       </header>
       <dl className="registro-cabecalho">
         {cabecalho.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{v}</dd></div>)}
@@ -226,7 +229,7 @@ export function RegistroFormal({ visita, paciente }: { visita: VisitaRegistro; p
         ))}
       </fieldset>
       {secoes.filter(([t]) => !ocultas.has(t)).map(([t, c]) => (
-        <section key={t}><h3>{t}</h3><div>{c}</div></section>
+        <section key={t}><div className="titulo-acao"><h3>{t}</h3><BotaoOuvir escopo="section" /></div><div>{c}</div></section>
       ))}
       <footer>
         Situação: {visita.status === 'pendente' ? 'aguardando validação da UBS' : visita.status}
@@ -271,5 +274,112 @@ export function SeletorMunicipio({ valor, onChange }: { valor: MunicipioEscolhid
       </label>
       {erro && <p className="erro">{erro}</p>}
     </div>
+  )
+}
+
+const NAO_LER = 'button, select, textarea, input, label, fieldset, svg, [aria-hidden="true"], .voltar, .nao-ler'
+
+function textoParaLer(el: Element): string {
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (n.parentElement?.closest(NAO_LER) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  })
+  const blocos: string[] = []
+  let blocoAnterior: Element | null = null
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    let bloco = n.parentElement!
+    while (bloco !== el && getComputedStyle(bloco).display.startsWith('inline')) bloco = bloco.parentElement!
+    if (bloco !== blocoAnterior) blocos.push('')
+    blocos[blocos.length - 1] += n.textContent
+    blocoAnterior = bloco
+  }
+  return blocos.map((b) => b.replace(/\s+/g, ' ').trim()).filter(Boolean)
+    .reduce((texto, b) => (texto ? `${texto}${/[.!?:;]$/.test(texto) ? ' ' : '. '}${b}` : b), '')
+}
+
+function partesParaFala(texto: string, max = 220): string[] {
+  const partes: string[] = []
+  const pecas = texto.split(/(?<=[.!?;])\s+/).flatMap((f) => (f.length > max ? f.split(/\s+/) : [f])).filter(Boolean)
+  for (const f of pecas) {
+    const ultima = partes[partes.length - 1]
+    if (ultima && ultima.length + f.length < max) partes[partes.length - 1] = `${ultima} ${f}`
+    else partes.push(f)
+  }
+  return partes
+}
+
+let pararLeituraAtual: (() => void) | null = null
+
+const ehPortugues = (v: SpeechSynthesisVoice) => v.lang.toLowerCase().replace('_', '-').startsWith('pt')
+
+// Só vozes instaladas no aparelho: vozes on-line enviariam o relato do paciente para fora.
+function vozLocalEmPortugues(sintese: SpeechSynthesis): SpeechSynthesisVoice | undefined {
+  const locais = sintese.getVoices().filter((v) => v.localService && ehPortugues(v))
+  return locais.find((v) => v.lang.toLowerCase().replace('_', '-') === 'pt-br') ?? locais[0]
+}
+
+export function BotaoOuvir({ escopo = '.painel', rotulo = 'Ouvir' }: { escopo?: string; rotulo?: string }) {
+  const botao = useRef<HTMLButtonElement>(null)
+  const [lendo, setLendo] = useState(false)
+  const [semVoz, setSemVoz] = useState(false)
+  const suportado = typeof window !== 'undefined' && 'speechSynthesis' in window
+
+  const marcarParado = useRef(() => setLendo(false))
+  useEffect(() => {
+    const meu = marcarParado.current
+    if ('speechSynthesis' in window) speechSynthesis.getVoices()
+    return () => { if (pararLeituraAtual === meu) { speechSynthesis.cancel(); pararLeituraAtual = null } }
+  }, [])
+  useEffect(() => {
+    if (!semVoz) return
+    const t = setTimeout(() => setSemVoz(false), 5000)
+    return () => clearTimeout(t)
+  }, [semVoz])
+
+  if (!suportado) return null
+
+  const alternar = () => {
+    const sintese = window.speechSynthesis
+    const eraEu = pararLeituraAtual === marcarParado.current
+    pararLeituraAtual?.()
+    pararLeituraAtual = null
+    sintese.cancel()
+    if (eraEu && lendo) return
+    const alvo = botao.current?.closest(escopo)
+    const texto = alvo ? textoParaLer(alvo) : ''
+    if (!texto) return
+    const voz = vozLocalEmPortugues(sintese)
+    if (!voz) { setSemVoz(true); return }
+    const partes = partesParaFala(texto)
+    const fim = marcarParado.current
+    partes.forEach((p, i) => {
+      const u = new SpeechSynthesisUtterance(p)
+      u.lang = 'pt-BR'
+      u.voice = voz
+      if (i === partes.length - 1) u.onend = () => { if (pararLeituraAtual === fim) { pararLeituraAtual = null; fim() } }
+      u.onerror = (e) => { if (e.error !== 'interrupted' && e.error !== 'canceled' && pararLeituraAtual === fim) { pararLeituraAtual = null; fim() } }
+      sintese.speak(u)
+    })
+    pararLeituraAtual = fim
+    setLendo(true)
+  }
+
+  return (
+    <button ref={botao} type="button" className={`btn-ouvir nao-imprimir ${lendo ? 'lendo' : ''}`} onClick={alternar} aria-pressed={lendo}
+      title={semVoz ? 'Nenhuma voz em português instalada no aparelho. Vozes on-line ficam desligadas para não enviar dados do paciente.' : lendo ? 'Parar a leitura em voz alta' : 'Ler este trecho em voz alta'}>
+      <IconeSom lendo={lendo} /> <span aria-live="polite">{semVoz ? 'Sem voz no aparelho' : lendo ? 'Parar' : rotulo}</span>
+    </button>
+  )
+}
+
+function IconeSom({ lendo }: { lendo: boolean }) {
+  return (
+    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {lendo ? <rect x="6" y="6" width="12" height="12" rx="2" /> : (
+        <>
+          <path d="M11 5 6 9H3v6h3l5 4z" />
+          <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+        </>
+      )}
+    </svg>
   )
 }

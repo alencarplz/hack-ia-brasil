@@ -137,7 +137,7 @@ select:focus, input:focus, textarea:focus, button:focus-visible { outline: 2px s
 .voltar { color: var(--azul); text-decoration: none; font-size: .9rem; font-weight: 600; }
 .cabecalho-caso { display: flex; align-items: center; gap: 1.25rem; margin: .9rem 0 1rem; flex-wrap: wrap; }
 .cabecalho-info h1 { margin: 0; }
-.badges { display: flex; gap: .5rem; margin-top: .35rem; }
+.badges { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .35rem; }
 .grade { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 @media (max-width: 960px) { .grade { grid-template-columns: 1fr; } }
 .coluna { display: flex; flex-direction: column; gap: 1rem; }
@@ -327,6 +327,13 @@ mark { background: var(--ambar-claro); color: inherit; padding: 0 .15rem; border
 .titulo-acao { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: 1rem; }
 .titulo-acao h2 { margin: 0; }
 .titulo-acao button { font-size: .8rem; padding: .35rem .8rem; }
+.registro-formal .titulo-acao h3 { margin: 0; }
+.registro-formal .titulo-acao { margin-bottom: .35rem; }
+.titulo-botoes, .registro-acoes { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.btn-ouvir { display: inline-flex; align-items: center; gap: .35rem; flex-shrink: 0; font-size: .8rem; padding: .35rem .8rem; border-color: var(--borda); color: var(--azul); }
+.btn-ouvir:hover { background: var(--nevoa-2); }
+.btn-ouvir.lendo { background: var(--azul); border-color: var(--azul); color: #fff; }
+.registro-formal .titulo-acao button.btn-ouvir { font-size: .75rem; padding: .25rem .65rem; }
 .painel .editar-visita { margin: .6rem 0 1rem; padding: .9rem; background: var(--nevoa-2); border-radius: 14px; }
 @starting-style { .editar-visita, .resumo-visita { opacity: 0; transform: translateY(6px); } }
 .resumo-visita { transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out); }
