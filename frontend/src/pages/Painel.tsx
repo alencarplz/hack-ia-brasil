@@ -98,7 +98,7 @@ export default function Painel({ usuario }: { usuario: Usuario | null }) {
             <strong>Resumo da IA</strong>
             <span>{destaque.ficha.resumo}</span>
           </div>
-          <button className="btn-primario compacto" onClick={() => navigate(`/visitas/${destaque.id}`)}>Validar gravidade</button>
+          <button className="btn-primario compacto" onClick={() => navigate(`/visitas/${destaque.id}`)}>{usuario?.papel === 'acs' ? 'Ver ficha' : 'Validar gravidade'}</button>
         </div>
       )}
     </section>
