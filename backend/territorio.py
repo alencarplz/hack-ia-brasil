@@ -46,21 +46,21 @@ def radar(pacientes: list[Paciente], visitas: list[VisitaRegistro], hoje: dateti
         nomes = {p.id: p.nome_ficticio for p in membros}
         janela = [v for v in visitas if v.paciente_id in ids and inicio_radar <= _data(v.data) <= hoje]
         motivos: dict[str, set[str]] = defaultdict(set)
-        casas_sinal: dict[str, dict[str, str]] = defaultdict(dict)
+        casas_sinal: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
         for v in janela:
             for a in v.alertas:
                 if a.origem == "comparacao":
                     continue
                 motivos[a.motivo].add(v.paciente_id)
                 if _coletivo(a.motivo) and _data(v.data) >= inicio_sinal:
-                    casas_sinal[a.motivo].setdefault(v.paciente_id, v.data)
+                    casas_sinal[a.motivo][v.paciente_id].append(v.data)
         sinais = [
             SinalColetivo(
                 motivo=m,
                 casas=len(casas),
                 pacientes=sorted(nomes[pid] for pid in casas),
-                desde=min(casas.values()),
-                ate=max(casas.values()),
+                desde=min(min(d) for d in casas.values()),
+                ate=max(max(d) for d in casas.values()),
             )
             for m, casas in casas_sinal.items()
             if len(casas) >= MIN_CASAS_SINAL
