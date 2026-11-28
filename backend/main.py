@@ -273,10 +273,11 @@ def concluir_tarefa(tarefa_id: str, body: TarefaUpdate, usuario: Optional[Usuari
         i = next((i for i, t in enumerate(tarefas) if t["id"] == tarefa_id), None)
         if i is None:
             raise HTTPException(404, "Tarefa não encontrada")
-        tarefa = Tarefa(**tarefas[i]).model_copy(
+        tarefa = Tarefa(**tarefas[i])
+        tarefa = tarefa.model_copy(
             update={
                 "status": body.status,
-                "observacao": body.observacao.strip(),
+                "observacao": body.observacao.strip() or tarefa.observacao,
                 "concluida_em": _agora(),
                 "concluida_por": usuario.nome if usuario else "ACS (modo demo)",
             }

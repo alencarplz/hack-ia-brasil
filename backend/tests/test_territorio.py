@@ -72,6 +72,9 @@ def test_ciclo_fechado_ubs_para_acs(client):
     assert [t["descricao"] for t in tarefas] == ["Confirmar se pegou o remédio"]
     t = client.patch(f"/tarefas/{tarefas[0]['id']}", json={"status": "nao_feita", "observacao": "farmácia sem estoque"})
     assert t.json()["status"] == "nao_feita"
+    t2 = client.patch(f"/tarefas/{tarefas[0]['id']}", json={"status": "feita"}).json()
+    assert t2["status"] == "feita" and t2["observacao"] == "farmácia sem estoque"
+    client.patch(f"/tarefas/{tarefas[0]['id']}", json={"status": "nao_feita"})
     itens = {i["paciente_id"]: i for i in client.get("/busca-ativa").json()}
     assert any("não cumprido" in m and "sem estoque" in m for m in itens["p2"]["motivos"])
     assert client.patch("/tarefas/nao-existe", json={"status": "feita"}).status_code == 404
