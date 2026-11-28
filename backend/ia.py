@@ -266,7 +266,8 @@ def _clausulas(relato: str) -> list[str]:
 
 
 _NEGACAO = r"\b(nao|sem|nega|negou|nunca)\b[^,]{0,25}$"
-_NEGA_NECESSIDADE = r"\bnao\s+((esta|tem)\s+|precisa\s+(mais\s+)?(de\s+)?(uma?\s+)?|falta\s+|faltou\s+|esta\s+faltando\s+)?$"
+# "não tem transporte" é necessidade; "não precisa de material para curativo" e "não está faltando comida" não são.
+_NEGA_NECESSIDADE = r"\bnao\s+(precisa|falta|faltou)\w*\b[^,]{0,30}$|\bnao\s+(esta\s+)?(faltando\s+|sem\s+)?$"
 
 
 def _busca(padrao: str, n: str, negacao: str = _NEGACAO):

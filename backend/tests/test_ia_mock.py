@@ -104,3 +104,11 @@ def test_regras_locais_varios_auxilios_na_mesma_oracao():
     m = e("Usa cadeira de rodas na rua e sem a bengala não consegue andar em casa.").mobilidade
     assert "cadeira de rodas" in m and "Depende de apoio" in m
     assert e("Sem a bengala não consegue andar.").mobilidade.count(";") == 0
+
+
+def test_regras_locais_necessidade_negada_com_palavras_no_meio():
+    from ia import estruturar_local as e
+
+    assert e("Não precisa de material para curativo.").necessidade_relatada == "não informado"
+    assert e("Não está sem comida.").necessidade_relatada == "não informado"
+    assert e("Não tem transporte para a UBS.").necessidade_relatada.startswith("Transporte")
