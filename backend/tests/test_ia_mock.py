@@ -147,3 +147,7 @@ def test_outras_informacoes_do_relato_falado():
     assert "Glicemia referida: 10" not in info
     assert any("38,5" in s for s in f.sintomas)
     assert "Outras informações:" in f.resumo
+
+
+def test_fome_negada_nao_vira_necessidade():
+    assert "Alimentação" not in estruturar_local("Nega estar passando muita fome.").necessidade_relatada
