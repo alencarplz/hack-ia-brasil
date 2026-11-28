@@ -86,7 +86,10 @@ def transcrever_audio(audio_bytes: bytes, mime: str) -> str:
         contents=[PROMPT_TRANSCRICAO, types.Part.from_bytes(data=audio_bytes, mime_type=mime)],
         config=types.GenerateContentConfig(temperature=0),
     ))
-    return (resp.text or "").strip()
+    texto = (resp.text or "").strip()
+    if not texto:
+        raise ValueError("Transcrição vazia")
+    return texto
 
 
 def estruturar_texto(relato: str) -> FichaIA:
