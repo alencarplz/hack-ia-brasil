@@ -27,6 +27,11 @@ export default function Registrar() {
   const navigate = useNavigate()
   const pacienteSel = pacientes.find((p) => p.id === pacienteId)
 
+  useEffect(() => () => {
+    window.clearInterval(timer.current)
+    if (recorder.current?.state === 'recording') recorder.current.stop()
+  }, [])
+
   useEffect(() => {
     const usar = (ps: Paciente[]) => {
       setPacientes(ps)

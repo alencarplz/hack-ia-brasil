@@ -170,3 +170,16 @@ def test_visita_offline_anterior_atualiza_comparacao_da_seguinte(client):
     seguinte = client.get(f"/visitas/{atual['id']}").json()
     assert seguinte["comparacao"]["antes"]["sintomas"] == offline["ficha"]["sintomas"]
     assert seguinte["comparacao"]["antes"]["adesao_medicacao"] == offline["ficha"]["adesao_medicacao"]
+
+
+def test_audio_e_texto_juntos_usam_os_dois(client, monkeypatch):
+    import ia
+
+    monkeypatch.setattr(ia, "transcrever", lambda *_a, **_k: "Está com tontura desde ontem.")
+    r = client.post(
+        "/visitas",
+        data={"paciente_id": "p1", "relato_texto": "Acabou o remédio da pressão."},
+        files={"audio": ("relato.webm", b"x" * 100, "audio/webm")},
+    )
+    assert r.status_code == 200
+    assert "tontura" in r.json()["relato_original"] and "remédio" in r.json()["relato_original"]

@@ -1,4 +1,5 @@
 import os
+import time
 import uuid
 from datetime import datetime, timedelta
 from typing import Optional
@@ -10,6 +11,9 @@ from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 load_dotenv()
+os.environ.setdefault("TZ", "America/Sao_Paulo")  # horas gravadas sem fuso = hora local da equipe
+if hasattr(time, "tzset"):
+    time.tzset()
 
 from comparacao import comparar_visitas  # noqa: E402
 from ia import AudioInvalido, estruturar_relato, transcricao_local  # noqa: E402
@@ -222,7 +226,7 @@ async def criar_visita(
     if relato_texto and len(relato_texto) > MAX_RELATO_CHARS:
         raise HTTPException(413, f"Relato maior que {MAX_RELATO_CHARS} caracteres")
     mime = (audio.content_type or "").split(";")[0].strip().lower() if audio else None
-    if audio is not None and not relato_texto:
+    if audio is not None:
         if not transcricao_local() and os.getenv("ENVIAR_AUDIO_IA", "1") == "0":
             raise HTTPException(422, "Envio de áudio à IA desativado; registre o relato por texto")
         if mime not in MIMES_AUDIO:
@@ -230,7 +234,7 @@ async def criar_visita(
     db = load_db()
     paciente = _get_paciente(db, paciente_id)
 
-    audio_bytes = await audio.read(MAX_AUDIO_BYTES + 1) if audio and not relato_texto else None
+    audio_bytes = await audio.read(MAX_AUDIO_BYTES + 1) if audio else None
     if audio_bytes is not None and len(audio_bytes) > MAX_AUDIO_BYTES:
         raise HTTPException(413, "Áudio maior que 10 MB")
     try:

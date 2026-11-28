@@ -243,9 +243,10 @@ def estruturar_mock(relato: str) -> FichaIA:
 def estruturar_relato(
     relato_texto: Optional[str], audio_bytes: Optional[bytes], mime: Optional[str], nomes: Iterable[str] = ()
 ) -> tuple[str, FichaIA]:
-    """Áudio é transcrito localmente (padrão) e só o texto anonimizado sai do servidor."""
+    """Áudio é transcrito localmente (padrão), somado ao texto digitado, e só o texto anonimizado sai do servidor."""
     try:
-        transcricao = relato_texto or transcrever(audio_bytes or b"", mime or "audio/webm")
+        transcricao = transcrever(audio_bytes, mime or "audio/webm") if audio_bytes is not None else ""
+        transcricao = "\n".join(t for t in (transcricao, relato_texto) if t)
     except AudioInvalido:
         raise
     except Exception as e:
