@@ -23,3 +23,10 @@ def test_nao_informado_nao_conta_como_mudanca():
     comp, alertas = comparar_visitas(atual, VISITAS["v-p1-1"])
     assert comp.diferencas == []
     assert alertas == []
+
+
+def test_sintomas_nao_informados_nao_viram_ausentes():
+    anterior = VISITAS["v-p1-2"]
+    atual = anterior.ficha.model_copy(update={"sintomas": []})
+    comp, _ = comparar_visitas(atual, anterior)
+    assert not any(d.startswith("Sintoma ausente") for d in comp.diferencas)

@@ -21,7 +21,7 @@ def comparar_visitas(atual: FichaIA, anterior: Optional[VisitaRegistro]) -> tupl
     sintomas_antes = {normalizar(s) for s in antes_ficha.sintomas}
     sintomas_agora = {normalizar(s) for s in atual.sintomas}
     novos = [s for s in atual.sintomas if normalizar(s) not in sintomas_antes]
-    ausentes = [s for s in antes_ficha.sintomas if normalizar(s) not in sintomas_agora]
+    ausentes = [s for s in antes_ficha.sintomas if normalizar(s) not in sintomas_agora] if atual.sintomas else []
 
     diferencas = [f"Novo sintoma: {s}" for s in novos]
     diferencas += [f"Sintoma ausente agora: {s}" for s in ausentes]
