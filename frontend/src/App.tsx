@@ -122,7 +122,7 @@ export default function App() {
           )}
         </main>
         <footer className="rodape">
-          A IA sugere, a equipe valida. Não é diagnóstico. Dados 100% fictícios.
+          A IA sugere, a equipe valida. Não é diagnóstico.
         </footer>
       </div>
     </div>

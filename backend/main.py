@@ -2,7 +2,7 @@ import os
 import time
 import uuid
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import Literal, Optional
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
@@ -23,7 +23,9 @@ from schemas import (  # noqa: E402
     ItemBuscaAtiva,
     MicroareaRadar,
     Paciente,
+    PacienteNovo,
     Prioridade,
+    RegistroAudio,
     RevisaoLog,
     Status,
     Tarefa,
@@ -48,7 +50,7 @@ from seguranca import (  # noqa: E402
     sessoes,
 )
 from observatorio import contexto_visita, resumo_territorio  # noqa: E402
-from sinais import calcular_prioridade, detectar_sinais  # noqa: E402
+from sinais import normalizar, calcular_prioridade, detectar_sinais  # noqa: E402
 from storage import db_lock, load_db, save_db  # noqa: E402
 from territorio import busca_ativa as calcular_busca_ativa  # noqa: E402
 from territorio import radar as calcular_radar  # noqa: E402
@@ -164,6 +166,35 @@ def listar_pacientes():
     return load_db()["pacientes"]
 
 
+def _grupo(idade: int, condicoes: list[str]) -> str:
+    texto = normalizar(" ".join(condicoes))
+    if any(t in texto for t in ("gestan", "gravid", "gestacao", "pre-natal")):
+        return "gestante"
+    if "acamad" in texto:
+        return "idoso_acamado"
+    return "cronico" if condicoes else "geral"
+
+
+@app.post("/pacientes", response_model=Paciente, status_code=201)
+def cadastrar_paciente(body: PacienteNovo, usuario: Optional[Usuario] = Depends(qualquer_perfil)):
+    condicoes = [c.strip() for c in body.condicoes if c.strip()]
+    paciente = Paciente(
+        id=f"p-{uuid.uuid4().hex[:8]}",
+        nome_ficticio=" ".join(body.nome.split()),
+        idade=body.idade,
+        grupo=_grupo(body.idade, condicoes),
+        condicoes=condicoes,
+        microarea=body.microarea,
+        endereco=body.endereco.strip() or None,
+    )
+    with db_lock:
+        db = load_db()
+        db["pacientes"].append(paciente.model_dump())
+        save_db(db)
+    auditar(usuario, "cadastrar_paciente", paciente.id)
+    return paciente
+
+
 @app.get("/pacientes/{paciente_id}/visitas", response_model=list[VisitaRegistro])
 def listar_visitas_paciente(paciente_id: str, usuario: Optional[Usuario] = Depends(qualquer_perfil)):
     db = load_db()
@@ -217,6 +248,7 @@ async def criar_visita(
     audio: Optional[UploadFile] = File(None),
     id_local: Optional[str] = Form(None, pattern=r"^[A-Za-z0-9-]{8,64}$"),
     registrada_em: Optional[str] = Form(None),
+    origem_audio: Optional[Literal["gravacao", "arquivo"]] = Form(None),
     usuario: Optional[Usuario] = Depends(qualquer_perfil),
 ):
     data = _data_registro(registrada_em)
@@ -240,11 +272,26 @@ async def criar_visita(
     if audio_bytes is not None and len(audio_bytes) > MAX_AUDIO_BYTES:
         raise HTTPException(413, "Áudio maior que 10 MB")
     try:
-        transcricao, ficha = await run_in_threadpool(
+        resultado = await run_in_threadpool(
             estruturar_relato, relato_texto, audio_bytes, mime, [paciente.nome_ficticio]
         )
     except AudioInvalido as e:
         raise HTTPException(e.status_code, e.detalhe) from e
+    transcricao, ficha = resultado.texto, resultado.ficha
+    registro_audio = None
+    if audio is not None and audio_bytes is not None:
+        nome = (audio.filename or "")[:120] or None
+        registro_audio = RegistroAudio(
+            origem=origem_audio or ("arquivo" if nome and nome != "relato.webm" else "gravacao"),
+            nome_arquivo=nome,
+            formato=mime or "",
+            tamanho_kb=max(1, round(len(audio_bytes) / 1024)),
+            duracao_s=resultado.duracao_s,
+            transcricao=resultado.transcricao,
+            transcrito_por=resultado.transcrito_por,
+        )
+    usou_audio = bool(resultado.transcricao)
+    origem_relato = ("audio_e_texto" if relato_texto else "audio") if usou_audio else "texto"
 
     alertas = detectar_sinais(transcricao, ficha, paciente)
 
@@ -267,6 +314,9 @@ async def criar_visita(
             comparacao=comparacao,
             id_local=id_local,
             recebida_em=_agora(),
+            origem_relato=origem_relato,
+            audio=registro_audio,
+            ficha_por=resultado.estruturado_por,
         )
         db["visitas"].append(visita.model_dump())
         _recomparar_seguinte(db, visita)

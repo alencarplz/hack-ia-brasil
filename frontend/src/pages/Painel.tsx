@@ -34,7 +34,7 @@ export default function Painel({ usuario }: { usuario: Usuario | null }) {
           <h1>Olá, {primeiroNome ?? 'equipe'}!</h1>
           <p className="sub">Aqui está o resumo das visitas que chegaram dos ACS.</p>
         </div>
-        <span className="sub">{hoje} · dados fictícios</span>
+        <span className="sub">{hoje}</span>
       </div>
 
       <div className="resumo">
@@ -72,6 +72,7 @@ export default function Painel({ usuario }: { usuario: Usuario | null }) {
                   <strong>{v.nome_ficticio}</strong>
                   <BadgePrioridade p={v.prioridade} />
                   {v.status !== 'pendente' && <BadgeStatus s={v.status} />}
+                  {v.audio && <span className="tag-audio">Áudio</span>}
                 </div>
                 <span className="sub">{v.alertas.slice(0, 2).map((a) => a.motivo).join(' • ') || 'Sem sinais de atenção'}</span>
               </div>

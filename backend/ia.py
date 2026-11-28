@@ -2,6 +2,7 @@ import io
 import logging
 import os
 import re
+from dataclasses import dataclass
 from functools import lru_cache
 from typing import Iterable, Optional
 
@@ -146,7 +147,17 @@ def _whisper():
     return WhisperModel(os.getenv("WHISPER_MODEL", "base"), device="cpu", compute_type="int8")
 
 
-def transcrever_local(audio_bytes: bytes) -> str:
+@dataclass
+class ResultadoRelato:
+    texto: str
+    ficha: FichaIA
+    transcricao: str = ""
+    duracao_s: Optional[float] = None
+    transcrito_por: Optional[str] = None
+    estruturado_por: str = ""
+
+
+def transcrever_local(audio_bytes: bytes) -> tuple[str, float]:
     from faster_whisper import decode_audio
 
     try:
@@ -161,15 +172,17 @@ def transcrever_local(audio_bytes: bytes) -> str:
     texto = " ".join(seg.text.strip() for seg in segmentos).strip()
     if not texto:
         raise AudioInvalido(422, "Nenhuma fala detectada no áudio; grave de novo ou registre o relato por texto")
-    return texto
+    return texto, round(len(amostras) / 16000, 1)
 
 
-def transcrever(audio_bytes: bytes, mime: str) -> str:
+def transcrever(audio_bytes: bytes, mime: str) -> tuple[str, Optional[float], str]:
+    """Devolve (transcrição, duração em segundos quando conhecida, quem transcreveu)."""
     if transcricao_local():
-        return transcrever_local(audio_bytes)
+        texto, duracao = transcrever_local(audio_bytes)
+        return texto, duracao, f"IA local (Whisper {os.getenv('WHISPER_MODEL', 'base')})"
     if _modo_mock():
         raise RuntimeError("Transcrição pelo Gemini exige GEMINI_API_KEY")
-    return transcrever_audio(audio_bytes, mime)
+    return transcrever_audio(audio_bytes, mime), None, f"Gemini ({MODELO})"
 
 
 def transcrever_audio(audio_bytes: bytes, mime: str) -> str:
@@ -242,15 +255,19 @@ def estruturar_mock(relato: str) -> FichaIA:
 
 def estruturar_relato(
     relato_texto: Optional[str], audio_bytes: Optional[bytes], mime: Optional[str], nomes: Iterable[str] = ()
-) -> tuple[str, FichaIA]:
+) -> ResultadoRelato:
     """Áudio é transcrito localmente (padrão), somado ao texto digitado, e só o texto anonimizado sai do servidor."""
+    duracao, transcrito_por = None, None
     try:
         try:
-            transcricao = transcrever(audio_bytes, mime or "audio/webm") if audio_bytes is not None else ""
+            transcricao, duracao, transcrito_por = (
+                transcrever(audio_bytes, mime or "audio/webm") if audio_bytes is not None else ("", None, None)
+            )
         except AudioInvalido as e:
             if not relato_texto or e.status_code != 422:  # só "sem fala" cede ao texto; ilegível/longo volta para corrigir
                 raise
             transcricao = ""
+        so_audio = transcricao
         if transcricao and relato_texto and not transcricao.rstrip().endswith((".", "!", "?")):
             transcricao = transcricao.rstrip() + "."
         transcricao = "\n".join(t for t in (transcricao, relato_texto) if t)
@@ -260,10 +277,11 @@ def estruturar_relato(
         log.exception("Falha na transcrição")
         raise AudioInvalido(503, "Transcrição indisponível no momento; o áudio fica guardado para novo envio") from e
     texto = anonimizar(transcricao, nomes)
+    base = dict(texto=texto, transcricao=anonimizar(so_audio, nomes) if so_audio else "", duracao_s=duracao, transcrito_por=transcrito_por)
     if _modo_mock():
-        return texto, estruturar_mock(texto)
+        return ResultadoRelato(ficha=estruturar_mock(texto), estruturado_por="modo simulado (sem chave do Gemini)", **base)
     try:
-        return texto, estruturar_texto(texto)
+        return ResultadoRelato(ficha=estruturar_texto(texto), estruturado_por=f"Gemini ({MODELO})", **base)
     except Exception:
         log.exception("Falha na estruturação")
-        return texto, ficha_falha()
+        return ResultadoRelato(ficha=ficha_falha(), estruturado_por="falha na IA; preencher manualmente", **base)

@@ -1,4 +1,4 @@
-import type { ContextoMunicipal, ItemBuscaAtiva, ResumoObservatorio, MicroareaRadar, Paciente, Sessao, Tarefa, Usuario, Prioridade, Status, ValidacaoInput, VisitaFila, VisitaRegistro } from './types'
+import type { ContextoMunicipal, ItemBuscaAtiva, ResumoObservatorio, MicroareaRadar, Paciente, PacienteNovo, Sessao, Tarefa, Usuario, Prioridade, Status, ValidacaoInput, VisitaFila, VisitaRegistro } from './types'
 
 const API_URL = import.meta.env.VITE_API_URL ?? '/api'
 
@@ -38,6 +38,8 @@ export const api = {
     req<Usuario>('/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login, senha }) }),
   logout: () => req<void>('/logout', { method: 'POST' }),
   pacientes: () => req<Paciente[]>('/pacientes'),
+  criarPaciente: (p: PacienteNovo) =>
+    req<Paciente>('/pacientes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) }),
   visitasPaciente: (id: string) => req<VisitaRegistro[]>(`/pacientes/${id}/visitas`),
   fila: (filtros: { prioridade?: Prioridade | ''; status?: Status | '' }) => {
     const qs = new URLSearchParams()

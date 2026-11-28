@@ -5,9 +5,10 @@ export interface Paciente {
   id: string
   nome_ficticio: string
   idade: number
-  grupo: 'idoso_acamado' | 'cronico' | 'gestante' | 'vulnerabilidade_social'
+  grupo: 'idoso_acamado' | 'cronico' | 'gestante' | 'vulnerabilidade_social' | 'geral'
   condicoes: string[]
   microarea: string
+  endereco?: string | null
 }
 
 export interface FichaIA {
@@ -56,6 +57,19 @@ export interface VisitaRegistro {
   historico_revisao: RevisaoLog[]
   id_local?: string | null
   recebida_em?: string | null
+  origem_relato?: 'texto' | 'audio' | 'audio_e_texto'
+  audio?: RegistroAudio | null
+  ficha_por?: string | null
+}
+
+export interface RegistroAudio {
+  origem: 'gravacao' | 'arquivo'
+  nome_arquivo?: string | null
+  formato: string
+  tamanho_kb: number
+  duracao_s?: number | null
+  transcricao: string
+  transcrito_por?: string | null
 }
 
 export interface VisitaFila extends VisitaRegistro {
@@ -178,4 +192,12 @@ export interface ResumoObservatorio {
   fonte: string
   url: string
   indicadores: { indicador: IndicadorMunicipal; pacientes_no_territorio: string[] }[]
+}
+
+export interface PacienteNovo {
+  nome: string
+  idade: number
+  condicoes: string[]
+  endereco: string
+  microarea: string
 }

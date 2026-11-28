@@ -9,7 +9,8 @@ def test_anonimizar():
 def test_mock_estrutura_dona_maria(monkeypatch):
     monkeypatch.setenv("IA_MOCK", "1")
     relato = "Visitei uma senhora acamada. Está com tontura desde ontem, disse que esqueceu alguns remédios e a família relata dificuldade para conseguir o curativo."
-    transcricao, ficha = estruturar_relato(relato, None, None)
+    r = estruturar_relato(relato, None, None)
+    transcricao, ficha = r.texto, r.ficha
     assert transcricao == relato
     assert ficha.mobilidade == "acamada (relato)"
     assert ficha.sintomas == ["tontura desde ontem"]

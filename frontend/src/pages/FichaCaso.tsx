@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, formatarData } from '../api'
-import { Avatar, BadgePrioridade, BadgeStatus, BadgeTarefa, IndicadorCard } from '../components'
+import { Avatar, BadgePrioridade, BadgeStatus, BadgeTarefa, IconeMic, IndicadorCard } from '../components'
 import type { Alerta, ContextoMunicipal, Paciente, Prioridade, Status, Tarefa, Usuario, ValidacaoInput, VisitaRegistro } from '../types'
 import { CAMPO_LABEL, PRIORIDADE_LABEL, STATUS_LABEL } from '../types'
 
@@ -13,6 +13,8 @@ function destacar(texto: string, trechos: string[]): ReactNode {
   const partes = texto.split(new RegExp(`(${unicos.map(escapar).join('|')})`))
   return partes.map((p, i) => (unicos.includes(p) ? <mark key={i}>{p}</mark> : p))
 }
+
+const duracao = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')} min`
 
 function Valor({ v }: { v: unknown }) {
   const texto = Array.isArray(v) ? (v.length ? v.join(', ') : 'não informado') : String(v ?? 'não informado')
@@ -86,7 +88,7 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
         <div className="cabecalho-info">
           <h1>{paciente?.nome_ficticio ?? visita.paciente_id}</h1>
           <p className="sub">
-            {paciente && `${paciente.idade} anos · ${paciente.condicoes.join(', ')} · ${paciente.microarea} · `}
+            {paciente && `${paciente.idade} anos · ${paciente.condicoes.join(', ') || 'sem comorbidade informada'} · ${paciente.microarea}${paciente.endereco ? ` · ${paciente.endereco}` : ''} · `}
             Visita em {formatarData(visita.data)}
             {visita.recebida_em && new Date(visita.recebida_em).getTime() - new Date(visita.data).getTime() > 60000 && ` · registrada sem internet, recebida pela UBS em ${formatarData(visita.recebida_em)}`}
           </p>
@@ -101,6 +103,29 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
         <div className="coluna">
           <div className="painel">
             <h2>Relato original do ACS</h2>
+            {visita.audio ? (
+              <div className="registro-audio">
+                <span className="registro-audio-icone"><IconeMic /></span>
+                <div>
+                  <strong>
+                    {visita.audio.origem === 'arquivo' ? 'Arquivo de áudio enviado pelo ACS' : 'Relato gravado no aparelho do ACS'}
+                    {visita.origem_relato === 'audio_e_texto' && ' + texto digitado'}
+                  </strong>
+                  <ul className="registro-audio-meta">
+                    {visita.audio.origem === 'arquivo' && visita.audio.nome_arquivo && <li>{visita.audio.nome_arquivo}</li>}
+                    {visita.audio.duracao_s != null && <li>{duracao(visita.audio.duracao_s)}</li>}
+                    <li>{visita.audio.tamanho_kb} KB</li>
+                    {visita.audio.transcrito_por && <li>Transcrito por {visita.audio.transcrito_por}</li>}
+                    {visita.ficha_por && <li>Ficha preenchida por {visita.ficha_por}</li>}
+                  </ul>
+                </div>
+              </div>
+            ) : (
+              <p className="sub">Relato digitado pelo ACS{visita.ficha_por ? ` · ficha preenchida por ${visita.ficha_por}` : ''}</p>
+            )}
+            {visita.origem_relato === 'audio_e_texto' && visita.audio?.transcricao && (
+              <p className="sub"><b>Transcrição do áudio:</b> {visita.audio.transcricao}</p>
+            )}
             <p className="relato">{destacar(visita.relato_original, visita.alertas.map((a) => a.trecho))}</p>
           </div>
 

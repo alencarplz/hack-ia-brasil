@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 Prioridade = Literal["acompanhamento", "atencao", "revisao_prioritaria"]
 Status = Literal["pendente", "revisado", "encaminhado"]
 StatusTarefa = Literal["aberta", "feita", "nao_feita"]
-Grupo = Literal["idoso_acamado", "cronico", "gestante", "vulnerabilidade_social"]
+Grupo = Literal["idoso_acamado", "cronico", "gestante", "vulnerabilidade_social", "geral"]
 
 ORDEM_PRIORIDADE: dict[str, int] = {"revisao_prioritaria": 3, "atencao": 2, "acompanhamento": 1}
 
@@ -17,6 +17,15 @@ class Paciente(BaseModel):
     grupo: Grupo
     condicoes: list[str] = Field(default_factory=list)
     microarea: str
+    endereco: Optional[str] = None
+
+
+class PacienteNovo(BaseModel):
+    nome: Annotated[str, Field(min_length=2, max_length=80)]
+    idade: Annotated[int, Field(ge=0, le=120)]
+    condicoes: list[Annotated[str, Field(max_length=60)]] = Field(default_factory=list, max_length=10)
+    endereco: Annotated[str, Field(max_length=200)] = ""
+    microarea: Annotated[str, Field(pattern=r"^MA-\d{2}$")]
 
 
 class FichaIA(BaseModel):
@@ -71,6 +80,16 @@ class RevisaoLog(BaseModel):
     observacao: str = ""
 
 
+class RegistroAudio(BaseModel):
+    origem: Literal["gravacao", "arquivo"]
+    nome_arquivo: Optional[str] = None
+    formato: str
+    tamanho_kb: int
+    duracao_s: Optional[float] = None
+    transcricao: str = ""
+    transcrito_por: Optional[str] = None
+
+
 class VisitaRegistro(BaseModel):
     id: str
     paciente_id: str
@@ -84,6 +103,9 @@ class VisitaRegistro(BaseModel):
     historico_revisao: list[RevisaoLog] = Field(default_factory=list)
     id_local: Optional[str] = None
     recebida_em: Optional[str] = None
+    origem_relato: Literal["texto", "audio", "audio_e_texto"] = "texto"
+    audio: Optional[RegistroAudio] = None
+    ficha_por: Optional[str] = None
 
 
 class VisitaFila(VisitaRegistro):

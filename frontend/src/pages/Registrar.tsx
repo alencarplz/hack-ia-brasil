@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, formatarData } from '../api'
 import { CACHE_PACIENTES, descartar, donoAtual, eDoDono, enviarVisita, falhaTemporaria, guardar, novoIdLocal, sincronizar, useFilaOffline, type EnvioPendente } from '../filaOffline'
-import type { Paciente, Tarefa } from '../types'
+import type { Paciente, PacienteNovo, Tarefa } from '../types'
 import { Avatar, IconeMic } from '../components'
 
 const MAX_SEGUNDOS = 60
@@ -35,10 +35,15 @@ function motivoMicrofone(e: unknown): string {
   return 'Não foi possível acessar o microfone. Use o campo de texto.'
 }
 const MAX_RELATO = 5000
+const NOVO_VAZIO = { nome: '', idade: '', condicoes: '', endereco: '', microarea: '' }
+const tamanho = (b: Blob) => (b.size >= 1024 * 1024 ? `${(b.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b.size / 1024))} KB`)
 
 export default function Registrar() {
   const [pacientes, setPacientes] = useState<Paciente[]>([])
   const [pacienteId, setPacienteId] = useState('')
+  const [modoNovo, setModoNovo] = useState(false)
+  const [novo, setNovo] = useState(NOVO_VAZIO)
+  const [duracaoAudio, setDuracaoAudio] = useState<number | null>(null)
   const [texto, setTexto] = useState('')
   const [audio, setAudio] = useState<Blob | null>(null)
   const audioUrl = useMemo(() => (audio ? URL.createObjectURL(audio) : ''), [audio])
@@ -58,6 +63,8 @@ export default function Registrar() {
   const seletorArquivo = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
   const pacienteSel = pacientes.find((p) => p.id === pacienteId)
+  const microareas = [...new Set(pacientes.map((p) => p.microarea))].sort()
+  useEffect(() => setDuracaoAudio(null), [audio])
 
   useEffect(() => () => {
     window.clearInterval(timer.current)
@@ -155,9 +162,37 @@ export default function Registrar() {
     }
   }
 
+  const cadastrarNovo = async (): Promise<Paciente | null> => {
+    const idade = Number(novo.idade)
+    if (novo.nome.trim().length < 2) { setErro('Escreva o nome do paciente.'); return null }
+    if (novo.idade === '' || !Number.isInteger(idade) || idade < 0 || idade > 120) { setErro('Informe a idade (0 a 120 anos).'); return null }
+    if (!novo.microarea) { setErro('Escolha a microárea do paciente.'); return null }
+    if (!navigator.onLine) { setErro('Cadastrar paciente novo precisa de internet. Sem conexão, escolha um paciente já cadastrado.'); return null }
+    const dados: PacienteNovo = {
+      nome: novo.nome.trim(),
+      idade,
+      condicoes: novo.condicoes.split(/[,;\n]/).map((c) => c.trim()).filter(Boolean),
+      endereco: novo.endereco.trim(),
+      microarea: novo.microarea,
+    }
+    try {
+      const p = await api.criarPaciente(dados)
+      const todos = [...pacientes, p]
+      setPacientes(todos)
+      localStorage.setItem(CACHE_PACIENTES, JSON.stringify(todos))
+      setPacienteId(p.id)
+      setModoNovo(false)
+      setNovo(NOVO_VAZIO)
+      return p
+    } catch (e) {
+      setErro((e as Error).message)
+      return null
+    }
+  }
+
   const enviar = async () => {
     if (!texto.trim() && !audio) {
-      setErro('Grave um áudio ou digite o relato.')
+      setErro('Grave um áudio, envie um arquivo ou escreva o que foi relatado.')
       return
     }
     if (texto.trim().length > MAX_RELATO) {
@@ -167,10 +202,16 @@ export default function Registrar() {
     setEnviando(true)
     setErro('')
     setAviso('')
+    let alvo = pacienteSel
+    if (modoNovo) {
+      const criado = await cadastrarNovo()
+      if (!criado) { setEnviando(false); return }
+      alvo = criado
+    }
     const envio: EnvioPendente = {
       id_local: corrigindo?.id_local ?? novoIdLocal(),
-      paciente_id: pacienteId,
-      paciente_nome: pacientes.find((p) => p.id === pacienteId)?.nome_ficticio ?? pacienteId,
+      paciente_id: alvo?.id ?? pacienteId,
+      paciente_nome: alvo?.nome_ficticio ?? pacienteId,
       texto: texto.trim(),
       audio,
       registrada_em: corrigindo?.registrada_em ?? new Date().toISOString(),
@@ -210,6 +251,7 @@ export default function Registrar() {
   }
 
   const corrigir = async (e: EnvioPendente) => {
+    setModoNovo(false)
     setPacienteId(e.paciente_id)
     setTexto(e.texto)
     setAudio(e.audio)
@@ -225,17 +267,53 @@ export default function Registrar() {
   return (
     <section className="registrar">
       <h1>Nova visita</h1>
-      <div className="paciente-card">
-        {pacienteSel && <Avatar nome={pacienteSel.nome_ficticio} />}
-        <label>
-          Paciente
-          <select value={pacienteId} onChange={(e) => setPacienteId(e.target.value)}>
-            {pacientes.map((p) => (
-              <option key={p.id} value={p.id}>{p.nome_ficticio} · {p.idade} anos · {p.microarea}</option>
-            ))}
-          </select>
-        </label>
+      <div className="alternar" role="tablist" aria-label="Paciente">
+        <button role="tab" aria-selected={!modoNovo} className={!modoNovo ? 'ativo' : ''} onClick={() => setModoNovo(false)} disabled={!!corrigindo}>Paciente cadastrado</button>
+        <button role="tab" aria-selected={modoNovo} className={modoNovo ? 'ativo' : ''} onClick={() => setModoNovo(true)} disabled={!!corrigindo}>Paciente novo</button>
       </div>
+      {!modoNovo ? (
+        <div className="paciente-card">
+          {pacienteSel && <Avatar nome={pacienteSel.nome_ficticio} />}
+          <label>
+            Paciente
+            <select value={pacienteId} onChange={(e) => setPacienteId(e.target.value)}>
+              {pacientes.map((p) => (
+                <option key={p.id} value={p.id}>{p.nome_ficticio} · {p.idade} anos · {p.microarea}</option>
+              ))}
+            </select>
+            {pacienteSel && (
+              <span className="sub">{pacienteSel.condicoes.join(', ') || 'sem comorbidade informada'}{pacienteSel.endereco ? ` · ${pacienteSel.endereco}` : ''}</span>
+            )}
+          </label>
+        </div>
+      ) : (
+        <div className="form-paciente">
+          <label className="largo">
+            Nome do paciente
+            <input value={novo.nome} maxLength={80} autoComplete="off" onChange={(e) => setNovo({ ...novo, nome: e.target.value })} placeholder="Ex.: Rosa Lima" />
+          </label>
+          <label>
+            Idade
+            <input type="number" inputMode="numeric" min={0} max={120} value={novo.idade} onChange={(e) => setNovo({ ...novo, idade: e.target.value })} placeholder="anos" />
+          </label>
+          <label>
+            Microárea
+            <select value={novo.microarea} onChange={(e) => setNovo({ ...novo, microarea: e.target.value })}>
+              <option value="">Escolha</option>
+              {microareas.map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </label>
+          <label className="largo">
+            Comorbidades
+            <input value={novo.condicoes} maxLength={300} onChange={(e) => setNovo({ ...novo, condicoes: e.target.value })} placeholder="Separe por vírgula. Ex.: hipertensão, diabetes" />
+          </label>
+          <label className="largo">
+            Endereço
+            <input value={novo.endereco} maxLength={200} autoComplete="off" onChange={(e) => setNovo({ ...novo, endereco: e.target.value })} placeholder="Rua, número, referência" />
+            <span className="sub">Fica só no cadastro do paciente; não é enviado para a IA.</span>
+          </label>
+        </div>
+      )}
 
       {tarefas.length > 0 && (
         <div className="pedidos-ubs">
@@ -259,6 +337,14 @@ export default function Registrar() {
         </div>
       )}
 
+      <div className="relato-card">
+      <h2>O que foi relatado</h2>
+      <ol className="etapas-audio">
+        <li className={audio ? 'feita' : ''}>Grave ou envie o áudio</li>
+        <li>A IA transcreve</li>
+        <li>A IA preenche a ficha</li>
+        <li>A UBS valida</li>
+      </ol>
       <div className="gravador">
         {!gravando ? (
           <button className="btn-mic" onClick={gravar} disabled={enviando} aria-label="Gravar relato"><IconeMic /></button>
@@ -285,14 +371,18 @@ export default function Registrar() {
         )}
         {audio && !gravando && (
           <div className="audio-gravado">
-            <audio controls src={audioUrl} />
+            <audio controls src={audioUrl} onLoadedMetadata={(e) => Number.isFinite(e.currentTarget.duration) && setDuracaoAudio(e.currentTarget.duration)} />
+            <span className="sub">
+              {audio instanceof File ? 'Arquivo pronto para envio' : 'Gravação pronta para envio'} · {tamanho(audio)}
+              {duracaoAudio != null && ` · ${Math.round(duracaoAudio)} s`}
+            </span>
             <button onClick={() => setAudio(null)}>{audio instanceof File ? 'Remover arquivo' : 'Apagar gravação'}</button>
           </div>
         )}
       </div>
 
       <label>
-        ou digite o relato
+        {audio ? 'Complemento por escrito (opcional)' : 'ou escreva o que foi relatado'}
         <textarea
           rows={5}
           maxLength={MAX_RELATO}
@@ -301,6 +391,7 @@ export default function Registrar() {
           placeholder="Ex.: Visitei uma senhora acamada. Está com tontura desde ontem, disse que esqueceu alguns remédios..."
         />
       </label>
+      </div>
 
       {corrigindo && (
         <p className="aviso-fila">
@@ -312,7 +403,7 @@ export default function Registrar() {
       {aviso && pendentes.some((p) => !p.erro && eDoDono(p)) && <p className="aviso-fila">{aviso}</p>}
 
       <button className="btn-primario" onClick={enviar} disabled={enviando || gravando}>
-        {enviando ? 'Organizando relato...' : online ? 'Enviar para a UBS' : 'Guardar no aparelho'}
+        {enviando ? (audio ? 'Enviando áudio e transcrevendo com a IA…' : 'Organizando relato…') : online ? (audio ? 'Enviar áudio para a UBS' : 'Enviar para a UBS') : 'Guardar no aparelho'}
       </button>
 
       {(pendentes.length > 0 || recebidas.length > 0) && (

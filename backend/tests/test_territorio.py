@@ -176,7 +176,7 @@ def test_visita_offline_anterior_atualiza_comparacao_da_seguinte(client):
 def test_audio_e_texto_juntos_usam_os_dois(client, monkeypatch):
     import ia
 
-    monkeypatch.setattr(ia, "transcrever", lambda *_a, **_k: "Está com tontura desde ontem.")
+    monkeypatch.setattr(ia, "transcrever", lambda *_a, **_k: ("Está com tontura desde ontem.", 4.0, "IA local (Whisper base)"))
     r = client.post(
         "/visitas",
         data={"paciente_id": "p1", "relato_texto": "Acabou o remédio da pressão."},
@@ -189,7 +189,7 @@ def test_audio_e_texto_juntos_usam_os_dois(client, monkeypatch):
 def test_audio_sem_pontuacao_nao_nega_o_texto_digitado(client, monkeypatch):
     import ia
 
-    monkeypatch.setattr(ia, "transcrever", lambda *_a, **_k: "Disse que não tem dor")
+    monkeypatch.setattr(ia, "transcrever", lambda *_a, **_k: ("Disse que não tem dor", 2.0, "IA local (Whisper base)"))
     r = client.post(
         "/visitas",
         data={"paciente_id": "p1", "relato_texto": "Está com falta de ar."},
@@ -250,3 +250,32 @@ def test_falta_de_remedio_da_diabetes_nao_vira_sinal_da_hipertensao():
     visita = VisitaRegistro(**next(v for v in db["visitas"] if v["id"] == "v-p2-1"))
     ids = {c.indicador.id for c in contexto_visita(joao, visita.alertas)}
     assert {"icsap", "internacao_diabetes"} <= ids and "mortalidade_circulatorio" not in ids
+
+
+def test_visita_registra_o_audio_enviado(client, monkeypatch):
+    import ia
+    monkeypatch.setattr(ia, "transcrever", lambda *_a, **_k: ("Está com tontura desde ontem.", 13.2, "IA local (Whisper base)"))
+    r = client.post(
+        "/visitas",
+        data={"paciente_id": "p1", "relato_texto": "Família pediu fralda.", "origem_audio": "arquivo"},
+        files={"audio": ("visita-dona-maria.ogg", b"x" * 3000, "audio/ogg")},
+    ).json()
+    assert r["origem_relato"] == "audio_e_texto"
+    assert r["audio"] == {
+        "origem": "arquivo", "nome_arquivo": "visita-dona-maria.ogg", "formato": "audio/ogg", "tamanho_kb": 3,
+        "duracao_s": 13.2, "transcricao": "Está com tontura desde ontem.", "transcrito_por": "IA local (Whisper base)",
+    }
+    assert r["ficha_por"].startswith("modo simulado")
+    assert client.post("/visitas", data={"paciente_id": "p3", "relato_texto": "Tudo bem."}).json()["origem_relato"] == "texto"
+
+
+def test_cadastra_paciente_novo_e_registra_visita(client):
+    p = client.post("/pacientes", json={
+        "nome": "Rosa Lima", "idade": 71, "condicoes": ["diabetes", " hipertensão "], "endereco": "Rua das Flores, 12", "microarea": "MA-02",
+    })
+    assert p.status_code == 201
+    p = p.json()
+    assert p["grupo"] == "cronico" and p["condicoes"] == ["diabetes", "hipertensão"] and p["endereco"] == "Rua das Flores, 12"
+    v = client.post("/visitas", data={"paciente_id": p["id"], "relato_texto": "Dona Rosa Lima mora na Rua das Flores, 12 e está sem insulina."}).json()
+    assert "Rosa" not in v["relato_original"] and "Flores" not in v["relato_original"]
+    assert client.post("/pacientes", json={"nome": "X", "idade": 200, "microarea": "MA-02"}).status_code == 422
