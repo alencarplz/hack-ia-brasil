@@ -152,3 +152,21 @@ def test_falha_na_transcricao_devolve_503_e_nao_grava(client, monkeypatch):
     )
     assert r.status_code == 503
     assert len(client.get("/pacientes/p1/visitas").json()) == antes
+
+
+def test_visita_offline_anterior_atualiza_comparacao_da_seguinte(client):
+    from datetime import datetime, timedelta
+
+    atual = client.post("/visitas", data={"paciente_id": "p1", "relato_texto": "Está bem, tomando os remédios."}).json()
+    offline = client.post(
+        "/visitas",
+        data={
+            "paciente_id": "p1",
+            "relato_texto": "Está com tontura e sem o remédio da pressão.",
+            "id_local": "a1b2c3d4-0000-4000-8000-0000000000bb",
+            "registrada_em": (datetime.now() - timedelta(hours=1)).isoformat(),
+        },
+    ).json()
+    seguinte = client.get(f"/visitas/{atual['id']}").json()
+    assert seguinte["comparacao"]["antes"]["sintomas"] == offline["ficha"]["sintomas"]
+    assert seguinte["comparacao"]["antes"]["adesao_medicacao"] == offline["ficha"]["adesao_medicacao"]

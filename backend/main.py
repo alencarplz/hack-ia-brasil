@@ -190,6 +190,20 @@ def fila_ubs(
     return fila
 
 
+def _recomparar_seguinte(db: dict, nova: VisitaRegistro) -> None:
+    """Visita offline que chega depois de uma mais recente: a seguinte passa a ser comparada com ela."""
+    seguintes = [v for v in _visitas_do_paciente(db, nova.paciente_id) if v.data > nova.data]
+    if not seguintes:
+        return
+    seguinte = seguintes[-1]
+    comparacao, alertas_comp = comparar_visitas(seguinte.ficha, nova)
+    seguinte.comparacao = comparacao
+    seguinte.alertas = [a for a in seguinte.alertas if a.origem != "comparacao"] + alertas_comp
+    if seguinte.status == "pendente":
+        seguinte.prioridade = calcular_prioridade(seguinte.alertas)
+    db["visitas"][_index_visita(db, seguinte.id)] = seguinte.model_dump()
+
+
 @app.post("/visitas", response_model=VisitaRegistro, dependencies=[Depends(limite_visitas)])
 async def criar_visita(
     paciente_id: str = Form(...),
@@ -249,6 +263,7 @@ async def criar_visita(
             recebida_em=_agora(),
         )
         db["visitas"].append(visita.model_dump())
+        _recomparar_seguinte(db, visita)
         save_db(db)
     auditar(usuario, "registrar_visita", visita.id)
     return visita
