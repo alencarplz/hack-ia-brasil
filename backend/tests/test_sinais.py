@@ -117,3 +117,11 @@ def test_sangue_no_catarro():
 
 def test_nao_ha_sangue_no_catarro():
     assert "relato de tosse com sangue" not in _alertas("Tem tosse, mas não há sangue no catarro.")
+
+
+def test_nao_esta_bem_nao_nega_queda_seguinte():
+    from sinais import detectar_sinais
+    from schemas import FichaIA
+    ficha = FichaIA(mobilidade="", sintomas=[], adesao_medicacao="", necessidade_relatada="", proximo_acompanhamento="", resumo="", campos_ausentes=[])
+    alertas = detectar_sinais("Não está bem e caiu ontem.", ficha, PACIENTES["p2"])
+    assert any("queda" in a.motivo for a in alertas)
