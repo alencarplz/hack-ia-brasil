@@ -502,12 +502,16 @@ _CONDICOES_FALA = {
     "gestante": ("gravida", "gestante", "gestacao", "gravidez"),
     "acamado": ("acamad",),
 }
-_FAMILIAR = r"(?i)\b(?:o|a|os|as|seu|sua|seus|suas|um|uma)\s+(?:filh[oa]s?|net[oa]s?|bisnet[oa]s?|m[aã]e|pai|marido|esposa|mulher|irm[aã]o?s?|vizinh[oa]s?|sobrinh[oa]s?|genro|nora|cuidador[a]?|beb[eê])\b"
-_RESPONSAVEL_DE = r"(?i)\b(?:m[aã]e|pai|av[oóô]|tia|tio|madrinha|padrinho|respons[aá]vel|cuidador[a]?)\s+d[aeo]s?\b"
-_PARENTE_DE = (
-    r"(?i:\b(filh[oa]|net[oa]|m[aã]e|pai|marido|esposa|mulher|irm[aã]o?|vizinh[oa]|sobrinh[oa]|genro|nora|cuidador[a]?)"
-    r"\s+d[aeo]\s*)$"
+_PARENTESCO = r"(?:filh[oa]s?|(?:bis)?net[oa]s?|m[aã]es?|pais?|maridos?|espos[oa]s?|irm[aã]o?s?|av[oóô]s?|ti[oa]s?|sobrinh[oa]s?|genros?|noras?)"
+_OUTRA_PESSOA = r"(?:beb[eê]s?|crian[cç]as?|cuidador(?:as?|es)?|vizinh[oa]s?)"
+_ARTIGO = r"(?:o|a|os|as|um|uma)"
+_FAMILIAR = (
+    rf"(?i)\b(?:{_ARTIGO}\s+(?:{_PARENTESCO}|{_OUTRA_PESSOA}|mulher\s+d(?:[aeo]|el[ae])s?)"
+    rf"|(?:seu|sua|seus|suas)\s+(?:{_PARENTESCO}|{_OUTRA_PESSOA}|mulher))\b"
 )
+_RESPONSAVEL_DE = r"(?i)\b(?:m[aã]e|pai|av[oóô]|tia|tio|madrinha|padrinho|respons[aá]vel|cuidador[a]?)\s+d[aeo]s?\b"
+_PARENTE_DE = rf"(?i:\b(?:{_PARENTESCO}|{_OUTRA_PESSOA}|mulher)\s+d[aeo]s?\s*)$"
+_APOSTO_FAMILIAR = rf"(?i:\s*,\s*(?:o|a|um|uma)\s+(?:{_PARENTESCO}|{_OUTRA_PESSOA})(?<!s)\s*(?=,))"
 
 
 _SEM_TRATAMENTO = (
@@ -552,6 +556,8 @@ def extrair_paciente(texto: str) -> DadosPaciente:
             citados.append((m.start(1), m.end(), m.group(1), normalizar(m.group(1))))
     citados.sort()
     nome = citados[0] if len({c[3] for c in citados}) == 1 else None
+    if nome and (aposto := re.match(_APOSTO_FAMILIAR, texto[nome[1]:])):
+        texto = texto[:nome[1]] + texto[nome[1] + aposto.end():]
     perto_do_nome = re.split(r"[.!?;]", texto[nome[1]:])[0][:60] if nome else ""
     perto_do_nome = re.split(_FAMILIAR, perto_do_nome)[0]  # "Dona Maria e o neto de 8 anos": 8 é do neto
     perto_do_nome = re.sub(rf"{_RESPONSAVEL_DE}[^,;]*", "", perto_do_nome)  # "mãe de menina de 12 anos": 12 é da filha
@@ -559,7 +565,10 @@ def extrair_paciente(texto: str) -> DadosPaciente:
         int(m.group(2)) for m in re.finditer(r"(?i:\b(h[aá]|faz|desde|por|durante)\s+)?\b(\d{1,3})\s*anos\b", perto_do_nome)
         if not m.group(1) and int(m.group(2)) <= 120
     ), None)
-    norm = normalizar(texto)
+    if nome and (titulo := re.search(rf"(?i:\b{_ARTIGO}\s+{_OUTRA_PESSOA}\s+)$", texto[:nome[0]])):
+        texto = texto[:titulo.start()] + texto[nome[0]:]
+    frases = re.split(r"[.!?;]", texto)
+    norm = normalizar(". ".join(re.split(_FAMILIAR, frase, maxsplit=1)[0] for frase in frases))
     return DadosPaciente(
         nome=nome[2] if nome else None,
         idade=idade,

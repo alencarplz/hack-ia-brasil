@@ -2,10 +2,11 @@
 
 ![PortaAporta — o ACS fala o que viu, a UBS sabe por onde começar](docs/capa.png)
 
-> O ACS fala o que viu na casa. A UBS recebe uma ficha formal, a prioridade explicada e o retrato do bairro.
-> **A IA sugere, a equipe valida. Não é diagnóstico.**
+O PortaAporta ajuda Agentes Comunitários de Saúde (ACS) a registrar visitas domiciliares e equipes de Unidades Básicas de Saúde (UBS) a decidir quais casos revisar primeiro. Em vez de organizar relatos soltos à mão, o ACS envia texto ou áudio e o sistema monta uma ficha, destaca sinais de atenção e compara com a visita anterior. **A equipe de saúde decide; a sugestão automática não é diagnóstico.**
 
 Projeto de hackathon (IA Brasil) com dados fictícios. Município padrão: João Pessoa/PB, com 24 bairros como microáreas.
+
+[Como rodar](#como-rodar) · [Como atualizar](#atualizando-na-sua-máquina) · [Testes](#testes)
 
 ## O que é
 
@@ -67,7 +68,7 @@ Outros diferenciais:
 | Dados públicos | API do Observatório da Saúde Pública e API de localidades do IBGE | Indicadores do município ligados ao caso |
 | Persistência | JSON local com trava e criptografia opcional (`cryptography`) | Demo sem banco externo |
 | Offline | Fila no `localStorage` com chave de idempotência | Visitas sem sinal |
-| Testes | pytest (146 testes), `tsc`, oxlint | Regras, segurança, território e WhatsApp |
+| Testes | pytest, `tsc`, oxlint | Regras, segurança, território e WhatsApp |
 | Design | Skills de design de interface e animação em `.agents/skills/` | Acabamento da interface |
 
 ## Arquitetura
@@ -102,48 +103,35 @@ Módulos principais do backend:
 - Protótipo com dados fictícios, sem validação clínica formal das regras.
 - As sugestões não substituem o julgamento da equipe nem protocolos do Ministério da Saúde.
 - O WhatsApp real exige token válido da Meta, um endereço HTTPS público e a lista de ACS autorizados.
+## O que você encontra no app
 
-## Estrutura
+- **Painel UBS:** fila de triagem, ficha de cada visita e revisão pela equipe.
+- **Território e mapa de calor:** sinais por bairro, busca ativa e comparação das visitas mais recentes com indicadores oficiais do Observatório da Saúde Pública.
+- **WhatsApp do ACS:** relatos enviados ao número configurado viram visitas na mesma fila do app. As fichas identificam o canal de origem, e as visitas entram nos indicadores do território pelos mesmos critérios das visitas feitas no app.
 
-- `frontend/`: app React, TypeScript e Vite com a interface PortaAporta: registro de visitas, painel da UBS, fichas, território e mapa de calor.
-- `backend/`: API FastAPI, integrações com Gemini, WhatsApp e Observatório da Saúde Pública, regras de alerta e armazenamento local em JSON.
-- `backend/data/db.json`: dados fictícios usados na primeira execução. As alterações vão para `backend/data/db.local.json` por padrão.
+O frontend está em `frontend/` (React e Vite); a API e os dados de demonstração ficam em `backend/` (FastAPI).
 
 ## Atualizando na sua máquina
 
-Pare a API e o frontend. Na pasta do repositório, com as alterações locais salvas, rode na primeira vez:
-
-```bash
-git fetch origin
-git switch --track origin/devin/1795881057-observatorio
-```
-
-Se já estiver nessa branch, use `git pull --ff-only`. Reinstale as dependências e reinicie a API e o app seguindo os comandos abaixo. Mantenha seu `backend/.env` e o banco local; compare as opções do seu `.env` com as do novo `.env.example`. No Windows, rode os comandos no WSL.
+Pare a API e o frontend. Na pasta do repositório, com as alterações locais salvas e na branch que você quer atualizar, rode `git pull --ff-only`. Preserve o `backend/.env` e o banco local, reinstale as dependências e reinicie a API e o app seguindo os passos abaixo.
 
 ## Como rodar
 
-Tenha **Python 3.12** e **Node.js 24 com npm**. Execute os comandos abaixo a partir da raiz do repositório.
+Instale **Python 3.12** e **Node.js 24 com npm**. No Linux ou macOS, use o terminal. No Windows, use o **WSL com Ubuntu**, pois o backend usa `fcntl`, indisponível no Python nativo do Windows. Para instalar o WSL, rode `wsl --install -d Ubuntu` no PowerShell como administrador; depois instale Python e Node.js no Ubuntu e rode os comandos lá.
 
-**Windows:** use o WSL (Ubuntu). O armazenamento usa `fcntl`, que não existe no Python nativo do Windows. Se ainda não tiver WSL, execute no PowerShell como administrador:
+Abra dois terminais na pasta do repositório:
 
-```powershell
-wsl --install -d Ubuntu
-```
-
-Reinicie se solicitado. Abra o Ubuntu, instale Python e Node.js nele e siga os mesmos passos de Linux/macOS.
-
-**Terminal 1 — API:**
+**Terminal 1 — API**
 
 ```bash
 cd backend
 python3.12 -m venv venv
 source venv/bin/activate
 python -m pip install -r requirements.txt
-test -f .env || cp .env.example .env
 python -m uvicorn main:app --reload --port 8000
 ```
 
-**Terminal 2 — app:**
+**Terminal 2 — frontend**
 
 ```bash
 cd frontend
@@ -151,47 +139,15 @@ npm ci
 npm run dev
 ```
 
-Abra [localhost:5173](http://localhost:5173) e use **Registrar visita** para enviar um relato de teste por texto. Depois, veja o caso no **Painel UBS**. A documentação interativa da API fica em [localhost:8000/docs](http://localhost:8000/docs).
+Abra [localhost:5173](http://localhost:5173). Em **Registrar visita**, escolha um paciente fictício e envie um relato de teste por texto. Veja a ficha no **Painel UBS**. A [documentação da API](http://localhost:8000/docs) fica na porta 8000.
 
-Na aba **Território**, selecione um município para comparar seus indicadores oficiais do Observatório da Saúde Pública com a última visita de cada paciente. As fichas também mostram os indicadores relevantes ao caso, quando houver.
+### Configuração opcional
 
-### Configuração
+A demonstração funciona sem login, chave do Gemini ou conta na Meta. Use apenas dados fictícios.
 
-A demonstração local funciona sem chave e sem login. Use apenas dados fictícios.
-
-| Variável | Para que serve |
-| --- | --- |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | A chave ativa a estruturação com Gemini; o modelo padrão é `gemini-2.5-flash`. Sem chave ou com `IA_MOCK=1`, a ficha usa regras locais. |
-| `TRANSCRICAO`, `WHISPER_MODEL` | O padrão é transcrição local por Whisper; o modelo pode ser baixado no primeiro uso. `TRANSCRICAO=gemini` envia o áudio ao Gemini, salvo se `ENVIAR_AUDIO_IA=0`. |
-| `USUARIOS`, `DB_KEY` | Configuram, respectivamente, o login por perfil (`acs` ou `ubs`) e a criptografia do banco local. Veja [`backend/.env.example`](backend/.env.example). |
-| `VITE_API_URL` | Opcional no frontend. O padrão é `/api`, encaminhado pelo Vite à porta 8000. Para chamadas diretas de outra origem, confira `CORS_ORIGINS` no backend. |
-
-## API: rotas principais
-
-| Rota | O que faz |
-| --- | --- |
-| `GET /pacientes` e `GET /pacientes/{paciente_id}/visitas` | Listam pacientes e o histórico de visitas. |
-| `POST /visitas` | Registra uma visita com `paciente_id` e `relato_texto` ou `audio` em formulário multipart. |
-| `GET /fila-ubs` e `GET /visitas/{visita_id}` | Consultam a fila de triagem e a ficha de um caso. |
-| `PATCH /visitas/{visita_id}/validacao` | Registra a revisão da equipe da UBS. |
-| `GET /radar`, `GET /busca-ativa` e `GET /territorio/mapa-calor` | Mostram sinais por microárea, a lista de busca ativa e o mapa por bairro. |
-| `GET /observatorio` e `GET /visitas/{visita_id}/contexto-municipal` | Consultam os indicadores no território e o contexto municipal da visita. |
-| `GET /whatsapp/webhook` e `POST /whatsapp/webhook` | Verificam o webhook e recebem mensagens da Meta, respectivamente. |
-
-Exemplo no modo demo, usando o paciente fictício `p1`:
-
-```bash
-curl -X POST http://localhost:8000/visitas \
-  -F 'paciente_id=p1' \
-  -F 'relato_texto=Paciente relata tontura desde ontem.'
-```
-
-## Canal WhatsApp (opcional)
-
-Um ACS autorizado envia áudio ou texto ao número da Cloud API da Meta. O bot tenta identificar o paciente na microárea do ACS pelo relato; se não houver um cadastro e o relato informar nome e idade, pode cadastrar um novo paciente. Caso contrário, pede que o ACS escolha pelo código. A visita entra no mesmo banco e na mesma fila da UBS, com a indicação **recebida pelo WhatsApp** na ficha. Quando é a visita mais recente do paciente e atende a um indicador, também conta no resumo do Território.
-
-No `backend/.env`, configure `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` e `WHATSAPP_ACS` (formato `numero|microarea|nome`, com a microárea igual à do cadastro; separe vários ACS por `;`). Na Meta, aponte para `https://<seu-endereço>/whatsapp/webhook` e assine o evento `messages`. Veja o [passo a passo do backend](backend/README.md#canal-whatsapp-demo-grátis-com-o-número-de-teste-da-meta) e as [notas de privacidade](backend/LGPD.md).
+- **Gemini:** use [`backend/.env.example`](backend/.env.example) como modelo para `backend/.env` e preencha `GEMINI_API_KEY`. Sem chave, a ficha usa regras locais.
+- **WhatsApp real:** configure a Cloud API da Meta, os números autorizados e o webhook seguindo o [guia do backend](backend/README.md#canal-whatsapp-demo-grátis-com-o-número-de-teste-da-meta).
 
 ## Testes
 
-Com o ambiente virtual ativado, rode `python -m pytest -q tests` em `backend/`. Os testes não exigem chaves do Gemini ou da Meta. Para verificar a compilação do app, rode `npm run build` em `frontend/`.
+Com o ambiente virtual ativo, rode `python -m pytest -q tests` em `backend/`. Para verificar a compilação do frontend, rode `npm run build` em `frontend/`.

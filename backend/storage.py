@@ -2,6 +2,7 @@ import fcntl
 import json
 import os
 import re
+import tempfile
 import threading
 from pathlib import Path
 
@@ -86,10 +87,14 @@ def save_db(db: dict) -> None:
     fernet = _fernet()
     if fernet:
         raw = fernet.encrypt(raw)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_bytes(raw)
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, path)
+    arquivo = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+    tmp = Path(arquivo.name)
+    try:
+        with arquivo:
+            arquivo.write(raw)
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 class _DbLock:

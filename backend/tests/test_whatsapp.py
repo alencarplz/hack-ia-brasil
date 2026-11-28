@@ -18,6 +18,7 @@ def wa(client, monkeypatch):
     monkeypatch.setenv("WHATSAPP_APP_SECRET", SEGREDO)
     monkeypatch.setenv("WHATSAPP_VERIFY_TOKEN", "verifica")
     monkeypatch.setenv("WHATSAPP_ACS", f"{NUMERO}|Cruz das Armas|Carlos ACS")
+    monkeypatch.setattr(whatsapp, "limite_whatsapp", whatsapp.LimiteRequisicoes(10, 60))
     whatsapp.conversas.limpar()
     enviados: list[tuple[str, dict]] = []
     monkeypatch.setattr(whatsapp, "_enviar", lambda numero, conteudo: enviados.append((numero, conteudo)))
@@ -413,6 +414,49 @@ def test_idade_de_familiar_nao_vai_para_o_paciente():
     assert extrair_paciente("Visitei Dona Maria, 72 anos, e o neto de 8 anos").idade == 72
 
 
+@pytest.mark.parametrize("trecho", [
+    " e o bebê tem 2 anos",
+    " e a criança tem 6 anos",
+    ". A cuidadora tem diabetes",
+    ". A vizinha tem diabetes",
+])
+def test_dados_de_outra_pessoa_nao_vao_para_o_paciente(trecho):
+    from ia import extrair_paciente
+
+    dados = extrair_paciente("Visitei Dona Alice" + trecho)
+    assert dados.nome == "Dona Alice"
+    assert dados.idade is None
+    assert dados.condicoes == []
+
+
+def test_crianca_nomeada_pode_ser_a_paciente():
+    from ia import extrair_paciente
+
+    dados = extrair_paciente("A criança Lucas, 12 anos, tem diabetes.")
+    assert dados.nome == "Lucas"
+    assert dados.idade == 12
+    assert dados.condicoes == ["diabetes"]
+
+
+def test_aposto_depois_do_nome_descreve_a_paciente():
+    from ia import extrair_paciente
+
+    dados = extrair_paciente("Visitei Dona Alice, a avó, 72 anos")
+    assert dados.nome == "Dona Alice"
+    assert dados.idade == 72
+    dados = extrair_paciente("Visitei Dona Alice, a avó, 72 anos, com hipertensão, e a cuidadora tem diabetes.")
+    assert dados.condicoes == ["hipertensão"]
+
+
+def test_parentes_no_plural_depois_do_nome_nao_descrevem_a_paciente():
+    from ia import extrair_paciente
+
+    dados = extrair_paciente("Visitei Dona Alice, os netos, 8 e 10 anos, têm diabetes.")
+    assert dados.nome == "Dona Alice"
+    assert dados.idade is None
+    assert dados.condicoes == []
+
+
 def test_tunel_so_libera_o_webhook(client):
     h = {"cf-connecting-ip": "1.2.3.4"}
     assert client.post("/whatsapp/simular", json={"texto": "x", "microarea": "y"}, headers=h).status_code == 403
@@ -432,3 +476,54 @@ def test_status_token_expirado(client, monkeypatch):
 def test_mulher_de_45_anos_e_a_paciente():
     from ia import extrair_paciente
     assert extrair_paciente("Visitei Dona Alice, mulher de 45 anos, está bem").idade == 45
+
+
+def test_whatsapp_nao_registra_no_homonimo_com_um_ano_de_diferenca(client, wa):
+    pacientes = client.get("/pacientes").json()
+    davi = next(p for p in pacientes if p["id"] == "p6")
+    idade = davi["idade"] + 1
+    visita_anterior = client.get("/pacientes/p6/visitas").json()
+    assert _post(client, _texto("idade", f"Visitei o Davi, {idade} anos, com tosse.")).status_code == 200
+    assert client.get("/pacientes").json() == pacientes
+    assert client.get("/pacientes/p6/visitas").json() == visita_anterior
+    lista = _ultima_lista(wa)
+    assert _post(client, _escolha("novo-davi", "novo", lista)).status_code == 200
+    cadastrados = [p for p in client.get("/pacientes").json() if p not in pacientes]
+    assert [(p["nome_ficticio"], p["idade"]) for p in cadastrados] == [("Davi", idade)]
+    assert client.get(f"/pacientes/{cadastrados[0]['id']}/visitas").json()[0]["canal"] == "whatsapp"
+    assert client.get("/pacientes/p6/visitas").json() == visita_anterior
+
+
+def test_whatsapp_confirma_paciente_existente_depois_do_aniversario(client, wa):
+    pacientes = client.get("/pacientes").json()
+    davi = next(p for p in pacientes if p["id"] == "p6")
+    visitas = client.get("/pacientes/p6/visitas").json()
+    assert _post(client, _texto("aniversario", f"Visitei o Davi, {davi['idade'] + 1} anos, com tosse.")).status_code == 200
+    assert client.get("/pacientes").json() == pacientes
+    assert client.get("/pacientes/p6/visitas").json() == visitas
+    lista = _ultima_lista(wa)
+    linhas = wa[-1][1]["interactive"]["action"]["sections"][0]["rows"]
+    assert linhas[0]["id"] == f"{lista}:p6"
+    assert any(linha["id"] == f"{lista}:novo" for linha in linhas)
+    assert _post(client, _escolha("davi-existente", "p6", lista)).status_code == 200
+    assert client.get("/pacientes").json() == pacientes
+    atualizadas = client.get("/pacientes/p6/visitas").json()
+    assert len(atualizadas) == len(visitas) + 1
+    assert atualizadas[0]["canal"] == "whatsapp"
+
+
+def test_whatsapp_nao_cadastra_doenca_da_mae_na_paciente(client, wa):
+    relato = "Visitei Dona Elisa, 45 anos, com hipertensão, e a mãe tem diabetes. A irmã está grávida."
+    assert _post(client, _texto("mae", relato)).status_code == 200
+    elisa = next(p for p in client.get("/pacientes").json() if p["nome_ficticio"] == "Dona Elisa")
+    assert elisa["condicoes"] == ["hipertensão"]
+    assert elisa["grupo"] == "cronico"
+
+
+def test_whatsapp_cadastra_gestacao_quando_mulher_descreve_a_paciente(client, wa):
+    relato = "Visitei Dona Alice, uma mulher grávida de 45 anos. A mulher do irmão tem diabetes."
+    assert _post(client, _texto("gestante", relato)).status_code == 200
+    alice = next(p for p in client.get("/pacientes").json() if p["nome_ficticio"] == "Dona Alice")
+    assert alice["idade"] == 45
+    assert alice["grupo"] == "gestante"
+    assert alice["condicoes"] == ["gestante"]

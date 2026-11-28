@@ -56,7 +56,11 @@ def _afirmado(norm: str, padrao: str, negacao: re.Pattern) -> bool:
     if padrao.startswith("nao "):  # o próprio padrão já é a negação ("não consegue respirar", "não anda")
         return re.search(padrao, norm) is not None
     for m in re.finditer(padrao, norm):
-        prefixo = re.split(r"\b(?:mas|porem|so que|entretanto|contudo)\b|\bnao (?:esta|ta|anda|se sente|e) (?:muito )?bem\b", norm[: m.start()])[-1]
+        prefixo = re.split(
+            r"\b(?:mas|porem|so que|entretanto|contudo|e (?:sente|sentiu|tem|teve|apresenta|relata|(?:esta|ta) com))\b"
+            r"|\bnao (?:esta|ta|anda|se sente|e) (?:muito )?bem\b",
+            norm[: m.start()],
+        )[-1]
         if not negacao.search(prefixo):
             return True
     return False

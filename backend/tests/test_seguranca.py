@@ -18,6 +18,7 @@ def _login(client, login, senha="senha-forte-1"):
 def com_usuarios(monkeypatch):
     h = seguranca.gerar_hash("senha-forte-1")
     monkeypatch.setenv("USUARIOS", f"carlos|Carlos ACS|acs|{h};ana|Enf. Ana|ubs|{h}")
+    monkeypatch.setattr(main, "limite_login", seguranca.LimiteRequisicoes(5, 60))
 
 
 def test_login_sessao_e_perfis(client, com_usuarios):
@@ -65,6 +66,14 @@ def test_auditoria_registra_acessos(client, com_usuarios, tmp_path):
     client.get("/visitas/v-p1-2")
     linhas = [json.loads(x) for x in (tmp_path / "acessos.jsonl").read_text().splitlines()]
     assert {"usuario": "Enf. Ana", "acao": "ver_visita", "alvo": "v-p1-2"}.items() <= linhas[-1].items()
+
+
+def test_limite_login_independe_do_usuario(client, com_usuarios, monkeypatch):
+    monkeypatch.setattr(main, "limite_login", seguranca.LimiteRequisicoes(2, 60))
+    for login in ("ninguem", "carlos"):
+        assert client.post("/login", json={"login": login, "senha": "errada"}).status_code == 401
+    resposta = client.post("/login", json={"login": "ana", "senha": "senha-forte-1"})
+    assert resposta.status_code == 429
 
 
 def test_audio_que_nao_e_audio_e_recusado(client):
@@ -120,6 +129,30 @@ def test_banco_criptografado(tmp_path, monkeypatch):
     storage.save_db(db)
     assert b"Maria" not in (tmp_path / "db.json").read_bytes()
     assert storage.load_db() == db
+
+
+def test_banco_temporario_criado_com_permissoes_restritas(tmp_path, monkeypatch):
+    import os
+    import stat
+
+    import storage
+
+    banco = tmp_path / "db.json"
+    monkeypatch.setenv("DB_PATH", str(banco))
+    monkeypatch.delenv("DB_KEY", raising=False)
+    chmod = os.chmod
+
+    def verificar_permissoes_antes_do_chmod(path, modo):
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
+        chmod(path, modo)
+
+    monkeypatch.setattr(storage.os, "chmod", verificar_permissoes_antes_do_chmod)
+    mascara = os.umask(0o022)
+    try:
+        storage.save_db({"pacientes": [], "visitas": []})
+    finally:
+        os.umask(mascara)
+    assert stat.S_IMODE(banco.stat().st_mode) == 0o600
 
 
 def test_revisao_correcoes_anonimizacao():

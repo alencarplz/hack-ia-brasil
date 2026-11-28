@@ -33,6 +33,8 @@ MAX_RELATO_CHARS = 5000
 MAX_WEBHOOK_BYTES = 1024 * 1024
 PENDENTE_TTL_S = 30 * 60
 MAX_LINHAS_LISTA = 10
+NOVO_PACIENTE = "novo"
+ROTULO_NOVO_PACIENTE = "Cadastrar novo paciente"
 GRUPO_LABEL = {
     "idoso_acamado": "idoso(a) acamado(a)",
     "cronico": "doença crônica",
@@ -174,17 +176,21 @@ def enviar_texto(numero: str, texto: str) -> None:
     _enviar(numero, {"type": "text", "text": {"body": texto}})
 
 
-def enviar_lista_pacientes(acs: AcsWhatsApp, pacientes: list[Paciente], lista: str) -> None:
+def enviar_lista_pacientes(acs: AcsWhatsApp, pacientes: list[Paciente], lista: str, oferecer_novo: bool = False) -> None:
+    limite = MAX_LINHAS_LISTA - int(oferecer_novo)
     linhas = [
         {
             "id": f"{lista}:{p.id}",
             "title": f"{p.id.upper()} · {p.microarea}"[:24],
             "description": f"{GRUPO_LABEL.get(p.grupo, p.grupo)}, {p.idade} anos"[:72],
         }
-        for p in pacientes[:MAX_LINHAS_LISTA]
+        for p in pacientes[:limite]
     ]
     texto = "Relato recebido. De qual paciente é?"
-    if len(pacientes) > MAX_LINHAS_LISTA:
+    if oferecer_novo:
+        texto = "Há um cadastro com nome e idade parecidos. Selecione o paciente ou escolha cadastrar um novo."
+        linhas.append({"id": f"{lista}:{NOVO_PACIENTE}", "title": ROTULO_NOVO_PACIENTE})
+    if len(pacientes) > limite:
         texto += " Se não estiver na lista, responda com o código (ex.: P12)."
     _enviar(acs.numero, {
         "type": "interactive",
@@ -217,6 +223,11 @@ def _pacientes_da_microarea(microarea: str) -> list[Paciente]:
     return sorted(pacientes, key=lambda p: (len(p.id), p.id))
 
 
+def _priorizar_pacientes(pacientes: list[Paciente], proximos: list[Paciente]) -> list[Paciente]:
+    sugestoes = {p.id for p in proximos}
+    return sorted(pacientes, key=lambda p: p.id not in sugestoes)
+
+
 def _registrar(acs: AcsWhatsApp, paciente_id: str, lista: Optional[str] = None) -> None:
     relato = conversas.retirar(acs.numero, lista)
     esperou = False
@@ -235,6 +246,9 @@ def _registrar(acs: AcsWhatsApp, paciente_id: str, lista: Optional[str] = None) 
     if relato is LISTA_ANTIGA:
         enviar_texto(acs.numero, "Essa lista é de um relato anterior. Escolha o paciente na lista mais recente.")
         return
+    if paciente_id == NOVO_PACIENTE and lista is not None and "dados_novo" in relato:
+        _gravar(acs, None, relato)
+        return
     paciente = next((p for p in _pacientes_da_microarea(acs.microarea) if p.id == paciente_id.lower()), None)
     if paciente is None:
         conversas.devolver(acs.numero, relato)
@@ -243,13 +257,18 @@ def _registrar(acs: AcsWhatsApp, paciente_id: str, lista: Optional[str] = None) 
     _gravar(acs, paciente, relato)
 
 
-def _gravar(acs: AcsWhatsApp, paciente: Paciente, relato: dict, novo: bool = False) -> None:
+def _gravar(acs: AcsWhatsApp, paciente: Optional[Paciente], relato: dict, novo: bool = False) -> None:
     try:
         limite_whatsapp.registrar(f"wa:{acs.numero}")
     except HTTPException:
         conversas.devolver(acs.numero, relato)
-        enviar_texto(acs.numero, "Muitos registros em pouco tempo. Aguarde um minuto e envie o código do paciente.")
+        enviar_texto(acs.numero, "Muitos registros em pouco tempo. Aguarde um minuto e confirme a escolha novamente.")
         return
+    if paciente is None:
+        paciente, novo, _ = paciente_do_relato(relato["dados_novo"], acs.microarea, confirmar_novo=True)
+        if paciente is None:
+            enviar_texto(acs.numero, "O cadastro mudou desde a escolha. Envie o relato novamente.")
+            return
     audio = RegistroAudio(**relato["audio"]) if relato.get("audio") else None
     visita = registrar_visita(paciente, relato["texto"], canal="whatsapp", audio=audio)
     usuario = Usuario(nome=f"{acs.nome} (WhatsApp)", papel="acs")
@@ -321,7 +340,7 @@ def processar_mensagem(msg: dict) -> None:
                 enviar_texto(acs.numero, f"Não consegui usar o áudio ({e.detalhe}). Envie de novo ou mande por texto.")
                 return
         dados = extrair_paciente(relato["texto"])
-        paciente, novo = paciente_do_relato(dados, acs.microarea)
+        paciente, novo, proximos = paciente_do_relato(dados, acs.microarea)
         if paciente is not None:
             _gravar(acs, paciente, relato, novo)
             return
@@ -331,8 +350,10 @@ def processar_mensagem(msg: dict) -> None:
         if not pacientes:
             enviar_texto(acs.numero, f"Nenhum paciente cadastrado na microárea {acs.microarea}.")
             return
+        if proximos:
+            relato["dados_novo"] = dados
         relato = conversas.guardar(acs.numero, relato)
-        enviar_lista_pacientes(acs, pacientes, relato["lista"])
+        enviar_lista_pacientes(acs, _priorizar_pacientes(pacientes, proximos), relato["lista"], bool(proximos))
     except Exception:
         log.exception("Falha ao processar mensagem do WhatsApp")
         try:
@@ -433,23 +454,32 @@ def simular_conversa(body: SimulacaoWhatsApp, usuario: Optional[Usuario] = Depen
     """Mesma conversa do webhook, sem a Meta: para demonstrar e treinar o ACS. Grava a visita com canal WhatsApp."""
     pacientes = _pacientes_da_microarea(body.microarea)
     novo = False
-    if body.paciente_id:
+    proximos = []
+    chave_limite = f"wa-sim:{usuario.login if usuario else 'demo'}"
+    if body.paciente_id == NOVO_PACIENTE:
+        limite_whatsapp.registrar(chave_limite)
+        paciente, novo, _ = paciente_do_relato(extrair_paciente(body.texto), body.microarea, confirmar_novo=True)
+        if paciente is None:
+            raise HTTPException(409, "Cadastro não requer mais confirmação. Envie o relato novamente.")
+    elif body.paciente_id:
         paciente = next((p for p in pacientes if p.id == body.paciente_id), None)
         if paciente is None:
             raise HTTPException(404, "Paciente não encontrado nesta microárea")
     else:
-        paciente, novo = paciente_do_relato(extrair_paciente(body.texto), body.microarea)
+        paciente, novo, proximos = paciente_do_relato(extrair_paciente(body.texto), body.microarea)
     if paciente is None:
         if not pacientes:
             return {"respostas": [f"Nenhum paciente cadastrado na microárea {body.microarea}."], "pacientes": []}
-        return {
-            "respostas": ["Relato recebido. De qual paciente é?"],
-            "pacientes": [
-                {"id": p.id, "titulo": p.nome_ficticio, "descricao": f"{GRUPO_LABEL.get(p.grupo, p.grupo)}, {p.idade} anos"}
-                for p in pacientes[:MAX_LINHAS_LISTA]
-            ],
-        }
-    limite_whatsapp.registrar(f"wa-sim:{usuario.login if usuario else 'demo'}")
+        limite = MAX_LINHAS_LISTA - int(bool(proximos))
+        opcoes = [
+            {"id": p.id, "titulo": p.nome_ficticio, "descricao": f"{GRUPO_LABEL.get(p.grupo, p.grupo)}, {p.idade} anos"}
+            for p in _priorizar_pacientes(pacientes, proximos)[:limite]
+        ]
+        if proximos:
+            opcoes.append({"id": NOVO_PACIENTE, "titulo": ROTULO_NOVO_PACIENTE, "descricao": ""})
+        return {"respostas": ["Relato recebido. De qual paciente é?"], "pacientes": opcoes}
+    if body.paciente_id != NOVO_PACIENTE:
+        limite_whatsapp.registrar(chave_limite)
     visita = registrar_visita(paciente, body.texto.strip(), canal="whatsapp")
     if novo:
         auditar(usuario, "criar_paciente", paciente.id)
