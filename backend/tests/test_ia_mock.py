@@ -49,3 +49,16 @@ def test_regras_locais_respeitam_negacao_e_separam_sintomas():
     assert e("Tem comida em casa.").necessidade_relatada == "não informado"
     assert e("Estão sem comida em casa.").necessidade_relatada.startswith("Alimentação")
     assert e("A cuidadora disse que ela tem tontura.").necessidade_relatada == "não informado"
+
+
+def test_comparacao_ignora_redacao_diferente_da_mesma_adesao():
+    from comparacao import comparar_visitas
+    from ia import estruturar_local as e
+    from schemas import VisitaRegistro
+
+    antes = e("Esqueceu o remédio de pressão.")
+    anterior = VisitaRegistro(id="v0", paciente_id="p1", data="2026-11-01T10:00", relato_original="x", ficha=antes,
+                              alertas=[], prioridade="atencao", comparacao=None, status="revisado", historico_revisao=[])
+    comp, alertas = comparar_visitas(e("Está com tosse. Esqueceu a losartana de novo."), anterior)
+    assert [a.categoria for a in alertas] == ["atencao"]
+    assert not any("adesão" in d for d in comp.diferencas)
