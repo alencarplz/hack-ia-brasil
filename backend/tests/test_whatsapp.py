@@ -228,3 +228,10 @@ def test_extrair_paciente():
     d = extrair_paciente("A dona Ana Paula, gestante de 27 anos, está bem.")
     assert (d.nome, d.idade, d.grupo, d.condicoes) == ("Dona Ana Paula", 27, "gestante", ["gestação"])
     assert extrair_paciente("Ele disse que o seu remédio acabou.").nome is None
+
+
+def test_extrair_paciente_duracao_nao_e_idade():
+    from ia import extrair_paciente
+
+    assert extrair_paciente("Seu Zé tem diabetes há 10 anos.").idade is None
+    assert extrair_paciente("Seu Zé, 70 anos, tem diabetes faz 10 anos.").idade == 70

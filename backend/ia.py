@@ -306,11 +306,14 @@ class DadosPaciente(BaseModel):
 def extrair_paciente(texto: str) -> DadosPaciente:
     """Identificação do paciente no relato, feita localmente: o nome não sai do servidor."""
     nome = re.search(rf"\b({_HONORIFICO_FALA})\s+({_NOME_PROPRIO})", texto)
-    idade = re.search(r"\b(\d{1,3})\s*anos\b", texto)
+    idade = next((
+        int(m.group(2)) for m in re.finditer(r"(?i:\b(h[aá]|faz|desde|por|durante)\s+)?\b(\d{1,3})\s*anos\b", texto)
+        if not m.group(1) and int(m.group(2)) <= 120
+    ), None)
     norm = normalizar(texto)
     return DadosPaciente(
         nome=f"{nome.group(1).capitalize()} {nome.group(2)}" if nome else None,
-        idade=int(idade.group(1)) if idade and int(idade.group(1)) <= 120 else None,
+        idade=idade,
         grupo=next((g for g, termos in _GRUPOS_FALA if any(t in norm for t in termos)), None),
         condicoes=[c for c, termos in _CONDICOES_FALA.items() if any(t in norm for t in termos)],
     )
