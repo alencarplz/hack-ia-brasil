@@ -9,6 +9,7 @@ export interface EnvioPendente {
   texto: string
   audio: Blob | null
   registrada_em: string
+  dono?: string | null
   erro?: string
 }
 
@@ -24,6 +25,7 @@ export const EVENTO_FILA = 'copiloto:fila-offline'
 const BANCO = 'copiloto-offline'
 const STORE = 'envios'
 const CHAVE_RECEBIDAS = 'copiloto:recebidas'
+export const CACHE_PACIENTES = 'copiloto:pacientes'
 const STATUS_TEMPORARIOS = new Set([401, 408, 425, 429, 500, 502, 503, 504])
 
 function abrir(): Promise<IDBDatabase> {
@@ -46,6 +48,23 @@ async function noStore<T>(modo: IDBTransactionMode, fn: (s: IDBObjectStore) => I
 }
 
 const avisar = () => window.dispatchEvent(new Event(EVENTO_FILA))
+
+let dono: string | null = null
+
+/** Só a conta que registrou a visita a envia: outra pessoa no mesmo aparelho não assina pelo colega. */
+export function definirDono(d: string | null) {
+  dono = d
+  avisar()
+}
+
+export const donoAtual = () => dono
+export const eDoDono = (e: EnvioPendente) => (e.dono ?? null) === dono
+
+export function limparDadosLocais() {
+  localStorage.removeItem(CACHE_PACIENTES)
+  localStorage.removeItem(CHAVE_RECEBIDAS)
+  avisar()
+}
 
 export async function listarPendentes(): Promise<EnvioPendente[]> {
   const lista = await noStore('readonly', (s) => s.getAll() as IDBRequest<EnvioPendente[]>)
@@ -106,7 +125,7 @@ export function sincronizar(): Promise<void> {
   emAndamento ??= (async () => {
     try {
       for (const e of await listarPendentes()) {
-        if (e.erro) continue
+        if (e.erro || !eDoDono(e)) continue
         try {
           await enviarVisita(e)
           await descartar(e.id_local)

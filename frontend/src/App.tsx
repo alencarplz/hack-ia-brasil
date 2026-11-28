@@ -6,7 +6,9 @@ import Painel from './pages/Painel'
 import Registrar from './pages/Registrar'
 import FichaCaso from './pages/FichaCaso'
 import Territorio from './pages/Territorio'
-import { sincronizar, useFilaOffline } from './filaOffline'
+import { definirDono, eDoDono, limparDadosLocais, sincronizar, useFilaOffline } from './filaOffline'
+
+const CHAVE_SESSAO = 'copiloto:sessao'
 
 function Login({ onEntrar }: { onEntrar: () => void }) {
   const [login, setLogin] = useState('')
@@ -36,17 +38,31 @@ function Login({ onEntrar }: { onEntrar: () => void }) {
 export default function App() {
   const [sessao, setSessao] = useState<Sessao | null>(null)
   const carregar = useCallback(() => {
-    api.sessao().then(setSessao).catch(() => setSessao({ login_obrigatorio: false, usuario: null }))
+    const usar = (s: Sessao) => {
+      definirDono(s.usuario ? `${s.usuario.papel}:${s.usuario.nome}` : null)
+      setSessao(s)
+    }
+    api.sessao().then((s) => {
+      localStorage.setItem(CHAVE_SESSAO, JSON.stringify(s))
+      usar(s)
+    }).catch(() => {
+      const salva = localStorage.getItem(CHAVE_SESSAO)
+      usar(salva ? JSON.parse(salva) : { login_obrigatorio: true, usuario: null })
+    })
   }, [])
   useEffect(() => {
     carregar()
     window.addEventListener(EVENTO_SESSAO_EXPIRADA, carregar)
     return () => window.removeEventListener(EVENTO_SESSAO_EXPIRADA, carregar)
   }, [carregar])
-  const sair = () => api.logout().finally(carregar)
+  const sair = () => api.logout().finally(() => {
+    limparDadosLocais()
+    localStorage.setItem(CHAVE_SESSAO, JSON.stringify({ login_obrigatorio: true, usuario: null }))
+    carregar()
+  })
   const bloqueado = sessao?.login_obrigatorio && !sessao.usuario
   const { pendentes, online } = useFilaOffline()
-  const aguardando = pendentes.filter((p) => !p.erro).length
+  const aguardando = pendentes.filter((p) => !p.erro && eDoDono(p)).length
   useEffect(() => {
     if (!sessao || bloqueado) return
     sincronizar()

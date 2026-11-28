@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, formatarData } from '../api'
-import { descartar, enviarVisita, falhaTemporaria, guardar, novoIdLocal, sincronizar, useFilaOffline, type EnvioPendente } from '../filaOffline'
+import { CACHE_PACIENTES, descartar, donoAtual, eDoDono, enviarVisita, falhaTemporaria, guardar, novoIdLocal, sincronizar, useFilaOffline, type EnvioPendente } from '../filaOffline'
 import type { Paciente, Tarefa } from '../types'
 
 const MAX_SEGUNDOS = 60
-const CACHE_PACIENTES = 'copiloto:pacientes'
+const MAX_RELATO = 5000
 
 export default function Registrar() {
   const [pacientes, setPacientes] = useState<Paciente[]>([])
@@ -101,6 +101,10 @@ export default function Registrar() {
       setErro('Grave um áudio ou digite o relato.')
       return
     }
+    if (texto.trim().length > MAX_RELATO) {
+      setErro(`Encurte o relato para até ${MAX_RELATO} caracteres.`)
+      return
+    }
     setEnviando(true)
     setErro('')
     setAviso('')
@@ -111,6 +115,7 @@ export default function Registrar() {
       texto: texto.trim(),
       audio,
       registrada_em: new Date().toISOString(),
+      dono: donoAtual(),
     }
     try {
       await guardar(envio)
@@ -142,6 +147,14 @@ export default function Registrar() {
         setEnviando(false)
       }
     }
+  }
+
+  const corrigir = async (e: EnvioPendente) => {
+    setPacienteId(e.paciente_id)
+    setTexto(e.texto)
+    setAudio(e.audio)
+    setErro('')
+    await descartar(e.id_local)
   }
 
   const tentarDeNovo = async (e: EnvioPendente) => {
@@ -196,6 +209,7 @@ export default function Registrar() {
         ou digite o relato
         <textarea
           rows={5}
+          maxLength={MAX_RELATO}
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
           placeholder="Ex.: Visitei uma senhora acamada. Está com tontura desde ontem, disse que esqueceu alguns remédios..."
@@ -203,7 +217,7 @@ export default function Registrar() {
       </label>
 
       {erro && <p className="erro">{erro}</p>}
-      {aviso && pendentes.some((p) => !p.erro) && <p className="aviso-fila">{aviso}</p>}
+      {aviso && pendentes.some((p) => !p.erro && eDoDono(p)) && <p className="aviso-fila">{aviso}</p>}
 
       <button className="btn-primario" onClick={enviar} disabled={enviando || gravando}>
         {enviando ? 'Organizando relato...' : online ? 'Enviar para a UBS' : 'Guardar no aparelho'}
@@ -214,13 +228,18 @@ export default function Registrar() {
           <h2>Fila de envio</h2>
           {pendentes.length > 0 && (
             <ul>
-              {pendentes.map((p) => (
+              {pendentes.map((p) => !eDoDono(p) ? (
+                <li key={p.id_local}>
+                  <span className="estado">Visita de outra conta: será enviada quando ela entrar neste aparelho</span>
+                </li>
+              ) : (
                 <li key={p.id_local}>
                   <strong>{p.paciente_nome}</strong>
                   <span className="sub">{formatarData(p.registrada_em)} · {p.audio ? 'áudio' : 'texto'}</span>
                   {p.erro ? (
                     <>
                       <span className="estado erro-envio">Não enviada: {p.erro}</span>
+                      <button onClick={() => corrigir(p)}>Corrigir</button>
                       <button onClick={() => tentarDeNovo(p)}>Tentar de novo</button>
                       <button onClick={() => descartar(p.id_local)}>Descartar</button>
                     </>
@@ -231,7 +250,7 @@ export default function Registrar() {
               ))}
             </ul>
           )}
-          {pendentes.some((p) => !p.erro) && online && <button onClick={() => sincronizar()}>Enviar agora</button>}
+          {pendentes.some((p) => !p.erro && eDoDono(p)) && online && <button onClick={() => sincronizar()}>Enviar agora</button>}
           {recebidas.length > 0 && (
             <ul>
               {recebidas.slice(0, 5).map((r) => (
