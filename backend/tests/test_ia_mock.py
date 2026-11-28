@@ -1,0 +1,18 @@
+from ia import anonimizar, estruturar_relato
+
+
+def test_anonimizar():
+    t = anonimizar("CPF 123.456.789-09, Rua das Flores, 45, tel (81) 99876-5432")
+    assert "123.456" not in t and "Flores" not in t and "99876" not in t
+
+
+def test_mock_estrutura_dona_maria(monkeypatch):
+    monkeypatch.setenv("IA_MOCK", "1")
+    relato = "Visitei uma senhora acamada. Está com tontura desde ontem, disse que esqueceu alguns remédios e a família relata dificuldade para conseguir o curativo."
+    transcricao, ficha = estruturar_relato(relato, None, None)
+    assert transcricao == relato
+    assert ficha.mobilidade == "acamada (relato)"
+    assert ficha.sintomas == ["tontura desde ontem"]
+    assert "esqueceu" in ficha.adesao_medicacao
+    assert "curativo" in ficha.necessidade_relatada
+    assert ficha.campos_ausentes == ["proximo_acompanhamento"]
