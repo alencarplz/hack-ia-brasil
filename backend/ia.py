@@ -265,9 +265,10 @@ _ACOMPANHAMENTO = r"pr[oó]xim[ao] (consulta|visita)|retorno|agendad|marcad|volt
 _MEDIDAS = [
     (r"\b(?:pressao|pa)\b\D{0,25}?\b(\d{2,3})\s*(?:por|x|/)\s*(\d{1,3})\b", lambda m: f"Pressão arterial referida: {m[1]} por {m[2]}"),
     (r"\b(?:glicemia|glicose|dextro|hgt|acucar no sangue)\b\D{0,25}?\b(\d{2,3})\b", lambda m: f"Glicemia referida: {m[1]} mg/dL"),
-    (r"\b(3[4-9]|4[0-2])(?:[.,](\d))?\s*(?:graus|°)", lambda m: f"Temperatura referida: {m[1]}{',' + m[2] if m[2] else ''} °C"),
-    (r"\b(\d{1,3}(?:[.,]\d)?)\s*(?:kg|quilos?|kilos?)\b", lambda m: f"Peso referido: {m[1]} kg"),
+    (r"\b(3[4-9]|4[0-2])(?:[.,](\d))?\s*(?:graus|c)\b", lambda m: f"Temperatura referida: {m[1]}{',' + m[2] if m[2] else ''} °C"),
+    (r"(?<![\d.,])(\d{1,3}(?:[.,]\d{1,3})?)\s*(?:kg|quilos?|kilos?)\b", lambda m: f"Peso referido: {m[1]} kg"),
 ]
+_DATA_ANTES = r"\b(dia|em|data|desde|ate|no|na)\s*$"
 _OUTRAS = [
     (r"\b(consulta|exame|ultrass\w*|raio[ -]?x|mamografia|preventivo|pre[ -]?natal|cardiologista|especialista|hemograma)", "Consultas e exames"),
     (r"\bvacin|\bcaderneta", "Vacinação"),
@@ -287,7 +288,7 @@ def _outras_informacoes(clausulas: list[str]) -> list[str]:
     for c in clausulas:
         n = normalizar(c)
         for padrao, formatar in _MEDIDAS:
-            medidas += [f"{formatar(m)} ({_citar(c)})" for m in re.finditer(padrao, n)]
+            medidas += [f"{formatar(m)} ({_citar(c)})" for m in re.finditer(padrao, n) if not re.search(_DATA_ANTES, n[: m.start(1)])]
         for padrao, rotulo in _OUTRAS:
             if re.search(padrao, n):
                 temas.setdefault(rotulo, []).append(_citar(c))

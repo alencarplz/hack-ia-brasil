@@ -151,3 +151,12 @@ def test_outras_informacoes_do_relato_falado():
 
 def test_fome_negada_nao_vira_necessidade():
     assert "Alimentação" not in estruturar_local("Nega estar passando muita fome.").necessidade_relatada
+
+
+def test_medidas_ignoram_datas_e_leem_decimais():
+    info = "\n".join(estruturar_local(
+        "A pressão medida em 18/11 estava boa. A glicemia do dia 15 ainda não saiu. O bebê nasceu com 3,25 kg. Teve 38,5 °C ontem."
+    ).informacoes_adicionais)
+    assert "18 por 11" not in info and "15 mg/dL" not in info
+    assert "Peso referido: 3,25 kg" in info and "25 kg" not in info.replace("3,25 kg", "")
+    assert "Temperatura referida: 38,5 °C" in info
