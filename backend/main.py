@@ -179,6 +179,8 @@ def _grupo(condicoes: list[str], gestante: bool) -> str:
 @app.post("/pacientes", response_model=Paciente, status_code=201)
 def cadastrar_paciente(body: PacienteNovo, usuario: Optional[Usuario] = Depends(qualquer_perfil)):
     condicoes = [c.strip() for c in body.condicoes if c.strip()]
+    if body.gestante and not any("gest" in normalizar(c) for c in condicoes):
+        condicoes.append("gestante")
     paciente = Paciente(
         id=f"p-{uuid.uuid4().hex[:8]}",
         nome_ficticio=" ".join(body.nome.split()),

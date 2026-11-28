@@ -268,29 +268,44 @@ mark { background: var(--ambar-claro); color: inherit; padding: 0 .15rem; border
 @media (prefers-reduced-motion: reduce) { .barra span { transition: none; } }
 
 /* Cadastro de paciente e registro do áudio */
-.alternar { display: inline-flex; gap: .25rem; padding: .25rem; background: var(--nevoa-2); border-radius: 999px; margin-bottom: .9rem; }
-.alternar button { border-radius: 999px; padding: .45rem 1rem; font-weight: 600; font-size: .85rem; background: transparent; color: var(--cinza); box-shadow: none; }
-.alternar button.ativo { background: #fff; color: var(--azul); box-shadow: var(--sombra); }
-.form-paciente { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem 1rem; background: var(--nevoa-2); border-radius: var(--raio); padding: 1rem; margin-bottom: 1rem; }
+.alternar { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; padding: .25rem; background: var(--nevoa-2); border-radius: 999px; margin-bottom: .9rem; isolation: isolate; }
+.alternar::before { content: ""; position: absolute; inset: .25rem auto .25rem .25rem; width: calc(50% - .25rem); border-radius: 999px; background: #fff; box-shadow: var(--sombra); z-index: -1; transition: transform 220ms var(--ease-out); }
+.alternar[data-novo="true"]::before { transform: translateX(100%); }
+.alternar button { border: 0; border-radius: 999px; padding: .45rem 1rem; font-weight: 600; font-size: .85rem; background: transparent !important; color: var(--cinza); box-shadow: none; transition: color 150ms ease, transform 160ms var(--ease-out); touch-action: manipulation; }
+.alternar button.ativo { color: var(--azul); }
+.form-paciente { transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); display: grid; grid-template-columns: 1fr 1fr; gap: .75rem 1rem; background: var(--nevoa-2); border-radius: var(--raio); padding: 1rem; margin-bottom: 1rem; }
 .form-paciente label { margin: 0; }
 .form-paciente .largo { grid-column: 1 / -1; }
 .form-paciente input, .form-paciente select { width: 100%; }
-.form-paciente .check { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
-.form-paciente .check input { width: auto; }
+.form-paciente .check { display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: .55rem; font-weight: 600; min-height: 44px; cursor: pointer; }
+.form-paciente .check input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--azul); }
 .paciente-card .sub { display: block; font-weight: 400; }
 .relato-card { background: #fff; border-radius: var(--raio); box-shadow: var(--sombra); padding: 1.1rem 1.2rem 1.2rem; margin-bottom: 1rem; }
 .relato-card h2 { margin: 0 0 .6rem; font-size: 1rem; }
 .relato-card .gravador { margin: 1rem 0 1.2rem; }
 .etapas-audio { list-style: none; counter-reset: etapa; display: flex; flex-wrap: wrap; gap: .4rem; padding: 0; margin: 0; font-size: .78rem; color: var(--cinza); }
-.etapas-audio li { counter-increment: etapa; display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .6rem .25rem .3rem; border-radius: 999px; background: var(--nevoa-2); }
+.etapas-audio li { transition: background-color 200ms ease, color 200ms ease; counter-increment: etapa; display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .6rem .25rem .3rem; border-radius: 999px; background: var(--nevoa-2); }
 .etapas-audio li::before { content: counter(etapa); display: inline-grid; place-items: center; width: 1.2rem; height: 1.2rem; border-radius: 50%; background: #fff; color: var(--azul); font-weight: 700; font-size: .7rem; }
 .etapas-audio li.feita { background: var(--azul-claro); color: var(--marinho); }
 .etapas-audio li.feita::before { content: "✓"; background: var(--azul); color: #fff; }
+.etapas-audio li.ativa { background: var(--azul-claro); color: var(--marinho); }
+.etapas-audio li.ativa::before { animation: etapa-ativa 1s ease-in-out infinite alternate; }
+@keyframes etapa-ativa { to { opacity: .45; } }
 .registro-audio { display: flex; gap: .75rem; align-items: flex-start; background: var(--azul-claro); border-radius: 14px; padding: .75rem .9rem; margin-bottom: .8rem; }
 .registro-audio-icone { display: inline-grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 50%; background: var(--azul); color: #fff; flex: none; }
 .registro-audio-icone svg { width: 1.1rem; height: 1.1rem; }
 .registro-audio strong { font-size: .9rem; color: var(--marinho); }
 .registro-audio-meta { list-style: none; display: flex; flex-wrap: wrap; gap: .3rem; padding: 0; margin: .4rem 0 0; }
-.registro-audio-meta li { font-size: .75rem; background: #fff; color: var(--marinho); border-radius: 999px; padding: .15rem .55rem; }
+.registro-audio-meta li { font-variant-numeric: tabular-nums; font-size: .75rem; background: #fff; color: var(--marinho); border-radius: 999px; padding: .15rem .55rem; }
 .tag-audio { font-size: .7rem; font-weight: 700; color: var(--azul); background: var(--azul-claro); border-radius: 999px; padding: .15rem .5rem; }
-@media (max-width: 560px) { .form-paciente { grid-template-columns: 1fr; } }
+@starting-style { .form-paciente, .registro-audio { opacity: 0; transform: translateY(6px); } }
+.registro-audio { transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out); }
+@media (max-width: 560px) {
+  .form-paciente { grid-template-columns: 1fr; }
+  .alternar { display: grid; }
+  select, input, textarea { font-size: max(16px, 1rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .alternar::before, .form-paciente, .registro-audio { transition: none; }
+  .etapas-audio li.ativa::before { animation: none; }
+}

@@ -269,7 +269,7 @@ export default function Registrar() {
   return (
     <section className="registrar">
       <h1>Nova visita</h1>
-      <div className="alternar" role="tablist" aria-label="Paciente">
+      <div className="alternar" role="tablist" aria-label="Paciente" data-novo={modoNovo}>
         <button role="tab" aria-selected={!modoNovo} className={!modoNovo ? 'ativo' : ''} onClick={() => setModoNovo(false)} disabled={!!corrigindo}>Paciente cadastrado</button>
         <button role="tab" aria-selected={modoNovo} className={modoNovo ? 'ativo' : ''} onClick={() => setModoNovo(true)} disabled={!!corrigindo}>Paciente novo</button>
       </div>
@@ -345,10 +345,10 @@ export default function Registrar() {
 
       <div className="relato-card">
       <h2>O que foi relatado</h2>
-      <ol className="etapas-audio">
+      <ol className="etapas-audio" aria-live="polite">
         <li className={audio ? 'feita' : ''}>Grave ou envie o áudio</li>
-        <li>A IA transcreve</li>
-        <li>A IA preenche a ficha</li>
+        <li className={enviando && audio ? 'ativa' : ''}>A IA transcreve</li>
+        <li className={enviando ? 'ativa' : ''}>A IA preenche a ficha</li>
         <li>A UBS valida</li>
       </ol>
       <div className="gravador">

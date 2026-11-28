@@ -293,7 +293,7 @@ def test_falta_de_remedio_de_cada_condicao_conta_no_relato_inteiro(client):
 
 def test_paciente_novo_gestante_sem_comorbidade(client):
     p = client.post("/pacientes", json={"nome": "Júlia Reis", "idade": 24, "condicoes": [], "microarea": "MA-01", "gestante": True}).json()
-    assert p["grupo"] == "gestante"
+    assert p["grupo"] == "gestante" and p["condicoes"] == ["gestante"]
 
 
 def test_falta_de_remedio_da_pressao_nao_vira_sinal_da_diabetes_por_insulina_em_uso(client):
