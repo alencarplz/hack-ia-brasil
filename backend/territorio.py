@@ -170,7 +170,7 @@ CATEGORIAS_CALOR = [
 # "Sem febre e ontem caiu" não nega a queda.
 _NEGA_NO_MAPA = (
     r"\b(nao|nega|negou|sem|nenhum\w*|nunca)\b"
-    r"(?:(?!\b(?:mas|porem|porque)\b|\be (?!(?:muit\w*|pouc\w*|alguma?|um\w*|[ao]s?|de|da|do)\b)\S+ )[^.;,]){0,30}$"
+    r"(?:(?!\b(?:mas|porem|porque)\b|\be (?!(?:muit\w*|pouc\w*|alguma?|um\w*|[ao]s?|de|da|do|qualquer|tambem)\b)\S+ |\be tambem (?!(?:muit\w*|pouc\w*|alguma?|um\w*|[ao]s?|qualquer|nenhum\w*)\b)\S+ )[^.;,]){0,30}$"
 )
 _SO_RISCO = r"\b(medo|risco|receio)\s+de\s+(\S+\s+){0,3}$|\bevitar\s+(\S+\s+){0,2}$"
 
