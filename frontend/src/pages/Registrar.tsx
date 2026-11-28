@@ -18,6 +18,7 @@ export default function Registrar() {
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
+  const [corrigindo, setCorrigindo] = useState<EnvioPendente | null>(null)
   const { pendentes, recebidas, online } = useFilaOffline()
   const [tarefas, setTarefas] = useState<Tarefa[]>([])
   const [obs, setObs] = useState<Record<string, string>>({})
@@ -111,12 +112,12 @@ export default function Registrar() {
     setErro('')
     setAviso('')
     const envio: EnvioPendente = {
-      id_local: novoIdLocal(),
+      id_local: corrigindo?.id_local ?? novoIdLocal(),
       paciente_id: pacienteId,
       paciente_nome: pacientes.find((p) => p.id === pacienteId)?.nome_ficticio ?? pacienteId,
       texto: texto.trim(),
       audio,
-      registrada_em: new Date().toISOString(),
+      registrada_em: corrigindo?.registrada_em ?? new Date().toISOString(),
       dono: donoAtual(),
     }
     try {
@@ -126,6 +127,7 @@ export default function Registrar() {
       setEnviando(false)
       return
     }
+    setCorrigindo(null)
     const ficouNaFila = (msg: string) => {
       setTexto('')
       setAudio(null)
@@ -156,7 +158,7 @@ export default function Registrar() {
     setTexto(e.texto)
     setAudio(e.audio)
     setErro('')
-    await descartar(e.id_local)
+    setCorrigindo(e)
   }
 
   const tentarDeNovo = async (e: EnvioPendente) => {
@@ -227,6 +229,12 @@ export default function Registrar() {
         />
       </label>
 
+      {corrigindo && (
+        <p className="aviso-fila">
+          Corrigindo a visita registrada em {formatarData(corrigindo.registrada_em)}; ela continua na fila até ser reenviada.{' '}
+          <button onClick={() => setCorrigindo(null)}>Cancelar correção</button>
+        </p>
+      )}
       {erro && <p className="erro">{erro}</p>}
       {aviso && pendentes.some((p) => !p.erro && eDoDono(p)) && <p className="aviso-fila">{aviso}</p>}
 

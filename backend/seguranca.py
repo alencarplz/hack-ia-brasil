@@ -24,6 +24,7 @@ HEADER_CSRF = "X-Requested-With"
 class Usuario(BaseModel):
     nome: str
     papel: Papel
+    login: str = ""
 
 
 class Conta(BaseModel):
@@ -54,7 +55,7 @@ def _parse_contas(cfg: str) -> dict[str, Conta]:
         login, nome, papel, senha_hash = partes
         if papel not in ("acs", "ubs"):
             raise RuntimeError(f"USUARIOS: papel inválido para {login!r} (use acs ou ubs)")
-        contas[login] = Conta(login=login, usuario=Usuario(nome=nome, papel=papel), senha_hash=senha_hash)
+        contas[login] = Conta(login=login, usuario=Usuario(nome=nome, papel=papel, login=login), senha_hash=senha_hash)
     return contas
 
 

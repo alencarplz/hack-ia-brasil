@@ -144,6 +144,7 @@ export const CAMPO_LABEL: Record<string, string> = {
 export interface Usuario {
   nome: string
   papel: 'acs' | 'ubs'
+  login?: string
 }
 
 export interface Sessao {

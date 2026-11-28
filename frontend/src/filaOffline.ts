@@ -130,7 +130,10 @@ export function sincronizar(): Promise<void> {
           await enviarVisita(e)
           await descartar(e.id_local)
         } catch (err) {
-          if (falhaTemporaria(err)) break
+          if (falhaTemporaria(err)) {
+            if (!(err instanceof ErroApi) || err.status === 401) break
+            continue
+          }
           await guardar({ ...e, erro: (err as Error).message })
         }
       }

@@ -160,7 +160,7 @@ def transcrever_local(audio_bytes: bytes) -> str:
     segmentos, _ = _whisper().transcribe(amostras, language="pt", vad_filter=True)
     texto = " ".join(seg.text.strip() for seg in segmentos).strip()
     if not texto:
-        raise ValueError("Transcrição vazia")
+        raise AudioInvalido(422, "Nenhuma fala detectada no áudio; grave de novo ou registre o relato por texto")
     return texto
 
 
@@ -183,7 +183,7 @@ def transcrever_audio(audio_bytes: bytes, mime: str) -> str:
     ))
     texto = (resp.text or "").strip()
     if not texto:
-        raise ValueError("Transcrição vazia")
+        raise AudioInvalido(422, "Nenhuma fala detectada no áudio; grave de novo ou registre o relato por texto")
     return texto
 
 

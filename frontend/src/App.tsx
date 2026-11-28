@@ -42,7 +42,7 @@ export default function App() {
   const [sessao, setSessao] = useState<Sessao | null>(null)
   const carregar = useCallback(() => {
     const usar = (s: Sessao) => {
-      definirDono(s.usuario ? `${s.usuario.papel}:${s.usuario.nome}` : null)
+      definirDono(s.usuario ? s.usuario.login || `${s.usuario.papel}:${s.usuario.nome}` : null)
       setSessao(s)
     }
     api.sessao().then((s) => {
