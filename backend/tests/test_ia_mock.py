@@ -188,3 +188,8 @@ def test_glicemia_com_data_nao_vira_medida():
 
 def test_nega_ter_dificuldade_financeira_nao_vira_necessidade():
     assert "financeira" not in estruturar_local("Nega ter dificuldade financeira.").necessidade_relatada
+
+
+def test_nega_ter_material_e_peso_com_altura():
+    assert "Material" in estruturar_local("Nega ter material para curativo.").necessidade_relatada
+    assert any("Peso referido: 72 kg" in i for i in estruturar_local("Peso 72 kg / 1,70 m.").informacoes_adicionais)
