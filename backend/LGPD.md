@@ -1,12 +1,12 @@
 # Privacidade e limites (protótipo de hackathon)
 
 - Só dados sintéticos: os pacientes e relatos em `data/db.json` são fictícios.
-- `ia.anonimizar()` remove CPF, CNS, CEP, telefone e endereço do texto antes da estruturação pelo Gemini, e o prompt proíbe identificadores na ficha.
-- O áudio não tem como ser anonimizado antes da transcrição: ele é enviado ao Gemini para transcrever, e só a transcrição passa pela anonimização. Uso real exigiria transcrição local ou acordo de tratamento de dados com o provedor.
-- Não há log do relato nem do áudio. O áudio é processado em memória e não é salvo.
+- **Áudio:** com `TRANSCRICAO=local` (padrão), o áudio é transcrito no próprio servidor (faster-whisper) e descartado; só o texto anonimizado vai ao Gemini. Arquivos que não decodificam como áudio, ou com mais de 120 s, são recusados. `TRANSCRICAO=gemini` volta a enviar o áudio ao Gemini (bloqueável com `ENVIAR_AUDIO_IA=0`).
+- **Anonimização** (`ia.anonimizar()`), antes de qualquer envio e do armazenamento: CPF, CNS, CEP, telefone, RG, data de nascimento, endereço, bairro, nomes após Dona/Seu/Sr./Sra., o nome do paciente (só com maiúscula, para não apagar palavras comuns) e nomes de pessoas detectados pelo modelo local spaCy `pt_core_news_sm`. É uma redução de risco, não garantia: o modelo erra, e o prompt também proíbe identificadores na ficha.
+- **Prompt injection:** o relato vai entre `<relato>` e o prompt manda tratá-lo só como dado. A prioridade vem das regras, nunca do modelo.
+- **Login** (`USUARIOS`): usuário e senha (hash scrypt). A sessão fica num cookie HttpOnly, SameSite=Strict, expira em `SESSAO_HORAS` e é revogada no logout. Mutações exigem o cabeçalho `X-Requested-With`. ACS registra e consulta; só UBS registra decisão, e o revisor vem da sessão. Tentativas de login limitadas a 5/min.
+- **Auditoria:** login, logout, leitura da fila, das fichas e do histórico, registro e validação ficam em `data/acessos.local.jsonl` (fora do git, permissão 600), sem conteúdo clínico.
+- **Banco:** `data/db.json` é só a carga inicial. As gravações vão para `data/db.local.json` (fora do git, permissão 600), criptografado com Fernet quando `DB_KEY` está definido.
+- Limite de registros por usuário (ou IP sem login), tamanho máximo do relato e lista de formatos de áudio aceitos.
 - A IA não diagnostica nem prescreve. Prioridade, prazo e conduta são sempre validados por um profissional, e a decisão fica no `historico_revisao`.
-- `ia.anonimizar()` também remove o nome do paciente, nomes após Dona/Seu/Sr./Sra., RG, data de nascimento e bairro. O texto salvo é sempre o anonimizado, inclusive no modo simulado. A remoção é por regex e não cobre todos os casos (ex.: nomes de terceiros sem pronome de tratamento).
-- `ENVIAR_AUDIO_IA=0` bloqueia o envio de áudio ao Gemini.
-- `data/db.json` é só a carga inicial fictícia. As gravações vão para `data/db.local.json` (fora do git, permissão 600), criptografado com Fernet quando `DB_KEY` está definido.
-- Com `API_TOKENS`, cada rota exige token: ACS registra e consulta; só UBS registra decisão, e o revisor vem do token. Há limite de registros por IP, tamanho máximo do relato e lista de formatos de áudio aceitos.
-- Uso real ainda exigiria revisão clínica, avaliação de privacidade/LGPD, login institucional, transcrição local do áudio e política de retenção.
+- Uso real ainda exigiria revisão clínica, avaliação de privacidade/LGPD, login institucional (gov.br/e-SUS), sessões persistentes entre processos e política de retenção.
