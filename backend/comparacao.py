@@ -12,10 +12,14 @@ _REMEDIOS = r"insulina|metformina|losartana|captopril|enalapril|glibenclamida|hi
 
 
 def _categoria(valor: str) -> str:
-    """Tira as citações que as regras locais anexam, mas mantém os remédios citados: trocar losartana por insulina é mudança."""
-    n = normalizar(valor)
-    remedios = sorted(set(re.findall(_REMEDIOS, n)))
-    return normalizar(re.sub(r"\s*\((“[^”]*”(;\s*)?)+\)", "", valor)) + (" | " + ",".join(remedios) if remedios else "")
+    """Tira as citações do relato que as regras locais anexam, como 'Relato de falta do medicamento (“…”)'."""
+    return normalizar(re.sub(r"\s*\((“[^”]*”(;\s*)?)+\)", "", valor))
+
+
+def _mudou_adesao(agora: str, antes: str) -> bool:
+    """Mesma categoria ainda é mudança se os dois relatos nomeiam remédios diferentes (losartana -> insulina)."""
+    remedios_agora, remedios_antes = set(re.findall(_REMEDIOS, normalizar(agora))), set(re.findall(_REMEDIOS, normalizar(antes)))
+    return _categoria(agora) != _categoria(antes) or bool(remedios_agora and remedios_antes and remedios_agora != remedios_antes)
 
 
 def _informado(valor: str) -> bool:
@@ -40,7 +44,7 @@ def comparar_visitas(atual: FichaIA, anterior: Optional[VisitaRegistro]) -> tupl
     mudou_adesao = (
         _informado(atual.adesao_medicacao)
         and _informado(antes_ficha.adesao_medicacao)
-        and _categoria(atual.adesao_medicacao) != _categoria(antes_ficha.adesao_medicacao)
+        and _mudou_adesao(atual.adesao_medicacao, antes_ficha.adesao_medicacao)
     )
     if mudou_adesao:
         diferencas.append(f"Mudança na adesão: '{antes_ficha.adesao_medicacao}' -> '{atual.adesao_medicacao}'")
