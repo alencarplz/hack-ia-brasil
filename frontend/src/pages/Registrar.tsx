@@ -1,10 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, formatarData } from '../api'
 import { CACHE_PACIENTES, descartar, donoAtual, eDoDono, enviarVisita, falhaTemporaria, guardar, novoIdLocal, sincronizar, useFilaOffline, type EnvioPendente } from '../filaOffline'
 import type { Paciente, Tarefa } from '../types'
+import { Avatar, IconeMic } from '../components'
 
 const MAX_SEGUNDOS = 60
+const MAX_ARQUIVO_MB = 10
+const MIME_POR_EXTENSAO: Record<string, string> = {
+  mp3: 'audio/mpeg', m4a: 'audio/mp4', mp4: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', opus: 'audio/ogg',
+  oga: 'audio/ogg', wav: 'audio/wav', webm: 'audio/webm', flac: 'audio/flac',
+  amr: 'audio/amr', '3gp': 'audio/3gpp', '3gpp': 'audio/3gpp',
+}
 
 const emJanelaIncorporada = () => {
   try {
@@ -34,6 +41,8 @@ export default function Registrar() {
   const [pacienteId, setPacienteId] = useState('')
   const [texto, setTexto] = useState('')
   const [audio, setAudio] = useState<Blob | null>(null)
+  const audioUrl = useMemo(() => (audio ? URL.createObjectURL(audio) : ''), [audio])
+  useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl) }, [audioUrl])
   const [gravando, setGravando] = useState(false)
   const [erroMic, setErroMic] = useState('')
   const [segundos, setSegundos] = useState(0)
@@ -46,7 +55,9 @@ export default function Registrar() {
   const [obs, setObs] = useState<Record<string, string>>({})
   const recorder = useRef<MediaRecorder | null>(null)
   const timer = useRef<number | undefined>(undefined)
+  const seletorArquivo = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
+  const pacienteSel = pacientes.find((p) => p.id === pacienteId)
 
   useEffect(() => () => {
     window.clearInterval(timer.current)
@@ -96,6 +107,23 @@ export default function Registrar() {
     recorder.current?.stop()
     window.clearInterval(timer.current)
     setGravando(false)
+  }
+
+  const escolherArquivo = (ev: ChangeEvent<HTMLInputElement>) => {
+    const arquivo = ev.target.files?.[0]
+    ev.target.value = ''
+    if (!arquivo) return
+    setErroMic('')
+    const mime = MIME_POR_EXTENSAO[arquivo.name.split('.').pop()?.toLowerCase() ?? '']
+    if (!mime) {
+      setErroMic('Escolha um arquivo de áudio (mp3, m4a, ogg, opus, wav ou webm).')
+      return
+    }
+    if (arquivo.size > MAX_ARQUIVO_MB * 1024 * 1024) {
+      setErroMic(`O arquivo passa de ${MAX_ARQUIVO_MB} MB.`)
+      return
+    }
+    setAudio(new File([arquivo], arquivo.name, { type: mime }))
   }
 
   const gravar = async () => {
@@ -196,15 +224,18 @@ export default function Registrar() {
 
   return (
     <section className="registrar">
-      <h1>Registrar visita</h1>
-      <label>
-        Paciente (fictício)
-        <select value={pacienteId} onChange={(e) => setPacienteId(e.target.value)}>
-          {pacientes.map((p) => (
-            <option key={p.id} value={p.id}>{p.nome_ficticio} · {p.idade} anos · {p.microarea}</option>
-          ))}
-        </select>
-      </label>
+      <h1>Nova visita</h1>
+      <div className="paciente-card">
+        {pacienteSel && <Avatar nome={pacienteSel.nome_ficticio} />}
+        <label>
+          Paciente (fictício)
+          <select value={pacienteId} onChange={(e) => setPacienteId(e.target.value)}>
+            {pacientes.map((p) => (
+              <option key={p.id} value={p.id}>{p.nome_ficticio} · {p.idade} anos · {p.microarea}</option>
+            ))}
+          </select>
+        </label>
+      </div>
 
       {tarefas.length > 0 && (
         <div className="pedidos-ubs">
@@ -230,9 +261,21 @@ export default function Registrar() {
 
       <div className="gravador">
         {!gravando ? (
-          <button className="btn-gravar" onClick={gravar} disabled={enviando}>● Gravar relato</button>
+          <button className="btn-mic" onClick={gravar} disabled={enviando} aria-label="Gravar relato"><IconeMic /></button>
         ) : (
-          <button className="btn-parar" onClick={parar}>■ Parar ({segundos}s / {MAX_SEGUNDOS}s)</button>
+          <button className="btn-mic gravando" onClick={parar} aria-label="Parar gravação"><span className="quadrado" /></button>
+        )}
+        <strong className="gravador-titulo">
+          {gravando ? `Gravando… ${segundos}s / ${MAX_SEGUNDOS}s` : audio ? (audio instanceof File ? `Arquivo: ${audio.name}` : 'Relato gravado') : 'Toque e conte como foi a visita'}
+        </strong>
+        <span className="sub">
+          {gravando ? 'Toque de novo para parar.' : `Até ${MAX_SEGUNDOS} segundos. Fale livremente sobre o paciente, sintomas e observações.`}
+        </span>
+        {!gravando && (
+          <>
+            <input ref={seletorArquivo} type="file" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav,.webm,.aac,.flac,.amr,.3gp,.3gpp" onChange={escolherArquivo} hidden />
+            <button type="button" className="btn-arquivo" onClick={() => seletorArquivo.current?.click()} disabled={enviando}>Enviar arquivo de áudio</button>
+          </>
         )}
         {erroMic && (
           <p className="erro">
@@ -242,8 +285,8 @@ export default function Registrar() {
         )}
         {audio && !gravando && (
           <div className="audio-gravado">
-            <audio controls src={URL.createObjectURL(audio)} />
-            <button onClick={() => setAudio(null)}>Apagar gravação</button>
+            <audio controls src={audioUrl} />
+            <button onClick={() => setAudio(null)}>{audio instanceof File ? 'Remover arquivo' : 'Apagar gravação'}</button>
           </div>
         )}
       </div>

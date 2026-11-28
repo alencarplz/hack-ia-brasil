@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, formatarData } from '../api'
-import { BadgePrioridade, BadgeStatus, BadgeTarefa } from '../components'
+import { Avatar, BadgePrioridade, BadgeStatus, BadgeTarefa } from '../components'
 import type { Alerta, Paciente, Prioridade, Status, Tarefa, Usuario, ValidacaoInput, VisitaRegistro } from '../types'
 import { CAMPO_LABEL, PRIORIDADE_LABEL, STATUS_LABEL } from '../types'
 
@@ -79,18 +79,19 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
   return (
     <section>
       <Link to="/" className="voltar">← Voltar ao painel</Link>
-      <div className="cabecalho-caso">
-        <div>
+      <div className="painel cabecalho-caso">
+        <Avatar nome={paciente?.nome_ficticio ?? visita.paciente_id} p={visita.prioridade} grande />
+        <div className="cabecalho-info">
           <h1>{paciente?.nome_ficticio ?? visita.paciente_id}</h1>
           <p className="sub">
             {paciente && `${paciente.idade} anos · ${paciente.condicoes.join(', ')} · ${paciente.microarea} · `}
             Visita em {formatarData(visita.data)}
             {visita.recebida_em && new Date(visita.recebida_em).getTime() - new Date(visita.data).getTime() > 60000 && ` · registrada sem internet, recebida pela UBS em ${formatarData(visita.recebida_em)}`}
           </p>
-        </div>
-        <div className="badges">
-          <BadgePrioridade p={visita.prioridade} />
-          <BadgeStatus s={visita.status} />
+          <div className="badges">
+            <BadgePrioridade p={visita.prioridade} />
+            <BadgeStatus s={visita.status} />
+          </div>
         </div>
       </div>
 
@@ -115,25 +116,31 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
           </div>
 
           <div className="painel">
-            <h2>Antes × Agora</h2>
+            <h2>Comparação de visitas</h2>
             {visita.comparacao ? (
               <>
-                <table className="comparacao">
-                  <thead><tr><th></th><th>Visita anterior</th><th>Visita atual</th></tr></thead>
-                  <tbody>
-                    {Object.keys(visita.comparacao.agora).map((campo) => (
-                      <tr key={campo}>
-                        <th>{CAMPO_LABEL[campo] ?? campo}</th>
-                        <td><Valor v={visita.comparacao!.antes[campo]} /></td>
-                        <td><Valor v={visita.comparacao!.agora[campo]} /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <div className="comparar">
+                  {(['antes', 'agora'] as const).map((lado) => (
+                    <div key={lado} className={lado === 'antes' ? 'caixa-nevoa' : 'caixa-risco'}>
+                      <strong>{lado === 'antes' ? 'Visita anterior' : 'Visita atual'}</strong>
+                      <dl>
+                        {Object.keys(visita.comparacao!.agora).map((campo) => (
+                          <div key={campo}>
+                            <dt>{CAMPO_LABEL[campo] ?? campo}</dt>
+                            <dd><Valor v={visita.comparacao![lado][campo]} /></dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  ))}
+                </div>
                 {visita.comparacao.diferencas.length > 0 ? (
-                  <ul className="diferencas">
-                    {visita.comparacao.diferencas.map((d) => <li key={d}>{d}</li>)}
-                  </ul>
+                  <div className="caixa-azul">
+                    <strong>Padrão identificado</strong>
+                    <ul className="diferencas">
+                      {visita.comparacao.diferencas.map((d) => <li key={d}>{d}</li>)}
+                    </ul>
+                  </div>
                 ) : <p className="sub">Sem mudanças relevantes desde a visita anterior.</p>}
               </>
             ) : <p className="sub">Sem histórico anterior para este paciente.</p>}

@@ -7,6 +7,7 @@ import Registrar from './pages/Registrar'
 import FichaCaso from './pages/FichaCaso'
 import Territorio from './pages/Territorio'
 import { definirDono, eDoDono, limparDadosLocais, sincronizar, useFilaOffline } from './filaOffline'
+import { IconeCasa } from './components'
 
 const CHAVE_SESSAO = 'copiloto:sessao'
 
@@ -26,11 +27,13 @@ function Login({ onEntrar }: { onEntrar: () => void }) {
   }
   return (
     <form className="painel login" onSubmit={entrar}>
-      <h1>Entrar</h1>
+      <span className="logo-login"><IconeCasa size={36} /></span>
+      <h1>Entrar no Porta<span className="azul">Aporta</span></h1>
+      <p className="sub">Cuidado que chega com mais informação.</p>
       <label>Usuário<input value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" required /></label>
       <label>Senha<input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="current-password" required /></label>
       {erro && <p className="erro">{erro}</p>}
-      <button type="submit">Entrar</button>
+      <button type="submit" className="btn-primario">Entrar</button>
     </form>
   )
 }
@@ -72,19 +75,22 @@ export default function App() {
 
   return (
     <div className="app">
-      <header className="topo">
+      <aside className="lateral">
         <div className="marca">
-          <span className="logo">+</span>
+          <span className="logo"><IconeCasa /></span>
           <div>
-            <strong>Copiloto de Visita Domiciliar</strong>
-            <small>Apoio ao ACS e à equipe da UBS</small>
+            <strong>Porta<span>Aporta</span></strong>
+            <small>Copiloto de visita do ACS</small>
           </div>
         </div>
         {!bloqueado && (
           <nav>
             <NavLink to="/" end>Painel UBS</NavLink>
             <NavLink to="/territorio">Território</NavLink>
-            <NavLink to="/registrar">Registrar visita</NavLink>
+            <NavLink to="/registrar">
+              Registrar visita
+              {aguardando > 0 && <span className="contador" title="Visitas aguardando envio">{aguardando}</span>}
+            </NavLink>
           </nav>
         )}
         <div className="acesso">
@@ -94,29 +100,31 @@ export default function App() {
           </NavLink>
           {sessao?.usuario ? (
             <>
-              <span>{sessao.usuario.nome} ({sessao.usuario.papel.toUpperCase()})</span>
-              <button onClick={sair}>Sair</button>
+              <span className="usuario"><strong>{sessao.usuario.nome}</strong>{sessao.usuario.papel.toUpperCase()}</span>
+              <button className="btn-sair" onClick={sair}>Sair</button>
             </>
           ) : sessao && !sessao.login_obrigatorio ? (
-            <span>Modo demo (sem login)</span>
+            <span className="usuario"><strong>Modo demo</strong>sem login</span>
           ) : null}
         </div>
-      </header>
-      <main>
-        {!sessao ? null : bloqueado ? (
-          <Login onEntrar={carregar} />
-        ) : (
-          <Routes>
-            <Route path="/" element={<Painel />} />
-            <Route path="/territorio" element={<Territorio />} />
-            <Route path="/registrar" element={<Registrar />} />
-            <Route path="/visitas/:id" element={<FichaCaso usuario={sessao.usuario} />} />
-          </Routes>
-        )}
-      </main>
-      <footer className="rodape">
-        Sugestão automática: não é diagnóstico. A decisão é da equipe de saúde. Dados 100% fictícios.
-      </footer>
+      </aside>
+      <div className="conteudo">
+        <main>
+          {!sessao ? null : bloqueado ? (
+            <Login onEntrar={carregar} />
+          ) : (
+            <Routes>
+              <Route path="/" element={<Painel usuario={sessao.usuario} />} />
+              <Route path="/territorio" element={<Territorio />} />
+              <Route path="/registrar" element={<Registrar />} />
+              <Route path="/visitas/:id" element={<FichaCaso usuario={sessao.usuario} />} />
+            </Routes>
+          )}
+        </main>
+        <footer className="rodape">
+          A IA sugere, a equipe valida. Não é diagnóstico. Dados 100% fictícios.
+        </footer>
+      </div>
     </div>
   )
 }
