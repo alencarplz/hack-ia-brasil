@@ -8,6 +8,18 @@ DATA_DIR = Path(__file__).parent / "data"
 SEED_PATH = DATA_DIR / "db.json"
 _thread_lock = threading.Lock()
 
+# bancos gravados com códigos ou bairros antigos passam a usar os bairros atuais
+MICROAREAS_ANTIGAS = {
+    "MA-01": "Mangabeira", "MA-02": "Cruz das Armas", "MA-03": "Bairro dos Estados",
+    "Japuíba": "Mangabeira", "Frade": "Cruz das Armas", "Parque Mambucaba": "Bairro dos Estados",
+}
+
+
+def _migrar(db: dict) -> dict:
+    for p in db.get("pacientes", []):
+        p["microarea"] = MICROAREAS_ANTIGAS.get(p.get("microarea"), p.get("microarea"))
+    return db
+
 
 def _db_path() -> Path:
     return Path(os.getenv("DB_PATH", DATA_DIR / "db.local.json"))
@@ -25,7 +37,7 @@ def _fernet():
 def load_db() -> dict:
     path = _db_path()
     if not path.exists():
-        return json.loads(SEED_PATH.read_text(encoding="utf-8"))
+        return _migrar(json.loads(SEED_PATH.read_text(encoding="utf-8")))
     raw = path.read_bytes()
     fernet = _fernet()
     if fernet:
@@ -37,7 +49,7 @@ def load_db() -> dict:
             if not raw.lstrip().startswith(b"{"):
                 raise RuntimeError(f"{path} não pôde ser decifrado com DB_KEY") from e
             # banco gravado antes de DB_KEY existir; é cifrado na próxima gravação
-    return json.loads(raw)
+    return _migrar(json.loads(raw))
 
 
 def save_db(db: dict) -> None:

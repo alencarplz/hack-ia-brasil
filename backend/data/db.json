@@ -1,12 +1,12 @@
 {
   "pacientes": [
-    {"id": "p1", "nome_ficticio": "Dona Maria", "idade": 78, "grupo": "idoso_acamado", "condicoes": ["hipertensão", "acamada"], "microarea": "Parque Mambucaba"},
-    {"id": "p2", "nome_ficticio": "Seu João", "idade": 62, "grupo": "cronico", "condicoes": ["hipertensão", "diabetes tipo 2"], "microarea": "Japuíba"},
-    {"id": "p3", "nome_ficticio": "Ana", "idade": 27, "grupo": "gestante", "condicoes": ["gestação 24 semanas"], "microarea": "Frade"},
-    {"id": "p4", "nome_ficticio": "Seu Pedro", "idade": 45, "grupo": "vulnerabilidade_social", "condicoes": [], "microarea": "Frade"},
-    {"id": "p5", "nome_ficticio": "Dona Lúcia", "idade": 58, "grupo": "cronico", "condicoes": ["hipertensão"], "microarea": "Frade"},
-    {"id": "p6", "nome_ficticio": "Davi", "idade": 9, "grupo": "vulnerabilidade_social", "condicoes": ["criança"], "microarea": "Frade"},
-    {"id": "p7", "nome_ficticio": "Seu Antônio", "idade": 81, "grupo": "idoso_acamado", "condicoes": ["acamado", "diabetes tipo 2"], "microarea": "Japuíba"}
+    {"id": "p1", "nome_ficticio": "Dona Maria", "idade": 78, "grupo": "idoso_acamado", "condicoes": ["hipertensão", "acamada"], "microarea": "Bairro dos Estados"},
+    {"id": "p2", "nome_ficticio": "Seu João", "idade": 62, "grupo": "cronico", "condicoes": ["hipertensão", "diabetes tipo 2"], "microarea": "Mangabeira"},
+    {"id": "p3", "nome_ficticio": "Ana", "idade": 27, "grupo": "gestante", "condicoes": ["gestação 24 semanas"], "microarea": "Cruz das Armas"},
+    {"id": "p4", "nome_ficticio": "Seu Pedro", "idade": 45, "grupo": "vulnerabilidade_social", "condicoes": [], "microarea": "Cruz das Armas"},
+    {"id": "p5", "nome_ficticio": "Dona Lúcia", "idade": 58, "grupo": "cronico", "condicoes": ["hipertensão"], "microarea": "Cruz das Armas"},
+    {"id": "p6", "nome_ficticio": "Davi", "idade": 9, "grupo": "vulnerabilidade_social", "condicoes": ["criança"], "microarea": "Cruz das Armas"},
+    {"id": "p7", "nome_ficticio": "Seu Antônio", "idade": 81, "grupo": "idoso_acamado", "condicoes": ["acamado", "diabetes tipo 2"], "microarea": "Mangabeira"}
   ],
   "visitas": [
     {"id": "v-p1-1", "paciente_id": "p1", "data": "2026-11-14T09:30:00", "relato_original": "Visitei a senhora acamada. Está bem, sem queixas. Família diz que está tomando os remédios certinho.", "ficha": {"mobilidade": "acamada (relato)", "sintomas": [], "adesao_medicacao": "regular (relato da família)", "necessidade_relatada": "não informado", "proximo_acompanhamento": "não informado", "resumo": "Pessoa acamada sem queixas, medicação referida como regular. Pendente de revisão profissional.", "campos_ausentes": ["necessidade_relatada", "proximo_acompanhamento"]}, "alertas": [{"categoria": "acompanhamento", "motivo": "pessoa acamada", "trecho": "Visitei a senhora acamada.", "origem": "regra"}], "prioridade": "acompanhamento", "comparacao": null, "status": "revisado", "historico_revisao": [{"data": "2026-11-14T15:00:00", "revisor": "Enf. Carla", "status": "revisado", "prioridade_final": "acompanhamento", "conduta": "Manter visitas mensais.", "observacao": ""}]},

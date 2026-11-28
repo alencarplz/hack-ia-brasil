@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 
 Prioridade = Literal["acompanhamento", "atencao", "revisao_prioritaria"]
 Status = Literal["pendente", "revisado", "encaminhado"]
-Microarea = Literal["Japuíba", "Frade", "Parque Mambucaba"]
+Microarea = Literal["Mangabeira", "Cruz das Armas", "Bairro dos Estados"]
 StatusTarefa = Literal["aberta", "feita", "nao_feita"]
 Grupo = Literal["idoso_acamado", "cronico", "gestante", "vulnerabilidade_social", "geral"]
 

@@ -21,16 +21,16 @@ def _dados():
 def test_radar_detecta_febre_em_tres_casas_da_mesma_microarea():
     pacientes, visitas, _ = _dados()
     areas = {r.microarea: r for r in radar(pacientes, visitas, HOJE)}
-    sinais = {s.motivo: s for s in areas["Frade"].sinais_coletivos}
+    sinais = {s.motivo: s for s in areas["Cruz das Armas"].sinais_coletivos}
     assert sinais["relato de febre"].casas == 3
-    assert areas["Japuíba"].sinais_coletivos == [] and areas["Parque Mambucaba"].sinais_coletivos == []
-    assert radar(pacientes, visitas, HOJE)[0].microarea == "Frade"
+    assert areas["Mangabeira"].sinais_coletivos == [] and areas["Bairro dos Estados"].sinais_coletivos == []
+    assert radar(pacientes, visitas, HOJE)[0].microarea == "Cruz das Armas"
 
 
 def test_radar_ignora_casos_fora_da_janela():
     pacientes, visitas, _ = _dados()
     areas = {r.microarea: r for r in radar(pacientes, visitas, datetime(2026, 12, 20))}
-    assert areas["Frade"].sinais_coletivos == []
+    assert areas["Cruz das Armas"].sinais_coletivos == []
 
 
 def test_busca_ativa_pega_atraso_e_pedido_aberto():
@@ -271,14 +271,14 @@ def test_visita_registra_o_audio_enviado(client, monkeypatch):
 
 def test_cadastra_paciente_novo_e_registra_visita(client):
     p = client.post("/pacientes", json={
-        "nome": "Rosa Lima", "idade": 71, "condicoes": ["diabetes", " hipertensão "], "endereco": "Rua das Flores, 12", "microarea": "Frade",
+        "nome": "Rosa Lima", "idade": 71, "condicoes": ["diabetes", " hipertensão "], "endereco": "Rua das Flores, 12", "microarea": "Cruz das Armas",
     })
     assert p.status_code == 201
     p = p.json()
     assert p["grupo"] == "cronico" and p["condicoes"] == ["diabetes", "hipertensão"] and p["endereco"] == "Rua das Flores, 12"
     v = client.post("/visitas", data={"paciente_id": p["id"], "relato_texto": "Dona Rosa Lima mora na Rua das Flores, 12 e está sem insulina."}).json()
     assert "Rosa" not in v["relato_original"] and "Flores" not in v["relato_original"]
-    assert client.post("/pacientes", json={"nome": "X", "idade": 200, "microarea": "Frade"}).status_code == 422
+    assert client.post("/pacientes", json={"nome": "X", "idade": 200, "microarea": "Cruz das Armas"}).status_code == 422
 
 
 def test_falta_de_remedio_de_cada_condicao_conta_no_relato_inteiro(client):
@@ -293,9 +293,9 @@ def test_falta_de_remedio_de_cada_condicao_conta_no_relato_inteiro(client):
 
 
 def test_paciente_novo_gestante_sem_comorbidade(client):
-    p = client.post("/pacientes", json={"nome": "Júlia Reis", "idade": 24, "condicoes": [], "microarea": "Japuíba", "gestante": True}).json()
+    p = client.post("/pacientes", json={"nome": "Júlia Reis", "idade": 24, "condicoes": [], "microarea": "Mangabeira", "gestante": True}).json()
     assert p["grupo"] == "gestante" and p["condicoes"] == ["gestante"]
-    p = client.post("/pacientes", json={"nome": "Lia Reis", "idade": 30, "condicoes": ["grávida"], "microarea": "Japuíba", "gestante": True}).json()
+    p = client.post("/pacientes", json={"nome": "Lia Reis", "idade": 30, "condicoes": ["grávida"], "microarea": "Mangabeira", "gestante": True}).json()
     assert p["condicoes"] == ["grávida"]
 
 
@@ -323,3 +323,16 @@ def test_editar_registro_recalcula_alertas_e_bloqueia_depois_de_validada(client)
     assert e["ficha"]["mobilidade"] == "não informado" and "mobilidade" in e["ficha"]["campos_ausentes"]
     client.patch(f"/visitas/{v['id']}/validacao", json={"revisor": "Enf. Ana", "status": "revisado", "prioridade_final": "atencao", "conduta": "ok"})
     assert client.patch(f"/visitas/{v['id']}", json=corpo).status_code == 409
+
+
+def test_banco_antigo_com_codigos_de_microarea_e_migrado(tmp_path, monkeypatch):
+    import json
+    import storage
+    antigo = json.loads(storage.SEED_PATH.read_text(encoding="utf-8"))
+    for p, cod in zip(antigo["pacientes"], ["MA-01", "MA-02", "MA-03", "Frade"]):
+        p["microarea"] = cod
+    caminho = tmp_path / "db.json"
+    caminho.write_text(json.dumps(antigo), encoding="utf-8")
+    monkeypatch.setenv("DB_PATH", str(caminho))
+    areas = {p["microarea"] for p in storage.load_db()["pacientes"]}
+    assert areas <= {"Mangabeira", "Cruz das Armas", "Bairro dos Estados"}
