@@ -21,7 +21,9 @@ from schemas import (  # noqa: E402
     VisitaRegistro,
 )
 from sinais import calcular_prioridade, detectar_sinais  # noqa: E402
-from storage import load_db, save_db  # noqa: E402
+from storage import db_lock, load_db, save_db  # noqa: E402
+
+MAX_AUDIO_BYTES = 10 * 1024 * 1024
 
 app = FastAPI(title="Copiloto de Visita Domiciliar ACS")
 
@@ -100,7 +102,9 @@ async def criar_visita(
     paciente = _get_paciente(db, paciente_id)
     anterior = next(iter(_visitas_do_paciente(db, paciente_id)), None)
 
-    audio_bytes = await audio.read() if audio else None
+    audio_bytes = await audio.read(MAX_AUDIO_BYTES + 1) if audio else None
+    if audio_bytes is not None and len(audio_bytes) > MAX_AUDIO_BYTES:
+        raise HTTPException(413, "Áudio maior que 10 MB")
     mime = audio.content_type if audio else None
     transcricao, ficha = estruturar_relato(relato_texto, audio_bytes, mime)
 
@@ -118,8 +122,10 @@ async def criar_visita(
         prioridade=calcular_prioridade(alertas),
         comparacao=comparacao,
     )
-    db["visitas"].append(visita.model_dump())
-    save_db(db)
+    with db_lock:
+        db = load_db()
+        db["visitas"].append(visita.model_dump())
+        save_db(db)
     return visita
 
 
@@ -131,12 +137,13 @@ def obter_visita(visita_id: str):
 
 @app.patch("/visitas/{visita_id}/validacao", response_model=VisitaRegistro)
 def validar_visita(visita_id: str, body: ValidacaoInput):
-    db = load_db()
-    i = _index_visita(db, visita_id)
-    visita = VisitaRegistro(**db["visitas"][i])
-    visita.historico_revisao.append(RevisaoLog(data=_agora(), **body.model_dump()))
-    visita.status = body.status
-    visita.prioridade = body.prioridade_final
-    db["visitas"][i] = visita.model_dump()
-    save_db(db)
+    with db_lock:
+        db = load_db()
+        i = _index_visita(db, visita_id)
+        visita = VisitaRegistro(**db["visitas"][i])
+        visita.historico_revisao.append(RevisaoLog(data=_agora(), **body.model_dump()))
+        visita.status = body.status
+        visita.prioridade = body.prioridade_final
+        db["visitas"][i] = visita.model_dump()
+        save_db(db)
     return visita
