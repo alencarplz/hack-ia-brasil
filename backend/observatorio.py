@@ -4,6 +4,7 @@ João Pessoa/PB vem de um retrato salvo; outros municípios são consultados no 
 
 import json
 import re
+import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
@@ -50,8 +51,9 @@ INDICADORES_OBS = {
 UNIDADES_QUADRO = {29: "%", 26: "por 1 mil nascidos vivos", 33: "% da população"}
 FONTES_QUADRO = {29: "DATASUS - SINASC", 26: "DATASUS - SIM", 13: "DATASUS - SIM", 33: "E-Gestor AB"}
 GRUPOS_DADOS_ATUAIS = ("0", "2")
+REPETIR_PARCIAL_S = 300
 
-_cache_dados: dict[str, dict] = {}
+_cache_dados: dict[str, tuple[dict, float]] = {}
 _cache_municipios: dict[str, list[dict]] = {}
 
 
@@ -115,7 +117,7 @@ def _montar(ibge: str, uf: str, nome: str, quadro: list, grupos: list[dict]) -> 
     }
 
 
-def baixar_municipio(ibge: str) -> dict:
+def baixar_municipio(ibge: str) -> tuple[dict, bool]:
     uf = UF_POR_CODIGO.get(ibge[:2])
     nome = next((m["nome"] for m in municipios(uf) if m["ibge"] == ibge), None) if uf else None
     if not nome:
@@ -136,15 +138,20 @@ def baixar_municipio(ibge: str) -> dict:
     if all(r is None for r in respostas):
         raise ObservatorioIndisponivel(f"Não foi possível consultar o Observatório para {nome}/{uf} agora")
     quadro, *grupos = respostas
-    return _montar(ibge, uf, nome, quadro if isinstance(quadro, list) else [], [g for g in grupos if isinstance(g, dict)])
+    dados = _montar(ibge, uf, nome, quadro if isinstance(quadro, list) else [], [g for g in grupos if isinstance(g, dict)])
+    return dados, all(r is not None for r in respostas)
 
 
 def dados_municipio(ibge: str | None = None) -> dict:
     if not ibge or ibge == SNAPSHOT["codigo_ibge"]:
         return SNAPSHOT
-    if ibge not in _cache_dados:
-        _cache_dados[ibge] = baixar_municipio(ibge)
-    return _cache_dados[ibge]
+    guardado = _cache_dados.get(ibge)
+    if guardado and guardado[1] > time.monotonic():
+        return guardado[0]
+    dados, completo = baixar_municipio(ibge)
+    # consulta com parte da fonte fora do ar é refeita depois de alguns minutos
+    _cache_dados[ibge] = (dados, float("inf") if completo else time.monotonic() + REPETIR_PARCIAL_S)
+    return dados
 
 
 def _indicadores(dados: dict) -> dict[str, IndicadorMunicipal]:

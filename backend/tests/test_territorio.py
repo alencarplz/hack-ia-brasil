@@ -353,12 +353,17 @@ def test_observatorio_de_outro_municipio_vem_do_site_com_a_fonte(client, monkeyp
     monkeypatch.setattr(observatorio, "_baixar", falso)
     monkeypatch.setattr(observatorio, "_cache_dados", {})
     monkeypatch.setattr(observatorio, "_cache_municipios", {})
+    monkeypatch.setattr(observatorio, "REPETIR_PARCIAL_S", -1)
     assert client.get("/localidades/estados/PE/municipios").json()[0] == {"ibge": "2600054", "nome": "Abreu e Lima"}
     obs = client.get("/observatorio", params={"ibge": "2611606"}).json()
     assert (obs["municipio"], obs["uf"], obs["capital"]) == ("Recife", "PE", "Recife")
     ind = {i["indicador"]["id"]: i["indicador"] for i in obs["indicadores"]}
     assert set(ind) == {"icsap", "prenatal_7"}
     assert ind["icsap"]["valor"] == 650.0 and ind["icsap"]["brasil"] == 759.6 and ind["icsap"]["unidade"] == "por 100 mil hab."
+    monkeypatch.setattr(observatorio, "_baixar", lambda url, corpo=None: falso(url, corpo) if corpo is None or corpo["type"] != "dados atuais" or corpo["grupoTematico"] != "0"
+                        else {"data": {"d": {"data": [[21, "Mortalidade DM", 1.0, 30.0, 30.0, 30.0, 35.0, 33.9, 2024, "por 100 mil habitantes", "DATASUS - SIM"]]}}})
+    obs = client.get("/observatorio", params={"ibge": "2611606"}).json()
+    assert "mortalidade_diabetes" in {i["indicador"]["id"] for i in obs["indicadores"]}
     assert client.get("/observatorio", params={"ibge": "2699999"}).status_code == 404
     assert client.get("/observatorio", params={"ibge": "abc"}).status_code == 422
 
