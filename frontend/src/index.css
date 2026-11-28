@@ -413,7 +413,8 @@ mark { background: var(--ambar-claro); color: inherit; padding: 0 .15rem; border
 .mapa-wrap:fullscreen .mapa { height: calc(100vh - 6rem); }
 
 /* Ler mais */
-.recolhido { max-height: calc(var(--linhas, 4) * 1.6em); overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent); mask-image: linear-gradient(to bottom, #000 60%, transparent); }
+.recolhido { max-height: calc(var(--linhas, 4) * 1.6em); overflow: hidden; }
+.recolhido.cortado { -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent); mask-image: linear-gradient(to bottom, #000 60%, transparent); }
 .recolhido > * { margin-top: 0; }
 .ler-mais-bloco > button.ler-mais { margin-top: .35rem; padding: .2rem 0; border: 0; background: none; color: var(--azul); font-size: .82rem; }
 .ler-mais-bloco > button.ler-mais:active { transform: scale(.97); }

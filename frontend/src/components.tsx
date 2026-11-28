@@ -341,7 +341,7 @@ export function LerMais({ children, linhas = 4 }: { children: ReactNode; linhas?
   }, [children, aberto])
   return (
     <div className="ler-mais-bloco">
-      <div ref={ref} className={aberto ? undefined : 'recolhido'} style={{ '--linhas': linhas } as CSSProperties}>{children}</div>
+      <div ref={ref} className={aberto ? undefined : corta ? 'recolhido cortado' : 'recolhido'} style={{ '--linhas': linhas } as CSSProperties}>{children}</div>
       {(corta || aberto) && (
         <button type="button" className="ler-mais" aria-expanded={aberto} onClick={() => setAberto((a) => !a)}>
           {aberto ? 'Ler menos' : 'Ler mais'}
