@@ -65,27 +65,32 @@ def _mesmo_nome(citado: list[str], cadastrado: list[str]) -> bool:
     return all(p in resto for p in citado[1:])
 
 
-def paciente_do_relato(dados: DadosPaciente, microarea: str) -> tuple[Optional[Paciente], bool]:
-    """Paciente da microárea com o nome (e a idade, se dita) do relato; mesmo nome com outra idade é outra pessoa.
-    Cadastra um novo (exige idade) se não houver. (None, False) se não der."""
+def paciente_do_relato(
+    dados: DadosPaciente, microarea: str, *, confirmar_novo: bool = False,
+) -> tuple[Optional[Paciente], bool, list[Paciente]]:
+    """Encontra ou cadastra o paciente, ou devolve os homônimos que exigem confirmação."""
     alvo = _partes_nome(dados.nome or "")
     if not alvo:
-        return None, False
+        return None, False, []
     with db_lock:
         db = load_db()
-        iguais = [
+        homonimos = [
             Paciente(**p) for p in db["pacientes"]
             if p["microarea"] == microarea and _mesmo_nome(alvo, _partes_nome(p["nome_ficticio"]))
-            and (dados.idade is None or p["idade"] == dados.idade)
         ]
+        iguais = [p for p in homonimos if dados.idade is None or p.idade == dados.idade]
         if iguais:
-            return (iguais[0], False) if len(iguais) == 1 else (None, False)
+            return (iguais[0], False, []) if len(iguais) == 1 and not confirmar_novo else (None, False, [])
         if dados.idade is None:
-            return None, False
+            return None, False, []
+        idade = dados.idade
+        proximos = [p for p in homonimos if abs(p.idade - idade) == 1]
+        if bool(proximos) != confirmar_novo:
+            return None, False, proximos
         novo = Paciente(
             id=f"p-{uuid.uuid4().hex[:8]}", nome_ficticio=dados.nome, idade=dados.idade, grupo=dados.grupo or "geral",
             condicoes=dados.condicoes, microarea=microarea,
         )
         db["pacientes"].append(novo.model_dump())
         save_db(db)
-    return novo, True
+    return novo, True, []
