@@ -73,3 +73,10 @@ def test_comparacao_detecta_troca_do_remedio_esquecido():
                               alertas=[], prioridade="atencao", comparacao=None, status="revisado", historico_revisao=[])
     _, alertas = comparar_visitas(e("Está com tosse. Esqueceu a insulina."), anterior)
     assert [a.categoria for a in alertas] == ["revisao_prioritaria"]
+
+
+def test_regras_locais_reconhecem_falta_de_comida_e_cuidador():
+    from ia import estruturar_local as e
+
+    assert e("Está faltando comida em casa.").necessidade_relatada.startswith("Alimentação")
+    assert e("Precisa de uma cuidadora.").necessidade_relatada.startswith("Apoio de cuidador")
