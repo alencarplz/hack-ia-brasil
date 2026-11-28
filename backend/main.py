@@ -1,4 +1,5 @@
 import os
+import time
 import uuid
 from datetime import datetime, timedelta
 from typing import Optional
@@ -10,6 +11,9 @@ from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 load_dotenv()
+os.environ.setdefault("TZ", "America/Sao_Paulo")  # horas gravadas sem fuso = hora local da equipe
+if hasattr(time, "tzset"):
+    time.tzset()
 
 from comparacao import comparar_visitas  # noqa: E402
 from ia import AudioInvalido, estruturar_relato, transcricao_local  # noqa: E402
