@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, formatarData } from '../api'
 import { CACHE_PACIENTES, descartar, donoAtual, eDoDono, enviarVisita, falhaTemporaria, guardar, novoIdLocal, sincronizar, useFilaOffline, type EnvioPendente } from '../filaOffline'
@@ -41,6 +41,8 @@ export default function Registrar() {
   const [pacienteId, setPacienteId] = useState('')
   const [texto, setTexto] = useState('')
   const [audio, setAudio] = useState<Blob | null>(null)
+  const audioUrl = useMemo(() => (audio ? URL.createObjectURL(audio) : ''), [audio])
+  useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl) }, [audioUrl])
   const [gravando, setGravando] = useState(false)
   const [erroMic, setErroMic] = useState('')
   const [segundos, setSegundos] = useState(0)
@@ -283,7 +285,7 @@ export default function Registrar() {
         )}
         {audio && !gravando && (
           <div className="audio-gravado">
-            <audio controls src={URL.createObjectURL(audio)} />
+            <audio controls src={audioUrl} />
             <button onClick={() => setAudio(null)}>{audio instanceof File ? 'Remover arquivo' : 'Apagar gravação'}</button>
           </div>
         )}
