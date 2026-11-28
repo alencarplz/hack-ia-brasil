@@ -80,3 +80,10 @@ def test_regras_locais_reconhecem_falta_de_comida_e_cuidador():
 
     assert e("Está faltando comida em casa.").necessidade_relatada.startswith("Alimentação")
     assert e("Precisa de uma cuidadora.").necessidade_relatada.startswith("Apoio de cuidador")
+
+
+def test_regras_locais_dependencia_de_bengala():
+    from ia import estruturar_local as e
+
+    assert e("Sem a bengala não consegue andar.").mobilidade.startswith("Depende de apoio")
+    assert e("Não usa bengala.").mobilidade == "não informado"

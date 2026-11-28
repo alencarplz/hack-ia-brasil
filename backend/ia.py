@@ -240,6 +240,7 @@ _ADESAO = [
 ]
 _MOBILIDADE = [
     (r"acamad", "Acamado(a), conforme relato"),
+    (r"\bsem (a |o )?(bengala|andador|muleta)\b[^,]{0,30}\bn[aã]o (consegue )?(anda|caminha)", "Depende de apoio (bengala/andador) para deambular, conforme relato"),
     (r"cadeira de rodas", "Usa cadeira de rodas, conforme relato"),
     (r"bengala|andador|muleta", "Deambula com apoio (bengala/andador), conforme relato"),
     (r"dificuldade (para|de) andar|anda com dificuldade|n[aã]o (consegue )?anda", "Dificuldade para deambular, conforme relato"),
