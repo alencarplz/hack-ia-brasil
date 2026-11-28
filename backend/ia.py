@@ -271,13 +271,20 @@ def _juntar(itens: list[str]) -> str:
     return "; ".join(dict.fromkeys(itens)) or NAO_INFORMADO
 
 
+def _agrupar(pares: list[tuple[str, str]]) -> str:
+    grupos: dict[str, list[str]] = {}
+    for rotulo, clausula in pares:
+        grupos.setdefault(rotulo, []).append(_citar(clausula))
+    return _juntar([f"{r} ({'; '.join(dict.fromkeys(cs))})" for r, cs in grupos.items()])
+
+
 def estruturar_local(relato: str) -> FichaIA:
     """Preenche a ficha por regras fixas, sem IA generativa, com o texto formal e o trecho do relato que sustenta cada campo."""
     clausulas = _clausulas(relato)
     sintomas: list[str] = []
-    adesao: list[str] = []
+    adesao: list[tuple[str, str]] = []
     mobilidade: list[str] = []
-    necessidades: list[str] = []
+    necessidades: list[tuple[str, str]] = []
     acompanhamento: list[str] = []
     for c in clausulas:
         n = normalizar(c)
@@ -293,16 +300,16 @@ def estruturar_local(relato: str) -> FichaIA:
             break
         if re.search(_REMEDIO_LOCAL, n):
             classe = next((rotulo for p, rotulo in _ADESAO if re.search(p, n)), "Menção à medicação")
-            adesao.append(f"{classe} ({_citar(c)})")
+            adesao.append((classe, c))
         mobilidade += [rotulo for p, rotulo in _MOBILIDADE if re.search(p, n)][:1]
-        necessidades += [f"{rotulo} ({_citar(c)})" for p, rotulo in _NECESSIDADES if re.search(p, n)][:1]
+        necessidades += [(rotulo, c) for p, rotulo in _NECESSIDADES if re.search(p, n)][:1]
         if re.search(_ACOMPANHAMENTO, n):
             acompanhamento.append(c[0].upper() + c[1:])
     ficha = FichaIA(
         mobilidade=_juntar(mobilidade),
         sintomas=sintomas,
-        adesao_medicacao=_juntar(adesao),
-        necessidade_relatada=_juntar(necessidades),
+        adesao_medicacao=_agrupar(adesao),
+        necessidade_relatada=_agrupar(necessidades),
         proximo_acompanhamento=_juntar(acompanhamento),
         resumo="",
         campos_ausentes=[],
