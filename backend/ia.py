@@ -328,7 +328,7 @@ def estruturar_local(relato: str) -> FichaIA:
         if re.search(_REMEDIO_LOCAL, n):
             classe = next((rotulo for p, rotulo in _ADESAO if _busca(p, n)), "Menção à medicação")
             adesao.append((classe, c))
-        mobilidade += [rotulo for p, rotulo in _MOBILIDADE if _busca(p, n)][:1]
+        mobilidade += [rotulo for p, rotulo in _MOBILIDADE if _busca(p, n)]
         necessidades += [(rotulo, c) for p, rotulo in _NECESSIDADES if _busca(p, n, _NEGA_NECESSIDADE)][:1]
         if re.search(_ACOMPANHAMENTO, n):
             acompanhamento.append(c[0].upper() + c[1:])
