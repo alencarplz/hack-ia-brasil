@@ -112,3 +112,11 @@ def test_regras_locais_necessidade_negada_com_palavras_no_meio():
     assert e("Não precisa de material para curativo.").necessidade_relatada == "não informado"
     assert e("Não está sem comida.").necessidade_relatada == "não informado"
     assert e("Não tem transporte para a UBS.").necessidade_relatada.startswith("Transporte")
+
+
+def test_regras_locais_mobilidade_sem_contradicao():
+    from ia import estruturar_local as e
+
+    assert e("Caminha com bengala.").mobilidade == "Deambula com apoio (bengala/andador), conforme relato"
+    assert e("Sem a bengala não consegue andar.").mobilidade == "Depende de apoio (bengala/andador) para deambular, conforme relato"
+    assert e("Anda sozinha pela casa.").mobilidade == "Deambula sem auxílio, conforme relato"

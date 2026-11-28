@@ -274,6 +274,19 @@ def _busca(padrao: str, n: str, negacao: str = _NEGACAO):
     return next((m for m in re.finditer(padrao, n) if not re.search(negacao, n[: m.start()])), None)
 
 
+_COM_APOIO = {rotulo for _, rotulo in _MOBILIDADE[:5]}
+
+
+def _mobilidade_da_clausula(n: str) -> list[str]:
+    """Todos os auxílios citados, sem 'sem auxílio' junto de um apoio nem 'com apoio' junto de 'depende de apoio'."""
+    achados = [rotulo for p, rotulo in _MOBILIDADE if _busca(p, n)]
+    if _COM_APOIO & set(achados):
+        achados = [r for r in achados if r != _MOBILIDADE[5][1]]
+    if _MOBILIDADE[1][1] in achados:
+        achados = [r for r in achados if r != _MOBILIDADE[3][1]]
+    return achados
+
+
 def _sintomas_da_clausula(c: str, negando: bool) -> tuple[list[str], bool]:
     """Separa cada sintoma da oração; 'Sem febre e vômitos' nega os dois."""
     n = normalizar(c)
@@ -329,7 +342,7 @@ def estruturar_local(relato: str) -> FichaIA:
         if re.search(_REMEDIO_LOCAL, n):
             classe = next((rotulo for p, rotulo in _ADESAO if _busca(p, n)), "Menção à medicação")
             adesao.append((classe, c))
-        mobilidade += [rotulo for p, rotulo in _MOBILIDADE if _busca(p, n)]
+        mobilidade += _mobilidade_da_clausula(n)
         necessidades += [(rotulo, c) for p, rotulo in _NECESSIDADES if _busca(p, n, _NEGA_NECESSIDADE)][:1]
         if re.search(_ACOMPANHAMENTO, n):
             acompanhamento.append(c[0].upper() + c[1:])
