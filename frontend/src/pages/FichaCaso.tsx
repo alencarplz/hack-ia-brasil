@@ -1,0 +1,190 @@
+import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { api, formatarData } from '../api'
+import { BadgePrioridade, BadgeStatus } from '../components'
+import type { Paciente, Prioridade, Status, ValidacaoInput, VisitaRegistro } from '../types'
+import { CAMPO_LABEL, PRIORIDADE_LABEL, STATUS_LABEL } from '../types'
+
+function destacar(texto: string, trechos: string[]): ReactNode {
+  const unicos = [...new Set(trechos.filter((t) => t && texto.includes(t)))]
+  if (unicos.length === 0) return texto
+  const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const partes = texto.split(new RegExp(`(${unicos.map(escapar).join('|')})`))
+  return partes.map((p, i) => (unicos.includes(p) ? <mark key={i}>{p}</mark> : p))
+}
+
+function Valor({ v }: { v: unknown }) {
+  const texto = Array.isArray(v) ? (v.length ? v.join(', ') : 'não informado') : String(v ?? 'não informado')
+  return texto === 'não informado' ? <em className="ausente">não informado</em> : <>{texto}</>
+}
+
+export default function FichaCaso() {
+  const { id } = useParams()
+  const [visita, setVisita] = useState<VisitaRegistro | null>(null)
+  const [paciente, setPaciente] = useState<Paciente | null>(null)
+  const [erro, setErro] = useState('')
+  const [salvando, setSalvando] = useState(false)
+  const [erroForm, setErroForm] = useState('')
+  const [form, setForm] = useState<ValidacaoInput>({
+    revisor: '', status: 'revisado', prioridade_final: 'acompanhamento', conduta: '', observacao: '',
+  })
+
+  useEffect(() => {
+    if (!id) return
+    api.visita(id).then((v) => {
+      setVisita(v)
+      setForm((f) => ({ ...f, prioridade_final: v.prioridade, status: v.status === 'pendente' ? 'revisado' : v.status }))
+      api.pacientes().then((ps) => setPaciente(ps.find((p) => p.id === v.paciente_id) ?? null))
+    }).catch((e) => setErro(e.message))
+  }, [id])
+
+  if (erro) return <p className="erro">{erro}</p>
+  if (!visita) return <p>Carregando...</p>
+
+  const { ficha } = visita
+
+  const validar = async () => {
+    if (!form.revisor.trim() || !form.conduta.trim()) {
+      setErroForm('Informe o revisor e a conduta definida pela equipe.')
+      return
+    }
+    setSalvando(true)
+    setErroForm('')
+    try {
+      setVisita(await api.validar(visita.id, form))
+      setForm((f) => ({ ...f, conduta: '', observacao: '' }))
+    } catch (e) {
+      setErroForm((e as Error).message)
+    } finally {
+      setSalvando(false)
+    }
+  }
+
+  return (
+    <section>
+      <Link to="/" className="voltar">← Voltar ao painel</Link>
+      <div className="cabecalho-caso">
+        <div>
+          <h1>{paciente?.nome_ficticio ?? visita.paciente_id}</h1>
+          <p className="sub">
+            {paciente && `${paciente.idade} anos · ${paciente.condicoes.join(', ')} · ${paciente.microarea} · `}
+            Visita em {formatarData(visita.data)}
+          </p>
+        </div>
+        <div className="badges">
+          <BadgePrioridade p={visita.prioridade} />
+          <BadgeStatus s={visita.status} />
+        </div>
+      </div>
+
+      <div className="grade">
+        <div className="coluna">
+          <div className="painel">
+            <h2>Relato original do ACS</h2>
+            <p className="relato">{destacar(visita.relato_original, visita.alertas.map((a) => a.trecho))}</p>
+          </div>
+
+          <div className="painel">
+            <h2>Ficha estruturada</h2>
+            <dl className="ficha">
+              {Object.entries(CAMPO_LABEL).map(([campo, label]) => (
+                <div key={campo}>
+                  <dt>{label}</dt>
+                  <dd><Valor v={ficha[campo as keyof typeof ficha]} /></dd>
+                </div>
+              ))}
+            </dl>
+            <p className="resumo-ia"><strong>Resumo:</strong> {ficha.resumo}</p>
+          </div>
+
+          <div className="painel">
+            <h2>Antes × Agora</h2>
+            {visita.comparacao ? (
+              <>
+                <table className="comparacao">
+                  <thead><tr><th></th><th>Visita anterior</th><th>Visita atual</th></tr></thead>
+                  <tbody>
+                    {Object.keys(visita.comparacao.agora).map((campo) => (
+                      <tr key={campo}>
+                        <th>{CAMPO_LABEL[campo] ?? campo}</th>
+                        <td><Valor v={visita.comparacao!.antes[campo]} /></td>
+                        <td><Valor v={visita.comparacao!.agora[campo]} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {visita.comparacao.diferencas.length > 0 ? (
+                  <ul className="diferencas">
+                    {visita.comparacao.diferencas.map((d) => <li key={d}>{d}</li>)}
+                  </ul>
+                ) : <p className="sub">Sem mudanças relevantes desde a visita anterior.</p>}
+              </>
+            ) : <p className="sub">Sem histórico anterior para este paciente.</p>}
+          </div>
+        </div>
+
+        <div className="coluna">
+          <div className="painel">
+            <h2>Por que este alerta?</h2>
+            {visita.alertas.length === 0 && <p className="sub">Nenhum sinal de atenção identificado pelas regras.</p>}
+            <ul className="alertas">
+              {visita.alertas.map((a, i) => (
+                <li key={i} className={`alerta p-${a.categoria}`}>
+                  <div><BadgePrioridade p={a.categoria} /> <span className="origem">{a.origem === 'regra' ? 'regra' : 'comparação com visita anterior'}</span></div>
+                  <strong>{a.motivo}</strong>
+                  <blockquote>“{a.trecho}”</blockquote>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="painel validacao">
+            <h2>Validação profissional</h2>
+            <p className="sub">A prioridade acima é só uma sugestão. Quem decide é a equipe.</p>
+            <label>Revisor(a)
+              <input value={form.revisor} onChange={(e) => setForm({ ...form, revisor: e.target.value })} placeholder="Enf. / Dr(a)." />
+            </label>
+            <div className="linha">
+              <label>Prioridade final
+                <select value={form.prioridade_final} onChange={(e) => setForm({ ...form, prioridade_final: e.target.value as Prioridade })}>
+                  {Object.entries(PRIORIDADE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </label>
+              <label>Status
+                <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as Status })}>
+                  {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </label>
+            </div>
+            <label>Conduta definida pela equipe
+              <textarea rows={3} value={form.conduta} onChange={(e) => setForm({ ...form, conduta: e.target.value })} />
+            </label>
+            <label>Observação
+              <input value={form.observacao} onChange={(e) => setForm({ ...form, observacao: e.target.value })} />
+            </label>
+            {erroForm && <p className="erro">{erroForm}</p>}
+            <button className="btn-primario" onClick={validar} disabled={salvando}>
+              {salvando ? 'Salvando...' : 'Registrar decisão'}
+            </button>
+
+            {visita.historico_revisao.length > 0 && (
+              <>
+                <h3>Histórico de revisão</h3>
+                <ol className="timeline">
+                  {[...visita.historico_revisao].reverse().map((r, i) => (
+                    <li key={i}>
+                      <span className="sub">{formatarData(r.data)} · {r.revisor}</span>
+                      <div><BadgeStatus s={r.status} /> <BadgePrioridade p={r.prioridade_final} /></div>
+                      <p>{r.conduta}{r.observacao && ` (${r.observacao})`}</p>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
