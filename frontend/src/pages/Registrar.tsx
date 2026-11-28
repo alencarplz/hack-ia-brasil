@@ -32,14 +32,19 @@ export default function Registrar() {
   }, [])
 
   useEffect(() => {
+    setTarefas([])
     if (!pacienteId) return
-    api.tarefas(pacienteId).then((ts) => setTarefas(ts.filter((t) => t.status === 'aberta'))).catch(() => setTarefas([]))
+    let atual = true
+    api.tarefas(pacienteId)
+      .then((ts) => atual && setTarefas(ts.filter((t) => t.status !== 'feita')))
+      .catch(() => {})
+    return () => { atual = false }
   }, [pacienteId])
 
   const concluir = async (t: Tarefa, status: 'feita' | 'nao_feita') => {
     try {
-      await api.concluirTarefa(t.id, status, obs[t.id] ?? '')
-      setTarefas((ts) => ts.filter((x) => x.id !== t.id))
+      const nova = await api.concluirTarefa(t.id, status, obs[t.id] ?? '')
+      setTarefas((ts) => (status === 'feita' ? ts.filter((x) => x.id !== t.id) : ts.map((x) => (x.id === t.id ? nova : x))))
     } catch (e) {
       setErro((e as Error).message)
     }
@@ -117,11 +122,14 @@ export default function Registrar() {
             {tarefas.map((t) => (
               <li key={t.id}>
                 <strong>{t.descricao}</strong>
-                <div className="sub">{t.criada_por}, {formatarData(t.criada_em)}</div>
+                <div className="sub">
+                  {t.criada_por}, {formatarData(t.criada_em)}
+                  {t.status === 'nao_feita' && ` · não foi possível${t.observacao ? `: ${t.observacao}` : ''}`}
+                </div>
                 <div className="tarefa-acoes">
                   <input placeholder="Observação (opcional)" value={obs[t.id] ?? ''} onChange={(e) => setObs({ ...obs, [t.id]: e.target.value })} />
                   <button className="btn-feita" onClick={() => concluir(t, 'feita')}>Feito</button>
-                  <button className="btn-nao-feita" onClick={() => concluir(t, 'nao_feita')}>Não foi possível</button>
+                  {t.status === 'aberta' && <button className="btn-nao-feita" onClick={() => concluir(t, 'nao_feita')}>Não foi possível</button>}
                 </div>
               </li>
             ))}
