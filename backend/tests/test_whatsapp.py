@@ -475,3 +475,12 @@ def test_whatsapp_nao_cadastra_doenca_da_mae_na_paciente(client, wa):
     elisa = next(p for p in client.get("/pacientes").json() if p["nome_ficticio"] == "Dona Elisa")
     assert elisa["condicoes"] == ["hipertensão"]
     assert elisa["grupo"] == "cronico"
+
+
+def test_whatsapp_cadastra_gestacao_quando_mulher_descreve_a_paciente(client, wa):
+    relato = "Visitei Dona Alice, uma mulher grávida de 45 anos. A mulher do irmão tem diabetes."
+    assert _post(client, _texto("gestante", relato)).status_code == 200
+    alice = next(p for p in client.get("/pacientes").json() if p["nome_ficticio"] == "Dona Alice")
+    assert alice["idade"] == 45
+    assert alice["grupo"] == "gestante"
+    assert alice["condicoes"] == ["gestante"]

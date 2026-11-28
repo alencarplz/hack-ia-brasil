@@ -502,11 +502,13 @@ _CONDICOES_FALA = {
     "gestante": ("gravida", "gestante", "gestacao", "gravidez"),
     "acamado": ("acamad",),
 }
-_FAMILIAR = r"(?i)\b(?:o|a|os|as|seu|sua|seus|suas|um|uma)\s+(?:filh[oa]s?|net[oa]s?|bisnet[oa]s?|m[aã]e|pai|marido|esposa|mulher|irm[aã]o?s?|vizinh[oa]s?|sobrinh[oa]s?|genro|nora|cuidador[a]?|beb[eê])\b"
-_PARENTE_DE = (
-    r"(?i:\b(filh[oa]|net[oa]|m[aã]e|pai|marido|esposa|mulher|irm[aã]o?|vizinh[oa]|sobrinh[oa]|genro|nora|cuidador[a]?)"
-    r"\s+d[aeo]\s*)$"
+_PARENTESCO = r"(?:filh[oa]s?|(?:bis)?net[oa]s?|m[aã]es?|pais?|maridos?|espos[oa]s?|irm[aã]o?s?|av[oóô]s?|ti[oa]s?|sobrinh[oa]s?|genros?|noras?)"
+_VINCULO_COM_POSSESSIVO = r"(?:mulher|vizinh[oa]s?|cuidador[a]?|beb[eê])"
+_FAMILIAR = (
+    rf"(?i)\b(?:(?:o|a|os|as|um|uma)\s+(?:{_PARENTESCO}|{_VINCULO_COM_POSSESSIVO}\s+d(?:[aeo]|el[ae])s?)"
+    rf"|(?:seu|sua|seus|suas)\s+(?:{_PARENTESCO}|{_VINCULO_COM_POSSESSIVO}))\b"
 )
+_PARENTE_DE = rf"(?i:\b(?:{_PARENTESCO}|{_VINCULO_COM_POSSESSIVO})\s+d[aeo]s?\s*)$"
 
 
 _SEM_TRATAMENTO = (
