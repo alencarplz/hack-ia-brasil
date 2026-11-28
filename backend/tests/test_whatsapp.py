@@ -175,3 +175,19 @@ def test_devolver_nao_sobrescreve_relato_mais_novo():
     c.devolver(NUMERO, antigo)
     assert c.retirar(NUMERO, antigo["lista"]) is whatsapp.LISTA_ANTIGA
     assert c.retirar(NUMERO, novo["lista"]) is novo
+
+
+def test_decodifica_audio_com_pyav_atual():
+    import io
+    import wave
+
+    import ia
+
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(8000)
+        w.writeframes(b"\x00\x10" * 8000)
+    amostras = ia._decodificar_audio(buf.getvalue())
+    assert abs(len(amostras) - 16000) < 400

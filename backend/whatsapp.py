@@ -233,6 +233,7 @@ def _registrar(acs: AcsWhatsApp, paciente_id: str, lista: Optional[str] = None) 
             audio, mime = baixar_midia(relato["media_id"])
         visita = registrar_visita(paciente, relato.get("texto"), audio, mime, canal="whatsapp")
     except AudioInvalido as e:
+        log.warning("Áudio do WhatsApp recusado: %s", e.detalhe)
         enviar_texto(acs.numero, f"Não consegui usar o áudio ({e.detalhe}). Envie de novo ou mande por texto.")
         return
     auditar(Usuario(nome=f"{acs.nome} (WhatsApp)", papel="acs"), "registrar_visita", visita.id)

@@ -146,11 +146,25 @@ def _whisper():
     return WhisperModel(os.getenv("WHISPER_MODEL", "base"), device="cpu", compute_type="int8")
 
 
-def transcrever_local(audio_bytes: bytes) -> str:
-    from faster_whisper import decode_audio
+def _decodificar_audio(audio_bytes: bytes):
+    """Áudio → float32 mono 16 kHz. Substitui faster_whisper.decode_audio, que quebra com PyAV >= 15."""
+    import av
+    import numpy as np
 
+    reamostrador = av.audio.resampler.AudioResampler(format="s16", layout="mono", rate=16000)
+    partes = []
+    with av.open(io.BytesIO(audio_bytes), mode="r") as arquivo:
+        for quadro in arquivo.decode(audio=0):
+            partes += [q.to_ndarray() for q in reamostrador.resample(quadro)]
+        partes += [q.to_ndarray() for q in reamostrador.resample(None)]
+    if not partes:
+        return np.zeros(0, dtype=np.float32)
+    return np.concatenate(partes, axis=1).flatten().astype(np.float32) / 32768.0
+
+
+def transcrever_local(audio_bytes: bytes) -> str:
     try:
-        amostras = decode_audio(io.BytesIO(audio_bytes))
+        amostras = _decodificar_audio(audio_bytes)
     except Exception as e:
         raise AudioInvalido(415, "Arquivo não pôde ser lido como áudio") from e
     if len(amostras) == 0:
