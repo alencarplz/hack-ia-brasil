@@ -23,7 +23,10 @@ export default function Registrar() {
       setPacientes(ps)
       if (ps[0]) setPacienteId(ps[0].id)
     }).catch((e) => setErro(e.message))
-    return () => window.clearInterval(timer.current)
+    return () => {
+      window.clearInterval(timer.current)
+      if (recorder.current?.state === 'recording') recorder.current.stop()
+    }
   }, [])
 
   const parar = () => {
