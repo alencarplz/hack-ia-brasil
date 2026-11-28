@@ -32,7 +32,7 @@ REGRAS_SOCIAIS: list[dict] = [
 
 NEGACAO = re.compile(r"\b(nega|negou|negando|sem|nao (tem|teve|sente|sentiu|apresenta|relata))\b(?:(?!\b(e|so|mas|porem|apenas) com\b)[^,;]){0,30}$")
 NEGACAO_NECESSIDADE = re.compile(r"\b(nega|negou|negando|nao (precisa|precisou|necessita|relata|relatou))\b[^,;]{0,30}$|\bnao $")
-NEGACAO_SOCIAL = re.compile(r"\b(nega|negou|nao)( \w+){0,2}\s*$")
+NEGACAO_SOCIAL = re.compile(r"\b(nega|negou|nao|nunca|jamais)( \w+){0,2}\s*$")
 MOTIVOS_NECESSIDADE = {"relato de dificuldade com medicação", "necessidade de insumo/curativo", "dificuldade de acesso ao serviço"}
 
 SINAIS_GESTANTE = [r"dor de cabeca forte", r"inchac", r"perda de liquido", r"sangr", r"nao sente o bebe mexer"]
