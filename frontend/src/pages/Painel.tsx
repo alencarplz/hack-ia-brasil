@@ -24,10 +24,10 @@ export default function Painel({ usuario }: { usuario: Usuario | null }) {
       const chegaram = antes ? vs.filter((v) => !antes.has(v.id)) : []
       conhecidas.current = new Set(vs.map((v) => v.id))
       setTodos(vs)
+      if (antes) setRodada((r) => r + 1)
       if (chegaram.length) {
         setNovas(chegaram.map((v) => v.id))
         setAviso(chegaram[0])
-        setRodada((r) => r + 1)
       }
     }).catch((e) => setErro(e.message))
     buscar()
