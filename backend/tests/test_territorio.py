@@ -233,12 +233,12 @@ def test_contexto_municipal_liga_relato_ao_observatorio(client):
     ctx = client.get(f"/visitas/{r.json()['id']}/contexto-municipal").json()
     ids = {c["indicador"]["id"] for c in ctx}
     assert {"icsap", "internacao_diabetes", "mortalidade_circulatorio"} <= ids
-    assert all(c["municipio"] == "Angra dos Reis" and c["indicador"]["fonte"] for c in ctx)
+    assert all(c["municipio"] == "João Pessoa" and c["indicador"]["fonte"] for c in ctx)
 
 
 def test_observatorio_conta_pessoas_do_territorio(client):
     obs = client.get("/observatorio").json()
-    assert obs["municipio"] == "Angra dos Reis" and obs["url"].startswith("https://observatoriosaudepublica")
+    assert obs["municipio"] == "João Pessoa" and obs["url"].startswith("https://observatoriosaudepublica")
     prenatal = next(i for i in obs["indicadores"] if i["indicador"]["id"] == "prenatal_7")
     assert prenatal["pacientes_no_territorio"] == ["Ana"]
 
@@ -336,3 +336,43 @@ def test_banco_antigo_com_codigos_de_microarea_e_migrado(tmp_path, monkeypatch):
     monkeypatch.setenv("DB_PATH", str(caminho))
     areas = {p["microarea"] for p in storage.load_db()["pacientes"]}
     assert areas <= {"Mangabeira", "Cruz das Armas", "Bairro dos Estados"}
+
+
+def test_observatorio_de_outro_municipio_vem_do_site_com_a_fonte(client, monkeypatch):
+    import observatorio
+
+    def falso(url, corpo=None):
+        if "ibge.gov.br" in url:
+            return [{"id": 2611606, "nome": "Recife"}, {"id": 2600054, "nome": "Abreu e Lima"}]
+        if corpo["type"] == "quadro resumo":
+            return [{"id_indicador": 29, "metrica": 71.0, "date": 2024, "title": "pré-natal"}, {"id_indicador": 999, "metrica": 1}]
+        if corpo["grupoTematico"] == "2":
+            return {"data": {"aps": {"data": [[71, "ICSAP", 9000.0, 650.0, 650.0, 650.0, 700.0, 759.6, 2024, "por 100 mil habitantes", "DATASUS - SIH"]]}}}
+        raise OSError("fora do ar")
+
+    monkeypatch.setattr(observatorio, "_baixar", falso)
+    monkeypatch.setattr(observatorio, "_cache_dados", {})
+    monkeypatch.setattr(observatorio, "_cache_municipios", {})
+    assert client.get("/localidades/estados/PE/municipios").json()[0] == {"ibge": "2600054", "nome": "Abreu e Lima"}
+    obs = client.get("/observatorio", params={"ibge": "2611606"}).json()
+    assert (obs["municipio"], obs["uf"], obs["capital"]) == ("Recife", "PE", "Recife")
+    ind = {i["indicador"]["id"]: i["indicador"] for i in obs["indicadores"]}
+    assert set(ind) == {"icsap", "prenatal_7"}
+    assert ind["icsap"]["valor"] == 650.0 and ind["icsap"]["brasil"] == 759.6 and ind["icsap"]["unidade"] == "por 100 mil hab."
+    assert client.get("/observatorio", params={"ibge": "2699999"}).status_code == 404
+    assert client.get("/observatorio", params={"ibge": "abc"}).status_code == 422
+
+
+def test_observatorio_fora_do_ar_avisa_sem_quebrar_o_padrao(client, monkeypatch):
+    import observatorio
+
+    def fora(url, corpo=None):
+        if "ibge.gov.br" in url:
+            return [{"id": 2611606, "nome": "Recife"}]
+        raise OSError("fora do ar")
+
+    monkeypatch.setattr(observatorio, "_baixar", fora)
+    monkeypatch.setattr(observatorio, "_cache_dados", {})
+    monkeypatch.setattr(observatorio, "_cache_municipios", {})
+    assert client.get("/observatorio", params={"ibge": "2611606"}).status_code == 502
+    assert client.get("/observatorio").json()["municipio"] == "João Pessoa"

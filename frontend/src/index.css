@@ -332,3 +332,10 @@ mark { background: var(--ambar-claro); color: inherit; padding: 0 .15rem; border
 .resumo-visita { transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out); }
 @media (max-width: 560px) { .editar-campos { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .editar-visita, .resumo-visita { transition: none; } }
+
+/* Escolha de estado e município */
+.seletor-municipio { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: flex-end; margin: 0 0 .9rem; }
+.seletor-municipio label { margin: 0; display: grid; gap: .25rem; font-size: .85rem; }
+.seletor-municipio select { min-width: 12rem; max-width: 100%; }
+.seletor-municipio .erro { flex-basis: 100%; margin: 0; }
+@media (max-width: 560px) { .seletor-municipio label, .seletor-municipio select { width: 100%; } }

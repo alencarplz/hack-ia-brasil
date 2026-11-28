@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { api } from './api'
-import type { IndicadorMunicipal, Prioridade, Status, StatusTarefa, VisitaRegistro } from './types'
+import type { Estado, IndicadorMunicipal, Municipio, MunicipioEscolhido, Prioridade, Status, StatusTarefa, VisitaRegistro } from './types'
 import { CAMPO_LABEL, PRIORIDADE_LABEL, STATUS_LABEL, TAREFA_LABEL } from './types'
 
 export function BadgePrioridade({ p }: { p: Prioridade }) {
@@ -56,7 +56,7 @@ const num = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 
 export function IndicadorCard({ i, municipio, capital, extra }: { i: IndicadorMunicipal; municipio: string; capital?: string; extra?: ReactNode }) {
   const linhas = [
     { rotulo: municipio, valor: i.valor, destaque: true },
-    ...(i.capital != null ? [{ rotulo: capital ?? 'Capital', valor: i.capital, destaque: false }] : []),
+    ...(i.capital != null && capital !== municipio ? [{ rotulo: capital ?? 'Capital', valor: i.capital, destaque: false }] : []),
     ...(i.estado != null ? [{ rotulo: 'Estado', valor: i.estado, destaque: false }] : []),
     ...(i.brasil != null ? [{ rotulo: 'Brasil', valor: i.brasil, destaque: false }] : []),
   ]
@@ -170,5 +170,42 @@ export function ResumoColhido({ visita }: { visita: VisitaRegistro }) {
         </ul>
       )}
     </>
+  )
+}
+
+export function SeletorMunicipio({ valor, onChange }: { valor: MunicipioEscolhido; onChange: (m: MunicipioEscolhido) => void }) {
+  const [estados, setEstados] = useState<Estado[]>([])
+  const [uf, setUf] = useState(valor.uf)
+  const [lista, setLista] = useState<Municipio[]>([])
+  const [erro, setErro] = useState('')
+
+  useEffect(() => { api.estados().then(setEstados).catch(() => setErro('Não foi possível carregar os estados.')) }, [])
+  useEffect(() => {
+    setLista([])
+    setErro('')
+    api.municipios(uf).then(setLista).catch((e) => setErro((e as Error).message))
+  }, [uf])
+
+  return (
+    <div className="seletor-municipio">
+      <label>
+        Estado
+        <select value={uf} onChange={(e) => setUf(e.target.value)}>
+          {estados.map((e) => <option key={e.sigla} value={e.sigla}>{e.nome}</option>)}
+        </select>
+      </label>
+      <label>
+        Município
+        <select
+          value={uf === valor.uf ? valor.ibge : ''}
+          disabled={!lista.length}
+          onChange={(e) => e.target.value && onChange({ uf, ibge: e.target.value })}
+        >
+          {uf !== valor.uf && <option value="">{lista.length ? 'Escolha o município' : 'Carregando…'}</option>}
+          {lista.map((m) => <option key={m.ibge} value={m.ibge}>{m.nome}</option>)}
+        </select>
+      </label>
+      {erro && <p className="erro">{erro}</p>}
+    </div>
   )
 }

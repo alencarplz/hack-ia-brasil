@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, formatarData } from '../api'
-import { Avatar, BadgePrioridade, BadgeStatus, BadgeTarefa, EditarVisita, IconeMic, IndicadorCard } from '../components'
+import { Avatar, BadgePrioridade, BadgeStatus, BadgeTarefa, EditarVisita, IconeMic, IndicadorCard, SeletorMunicipio } from '../components'
+import { useMunicipio } from '../municipio'
 import type { Alerta, ContextoMunicipal, Paciente, Prioridade, Status, Tarefa, Usuario, ValidacaoInput, VisitaRegistro } from '../types'
 import { CAMPO_LABEL, PRIORIDADE_LABEL, STATUS_LABEL } from '../types'
 
@@ -38,6 +39,9 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
   const [novasTarefas, setNovasTarefas] = useState('')
   const [contexto, setContexto] = useState<ContextoMunicipal[]>([])
   const [editando, setEditando] = useState(false)
+  const [municipio, setMunicipio] = useMunicipio()
+  const [erroContexto, setErroContexto] = useState('')
+  const [versao, setVersao] = useState(0)
   const [form, setForm] = useState<ValidacaoInput>({
     revisor: usuario?.nome ?? '', status: 'revisado', prioridade_final: 'acompanhamento', conduta: '', observacao: '',
   })
@@ -49,9 +53,18 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
       setForm((f) => ({ ...f, prioridade_final: v.prioridade, status: v.status === 'pendente' ? 'revisado' : v.status }))
       api.pacientes().then((ps) => setPaciente(ps.find((p) => p.id === v.paciente_id) ?? null))
       api.tarefas(v.paciente_id).then(setTarefas).catch(() => {})
-      api.contextoMunicipal(v.id).then(setContexto).catch(() => setContexto([]))
     }).catch((e) => setErro(e.message))
   }, [id])
+
+  useEffect(() => {
+    if (!id) return
+    let ativo = true
+    setErroContexto('')
+    api.contextoMunicipal(id, municipio.ibge)
+      .then((c) => { if (ativo) setContexto(c) })
+      .catch((e) => { if (ativo) { setContexto([]); setErroContexto((e as Error).message) } })
+    return () => { ativo = false }
+  }, [id, municipio.ibge, versao])
 
   if (erro) return <p className="erro">{erro}</p>
   if (!visita) return <p>Carregando...</p>
@@ -111,7 +124,7 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
             {editando && (
               <EditarVisita
                 visita={visita}
-                onSalvo={(v) => { setVisita(v); setEditando(false); setForm((f) => ({ ...f, prioridade_final: v.prioridade })); api.contextoMunicipal(v.id).then(setContexto).catch(() => setContexto([])) }}
+                onSalvo={(v) => { setVisita(v); setEditando(false); setForm((f) => ({ ...f, prioridade_final: v.prioridade })); setVersao((n) => n + 1) }}
                 onCancelar={() => setEditando(false)}
               />
             )}
@@ -202,17 +215,21 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
             </ul>
           </div>
 
-          {contexto.length > 0 && (
-            <div className="painel">
-              <h2>O que os dados do município mostram</h2>
-              <p className="sub">Indicadores de {contexto[0].municipio} no Observatório da Saúde Pública ligados ao que o ACS registrou. Servem de contexto, não de diagnóstico.</p>
-              <div className="indicadores">
-                {contexto.map((c) => (
-                  <IndicadorCard key={c.indicador.id} i={c.indicador} municipio={c.municipio} capital="Rio de Janeiro" extra={<p className="indicador-porque">{c.por_que}</p>} />
-                ))}
-              </div>
-            </div>
-          )}
+          <div className="painel">
+            <h2>O que os dados do município mostram</h2>
+            <SeletorMunicipio valor={municipio} onChange={setMunicipio} />
+            {erroContexto && <p className="erro">{erroContexto}</p>}
+            {contexto.length > 0 ? (
+              <>
+                <p className="sub">Indicadores de {contexto[0].municipio}/{contexto[0].uf} no Observatório da Saúde Pública ligados ao que o ACS registrou. Servem de contexto, não de diagnóstico.</p>
+                <div className="indicadores">
+                  {contexto.map((c) => (
+                    <IndicadorCard key={c.indicador.id} i={c.indicador} municipio={c.municipio} capital={c.capital} extra={<p className="indicador-porque">{c.por_que}</p>} />
+                  ))}
+                </div>
+              </>
+            ) : !erroContexto && <p className="sub">Nenhum achado desta visita tem indicador ligado no município.</p>}
+          </div>
 
           <div className="painel validacao">
             <h2>Validação profissional</h2>

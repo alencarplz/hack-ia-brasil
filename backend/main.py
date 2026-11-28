@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from typing import Literal, Optional
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
@@ -51,7 +51,7 @@ from seguranca import (  # noqa: E402
     login_obrigatorio,
     sessoes,
 )
-from observatorio import contexto_visita, resumo_territorio  # noqa: E402
+from observatorio import UFS, ObservatorioIndisponivel, contexto_visita, dados_municipio, municipios, resumo_territorio  # noqa: E402
 from sinais import normalizar, calcular_prioridade, detectar_sinais  # noqa: E402
 from storage import db_lock, load_db, save_db  # noqa: E402
 from territorio import busca_ativa as calcular_busca_ativa  # noqa: E402
@@ -379,20 +379,49 @@ def editar_visita(visita_id: str, body: VisitaEdicao, usuario: Optional[Usuario]
     return visita
 
 
+IBGE = Query(None, pattern=r"^\d{7}$")
+
+
+def _dados_municipio(ibge: Optional[str]) -> dict:
+    try:
+        return dados_municipio(ibge)
+    except LookupError:
+        raise HTTPException(404, "Município não encontrado")
+    except ObservatorioIndisponivel as e:
+        raise HTTPException(502, str(e))
+
+
+@app.get("/localidades/estados")
+def estados():
+    return [{"sigla": s, "nome": n} for s, (_, n, _) in sorted(UFS.items(), key=lambda x: x[1][1])]
+
+
+@app.get("/localidades/estados/{uf}/municipios")
+def municipios_da_uf(uf: str):
+    if uf not in UFS:
+        raise HTTPException(404, "Estado não encontrado")
+    try:
+        return municipios(uf)
+    except ObservatorioIndisponivel as e:
+        raise HTTPException(502, str(e))
+
+
 @app.get("/visitas/{visita_id}/contexto-municipal", response_model=list[ContextoMunicipal])
-def contexto_municipal(visita_id: str, usuario: Optional[Usuario] = Depends(qualquer_perfil)):
+def contexto_municipal(visita_id: str, ibge: Optional[str] = IBGE, usuario: Optional[Usuario] = Depends(qualquer_perfil)):
+    dados = _dados_municipio(ibge)
     db = load_db()
     visita = VisitaRegistro(**db["visitas"][_index_visita(db, visita_id)])
     paciente = next((Paciente(**p) for p in db["pacientes"] if p["id"] == visita.paciente_id), None)
     auditar(usuario, "ver_contexto_municipal", visita_id)
-    return contexto_visita(paciente, visita.alertas, visita.relato_original) if paciente else []
+    return contexto_visita(paciente, visita.alertas, visita.relato_original, dados) if paciente else []
 
 
 @app.get("/observatorio")
-def observatorio(usuario: Optional[Usuario] = Depends(qualquer_perfil)):
+def observatorio(ibge: Optional[str] = IBGE, usuario: Optional[Usuario] = Depends(qualquer_perfil)):
+    dados = _dados_municipio(ibge)
     db = load_db()
     auditar(usuario, "ver_observatorio")
-    return resumo_territorio([Paciente(**p) for p in db["pacientes"]], [VisitaRegistro(**v) for v in db["visitas"]])
+    return resumo_territorio([Paciente(**p) for p in db["pacientes"]], [VisitaRegistro(**v) for v in db["visitas"]], dados)
 
 
 @app.patch("/visitas/{visita_id}/validacao", response_model=VisitaRegistro)

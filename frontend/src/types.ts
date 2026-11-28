@@ -197,11 +197,32 @@ export interface ContextoMunicipal {
   indicador: IndicadorMunicipal
   por_que: string
   municipio: string
+  uf: string
+  capital: string
 }
+
+export interface Estado {
+  sigla: string
+  nome: string
+}
+
+export interface Municipio {
+  ibge: string
+  nome: string
+}
+
+export interface MunicipioEscolhido {
+  uf: string
+  ibge: string
+}
+
+export const MUNICIPIO_PADRAO: MunicipioEscolhido = { uf: 'PB', ibge: '2507507' }
 
 export interface ResumoObservatorio {
   municipio: string
   uf: string
+  codigo_ibge: string
+  consultado_em: string
   capital: string
   fonte: string
   url: string

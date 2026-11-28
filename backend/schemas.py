@@ -64,6 +64,8 @@ class ContextoMunicipal(BaseModel):
     indicador: IndicadorMunicipal
     por_que: str
     municipio: str
+    uf: str = ""
+    capital: str = ""
 
 
 class Comparacao(BaseModel):
