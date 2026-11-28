@@ -11,7 +11,8 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   if (res.status === 401 && path !== '/login') window.dispatchEvent(new Event(EVENTO_SESSAO_EXPIRADA))
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
-    throw new Error(body.detail ?? `Erro ${res.status}`)
+    const detalhe = Array.isArray(body.detail) ? body.detail.map((d: { msg?: string }) => d.msg).join('; ') : body.detail
+    throw new Error(detalhe || `Erro ${res.status}`)
   }
   return res.status === 204 ? (undefined as T) : res.json()
 }

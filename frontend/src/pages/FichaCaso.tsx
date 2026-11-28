@@ -62,6 +62,9 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
     setErroForm('')
     try {
       const tarefas_acs = novasTarefas.split('\n').map((t) => t.trim()).filter(Boolean)
+      const longo = tarefas_acs.find((t) => t.length > 200)
+      if (longo) throw new Error(`Encurte o pedido "${longo.slice(0, 40)}…" para até 200 caracteres.`)
+      if (tarefas_acs.length > 10) throw new Error('Envie no máximo 10 pedidos por decisão.')
       setVisita(await api.validar(visita.id, { ...form, tarefas_acs }))
       setForm((f) => ({ ...f, conduta: '', observacao: '' }))
       setNovasTarefas('')
