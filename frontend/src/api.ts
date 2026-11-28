@@ -41,10 +41,11 @@ export const api = {
   criarPaciente: (p: PacienteNovo) =>
     req<Paciente>('/pacientes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) }),
   visitasPaciente: (id: string) => req<VisitaRegistro[]>(`/pacientes/${id}/visitas`),
-  fila: (filtros: { prioridade?: Prioridade | ''; status?: Status | '' }) => {
+  fila: (filtros: { prioridade?: Prioridade | ''; status?: Status | ''; canal?: string }) => {
     const qs = new URLSearchParams()
     if (filtros.prioridade) qs.set('prioridade', filtros.prioridade)
     if (filtros.status) qs.set('status', filtros.status)
+    if (filtros.canal) qs.set('canal', filtros.canal)
     return req<VisitaFila[]>(`/fila-ubs?${qs}`)
   },
   visita: (id: string) => req<VisitaRegistro>(`/visitas/${id}`),

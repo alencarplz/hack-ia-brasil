@@ -24,7 +24,7 @@ export default function WhatsApp() {
   useEffect(() => {
     api.pacientes().then(setPacientes).catch(() => {})
     api.whatsappStatus().then(setMeta).catch(() => {})
-    const buscar = () => api.fila({}).then((vs) => { setVisitas(vs.filter((v) => v.canal === 'whatsapp')); setCarregado(true) }).catch((e) => setErro(e.message))
+    const buscar = () => api.fila({ canal: 'whatsapp' }).then((vs) => { setVisitas(vs); setCarregado(true) }).catch((e) => setErro(e.message))
     buscar()
     const id = setInterval(buscar, 10000)
     return () => clearInterval(id)
