@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, formatarData } from '../api'
-import { BadgePrioridade, IndicadorCard, SeletorMunicipio, BotaoTelaCheia } from '../components'
+import { BadgePrioridade, IndicadorCard, SeletorMunicipio, BotaoTelaCheia, ListaResumida } from '../components'
 import { useMunicipio } from '../municipio'
 import type { ItemBuscaAtiva, MicroareaRadar, ResumoObservatorio } from '../types'
 
@@ -58,11 +58,9 @@ export default function Territorio() {
               <span><b>{r.pendentes}</b> pendentes</span>
             </div>
             {Object.keys(r.motivos).length > 0 ? (
-              <ul className="motivos">
-                {Object.entries(r.motivos).map(([m, n]) => (
-                  <li key={m}><span>{m}</span><b>{n}</b></li>
-                ))}
-              </ul>
+              <ListaResumida className="motivos" max={3} itens={Object.entries(r.motivos)} item={([m, n]) => (
+                <li key={m}><span>{m}</span><b>{n}</b></li>
+              )} />
             ) : <p className="sub">Sem sinais no período.</p>}
           </div>
         ))}
@@ -83,14 +81,12 @@ export default function Territorio() {
             O Observatório mostra o resultado do ano passado. O território mostra, pela última visita de cada pessoa, quem pode virar esse número.{' '}
             Fonte: <a href={obs.url} target="_blank" rel="noopener noreferrer">{obs.fonte}</a>, consultado em {obs.consultado_em.split('-').reverse().join('/')}.
           </p>
-          <div className="indicadores grade">
-            {obs.indicadores.map(({ indicador, pacientes_no_territorio: ps }) => (
+          <ListaResumida como="div" className="indicadores grade" max={3} mais="Ver todos os indicadores" itens={obs.indicadores} item={({ indicador, pacientes_no_territorio: ps }) => (
               <IndicadorCard key={indicador.id} i={indicador} municipio={obs.municipio} capital={obs.capital}
                 extra={ps.length > 0
                   ? <p className="indicador-territorio"><b>{ps.length}</b> {ps.length === 1 ? 'pessoa' : 'pessoas'} no território: {ps.join(', ')}</p>
                   : null} />
-            ))}
-          </div>
+            )} />
         </>
       )}
 
@@ -109,7 +105,7 @@ export default function Territorio() {
               <td>{i.ultima_visita_id ? <Link to={`/visitas/${i.ultima_visita_id}`}>{i.nome_ficticio}</Link> : i.nome_ficticio}</td>
               <td>{i.microarea}</td>
               <td>{i.dias_sem_visita === null ? 'nunca visitado' : `${i.dias_sem_visita} dias`}</td>
-              <td><ul className="lista-motivos">{i.motivos.map((m) => <li key={m}>{m}</li>)}</ul></td>
+              <td><ListaResumida className="lista-motivos" itens={i.motivos} item={(m) => <li key={m}>{m}</li>} /></td>
             </tr>
           ))}
           {busca.length === 0 && !erro && <tr><td colSpan={5} className="vazio">Ninguém pendente de busca ativa.</td></tr>}

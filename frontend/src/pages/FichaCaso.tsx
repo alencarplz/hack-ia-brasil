@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, formatarData } from '../api'
-import { Avatar, BadgePrioridade, BadgeStatus, BadgeTarefa, EditarVisita, IconeMic, IndicadorCard, SeletorMunicipio, BotaoTelaCheia, LerMais } from '../components'
+import { Avatar, BadgePrioridade, BadgeStatus, BadgeTarefa, EditarVisita, IconeMic, IndicadorCard, SeletorMunicipio, BotaoTelaCheia, LerMais, ListaResumida } from '../components'
 import { useMunicipio } from '../municipio'
 import type { Alerta, ContextoMunicipal, Paciente, Prioridade, Status, Tarefa, Usuario, ValidacaoInput, VisitaRegistro } from '../types'
 import { CAMPO_LABEL, PRIORIDADE_LABEL, STATUS_LABEL } from '../types'
@@ -137,13 +137,17 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
                     {visita.audio.origem === 'arquivo' ? 'Arquivo de áudio enviado pelo ACS' : 'Relato gravado no aparelho do ACS'}
                     {visita.origem_relato === 'audio_e_texto' && ' + texto digitado'}
                   </strong>
-                  <ul className="registro-audio-meta">
-                    {visita.audio.origem === 'arquivo' && visita.audio.nome_arquivo && <li>{visita.audio.nome_arquivo}</li>}
-                    {visita.audio.duracao_s != null && <li>{duracao(visita.audio.duracao_s)}</li>}
-                    <li>{visita.audio.tamanho_kb} KB</li>
-                    {visita.audio.transcrito_por && <li>Transcrito por {visita.audio.transcrito_por}</li>}
-                    {visita.ficha_por && <li>Ficha preenchida por {visita.ficha_por}</li>}
-                  </ul>
+                  <ListaResumida
+                    className="registro-audio-meta"
+                    itens={[
+                      visita.audio.origem === 'arquivo' ? visita.audio.nome_arquivo : null,
+                      visita.audio.duracao_s != null ? duracao(visita.audio.duracao_s) : null,
+                      `${visita.audio.tamanho_kb} KB`,
+                      visita.audio.transcrito_por ? `Transcrito por ${visita.audio.transcrito_por}` : null,
+                      visita.ficha_por ? `Ficha preenchida por ${visita.ficha_por}` : null,
+                    ].filter((x): x is string => !!x)}
+                    item={(x) => <li key={x}>{x}</li>}
+                  />
                 </div>
               </div>
             ) : (
@@ -207,16 +211,14 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
             <BotaoTelaCheia />
             <h2>Por que este alerta?</h2>
             {visita.alertas.length === 0 && <p className="sub">Nenhum sinal de atenção identificado pelas regras.</p>}
-            <ul className="alertas">
-              {visita.alertas.map((a, i) => (
+            <ListaResumida className="alertas" max={3} itens={visita.alertas} item={(a, i) => (
                 <li key={i} className={`alerta p-${a.categoria}`}>
                   <div><BadgePrioridade p={a.categoria} /> <span className="origem">{ORIGEM_LABEL[a.origem]}</span></div>
                   <strong>{a.motivo}</strong>
                   {a.origem === 'social' && <span className="dica-social">Sugestão: a equipe pode avaliar acionar o CRAS / assistência social.</span>}
-                  <blockquote>“{a.trecho}”</blockquote>
+                  <LerMais linhas={2}><blockquote>“{a.trecho}”</blockquote></LerMais>
                 </li>
-              ))}
-            </ul>
+              )} />
           </div>
 
           <div className="painel" data-tela-cheia>

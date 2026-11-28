@@ -180,6 +180,7 @@ export function RegistroFormal({ visita, paciente }: { visita: VisitaRegistro; p
     localStorage.setItem(CHAVE_SECOES, JSON.stringify([...n]))
     return n
   })
+  const [detalhes, setDetalhes] = useState(false)
   const [abertas, setAbertas] = useState<Set<string>>(new Set())
   const abrir = (t: string) => setAbertas((o) => {
     const n = new Set(o)
@@ -226,8 +227,13 @@ export function RegistroFormal({ visita, paciente }: { visita: VisitaRegistro; p
         </span>
       </header>
       <dl className="registro-cabecalho">
-        {cabecalho.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{v}</dd></div>)}
+        {cabecalho.map(([l, v], i) => <div key={l} className={i >= 4 && !detalhes ? 'extra' : undefined}><dt>{l}</dt><dd>{v}</dd></div>)}
       </dl>
+      {cabecalho.length > 4 && (
+        <button type="button" className="ver-detalhes nao-imprimir" aria-expanded={detalhes} onClick={() => setDetalhes((d) => !d)}>
+          {detalhes ? 'Ver menos' : `Ver detalhes (+${cabecalho.length - 4})`}
+        </button>
+      )}
       <fieldset className="caixas nao-imprimir">
         <legend>Seções para ler</legend>
         {secoes.map(([t]) => (
@@ -342,5 +348,23 @@ export function LerMais({ children, linhas = 4 }: { children: ReactNode; linhas?
         </button>
       )}
     </div>
+  )
+}
+
+export function ListaResumida<T>({ itens, max = 2, className, item, mais = 'Ver detalhes', como: Tag = 'ul' }: {
+  itens: T[]; max?: number; className?: string; item: (x: T, i: number) => ReactNode; mais?: string; como?: 'ul' | 'div'
+}) {
+  const [aberto, setAberto] = useState(false)
+  const sobra = itens.length - max
+  const visiveis = aberto || sobra <= 0 ? itens : itens.slice(0, max)
+  return (
+    <>
+      <Tag className={className}>{visiveis.map(item)}</Tag>
+      {sobra > 0 && (
+        <button type="button" className="ver-detalhes nao-imprimir" aria-expanded={aberto} onClick={() => setAberto((a) => !a)}>
+          {aberto ? 'Ver menos' : `${mais} (+${sobra})`}
+        </button>
+      )}
+    </>
   )
 }
