@@ -6,6 +6,7 @@ Prioridade = Literal["acompanhamento", "atencao", "revisao_prioritaria"]
 Status = Literal["pendente", "revisado", "encaminhado"]
 StatusTarefa = Literal["aberta", "feita", "nao_feita"]
 Grupo = Literal["idoso_acamado", "cronico", "gestante", "vulnerabilidade_social"]
+Canal = Literal["app", "whatsapp"]
 
 ORDEM_PRIORIDADE: dict[str, int] = {"revisao_prioritaria": 3, "atencao": 2, "acompanhamento": 1}
 
@@ -13,7 +14,7 @@ ORDEM_PRIORIDADE: dict[str, int] = {"revisao_prioritaria": 3, "atencao": 2, "aco
 class Paciente(BaseModel):
     id: str
     nome_ficticio: str
-    idade: int
+    idade: Optional[int] = None
     grupo: Grupo
     condicoes: list[str] = Field(default_factory=list)
     microarea: str
@@ -63,6 +64,7 @@ class VisitaRegistro(BaseModel):
     comparacao: Optional[Comparacao] = None
     status: Status = "pendente"
     historico_revisao: list[RevisaoLog] = Field(default_factory=list)
+    canal: Canal = "app"
 
 
 class VisitaFila(VisitaRegistro):

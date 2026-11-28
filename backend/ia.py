@@ -5,7 +5,9 @@ import re
 from functools import lru_cache
 from typing import Iterable, Optional
 
-from schemas import FichaIA
+from pydantic import BaseModel, Field
+
+from schemas import FichaIA, Grupo
 from sinais import normalizar
 
 log = logging.getLogger(__name__)
@@ -146,11 +148,29 @@ def _whisper():
     return WhisperModel(os.getenv("WHISPER_MODEL", "base"), device="cpu", compute_type="int8")
 
 
-def transcrever_local(audio_bytes: bytes) -> str:
-    from faster_whisper import decode_audio
+def _decodificar_audio(audio_bytes: bytes):
+    """Áudio → float32 mono 16 kHz. Substitui faster_whisper.decode_audio, que quebra com PyAV 19 (sem metadata_errors)."""
+    import av
+    import numpy as np
 
+    reamostrador = av.audio.resampler.AudioResampler(format="s16", layout="mono", rate=16000)
+    partes = []
     try:
-        amostras = decode_audio(io.BytesIO(audio_bytes))
+        arquivo = av.open(io.BytesIO(audio_bytes), mode="r", metadata_errors="ignore")
+    except TypeError:
+        arquivo = av.open(io.BytesIO(audio_bytes), mode="r")
+    with arquivo:
+        for quadro in arquivo.decode(audio=0):
+            partes += [q.to_ndarray() for q in reamostrador.resample(quadro)]
+        partes += [q.to_ndarray() for q in reamostrador.resample(None)]
+    if not partes:
+        return np.zeros(0, dtype=np.float32)
+    return np.concatenate(partes, axis=1).flatten().astype(np.float32) / 32768.0
+
+
+def transcrever_local(audio_bytes: bytes) -> str:
+    try:
+        amostras = _decodificar_audio(audio_bytes)
     except Exception as e:
         raise AudioInvalido(415, "Arquivo não pôde ser lido como áudio") from e
     if len(amostras) == 0:
@@ -259,3 +279,56 @@ def estruturar_relato(
     except Exception:
         log.exception("Falha na estruturação")
         return texto, ficha_falha()
+
+
+_HONORIFICO_FALA = r"(?i:seu|sr\.?|senhor|dona|sra\.?|senhora)"
+_GRUPOS_FALA: list[tuple[Grupo, tuple[str, ...]]] = [
+    ("gestante", ("gravida", "gestante", "gestacao", "gravidez")),
+    ("idoso_acamado", ("acamad",)),
+    ("cronico", ("pressao alta", "hipertens", "remedio da pressao", "diabet", "insulina", "cronic")),
+    ("vulnerabilidade_social", ("sem dinheiro", "fome", "desempregad", "sem comida", "vulnerab")),
+]
+_CONDICOES_FALA = {
+    "hipertensão": ("pressao alta", "hipertens", "remedio da pressao"),
+    "diabetes": ("diabet", "insulina"),
+    "gestação": ("gravida", "gestante", "gestacao", "gravidez"),
+    "acamado": ("acamad",),
+}
+
+
+_PARENTE_DE = (
+    r"(?i:\b(filh[oa]|net[oa]|m[aã]e|pai|marido|esposa|mulher|irm[aã]o?|vizinh[oa]|sobrinh[oa]|genro|nora|cuidador[a]?)"
+    r"\s+d[aeo]\s*)$"
+)
+
+
+class DadosPaciente(BaseModel):
+    nome: Optional[str] = None
+    idade: Optional[int] = None
+    grupo: Optional[Grupo] = None
+    condicoes: list[str] = Field(default_factory=list)
+
+
+def _cita(norm: str, termos: tuple[str, ...]) -> bool:
+    return any(
+        re.search(rf"(?<!nao )(?<!nao e )(?<!nao esta )(?<!nao tem )\b{re.escape(t)}", norm) for t in termos
+    )
+
+
+def extrair_paciente(texto: str) -> DadosPaciente:
+    """Identificação do paciente no relato, feita localmente: o nome não sai do servidor."""
+    nome = next((
+        m for m in re.finditer(rf"\b({_HONORIFICO_FALA})\s+({_NOME_PROPRIO})", texto)
+        if not re.search(_PARENTE_DE, texto[: m.start()])
+    ), None)
+    idade = next((
+        int(m.group(2)) for m in re.finditer(r"(?i:\b(h[aá]|faz|desde|por|durante)\s+)?\b(\d{1,3})\s*anos\b", texto)
+        if not m.group(1) and int(m.group(2)) <= 120
+    ), None)
+    norm = normalizar(texto)
+    return DadosPaciente(
+        nome=f"{nome.group(1).capitalize()} {nome.group(2)}" if nome else None,
+        idade=idade,
+        grupo=next((g for g, termos in _GRUPOS_FALA if _cita(norm, termos)), None),
+        condicoes=[c for c, termos in _CONDICOES_FALA.items() if _cita(norm, termos)],
+    )

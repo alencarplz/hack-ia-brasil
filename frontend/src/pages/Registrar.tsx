@@ -111,7 +111,7 @@ export default function Registrar() {
         Paciente (fictício)
         <select value={pacienteId} onChange={(e) => setPacienteId(e.target.value)}>
           {pacientes.map((p) => (
-            <option key={p.id} value={p.id}>{p.nome_ficticio} · {p.idade} anos · {p.microarea}</option>
+            <option key={p.id} value={p.id}>{p.nome_ficticio} · {p.idade != null && `${p.idade} anos · `}{p.microarea}</option>
           ))}
         </select>
       </label>

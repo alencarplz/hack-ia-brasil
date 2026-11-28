@@ -1,3 +1,4 @@
+import logging
 import os
 import uuid
 from datetime import datetime
@@ -6,13 +7,17 @@ from typing import Optional
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 load_dotenv()
+logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
 
-from comparacao import comparar_visitas  # noqa: E402
-from ia import AudioInvalido, estruturar_relato, transcricao_local  # noqa: E402
+from ia import AudioInvalido, transcricao_local  # noqa: E402
+from registro import agora as _agora  # noqa: E402
+from registro import registrar_visita  # noqa: E402
+from registro import visitas_do_paciente as _visitas_do_paciente  # noqa: E402
 from schemas import (  # noqa: E402
     ORDEM_PRIORIDADE,
     ItemBuscaAtiva,
@@ -42,10 +47,10 @@ from seguranca import (  # noqa: E402
     login_obrigatorio,
     sessoes,
 )
-from sinais import calcular_prioridade, detectar_sinais  # noqa: E402
 from storage import db_lock, load_db, save_db  # noqa: E402
 from territorio import busca_ativa as calcular_busca_ativa  # noqa: E402
 from territorio import radar as calcular_radar  # noqa: E402
+from whatsapp import router as whatsapp_router  # noqa: E402
 
 MAX_AUDIO_BYTES = 10 * 1024 * 1024
 MAX_RELATO_CHARS = 5000
@@ -62,10 +67,15 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH"],
     allow_headers=["Content-Type", HEADER_CSRF],
 )
+app.include_router(whatsapp_router)
 
 
-def _agora() -> str:
-    return datetime.now().isoformat(timespec="seconds")
+@app.middleware("http")
+async def tunel_so_webhook_sem_login(request: Request, call_next):
+    """Pelo túnel do cloudflared (cabeçalho Cf-Connecting-Ip) e sem USUARIOS, só o webhook do WhatsApp fica aberto."""
+    if "cf-connecting-ip" in request.headers and not login_obrigatorio() and not request.url.path.startswith("/whatsapp/"):
+        return JSONResponse({"detail": "Acesso pelo túnel exige login (defina USUARIOS no .env)"}, status_code=403)
+    return await call_next(request)
 
 
 def _get_paciente(db: dict, paciente_id: str) -> Paciente:
@@ -73,11 +83,6 @@ def _get_paciente(db: dict, paciente_id: str) -> Paciente:
         if p["id"] == paciente_id:
             return Paciente(**p)
     raise HTTPException(404, "Paciente não encontrado")
-
-
-def _visitas_do_paciente(db: dict, paciente_id: str) -> list[VisitaRegistro]:
-    visitas = [VisitaRegistro(**v) for v in db["visitas"] if v["paciente_id"] == paciente_id]
-    return sorted(visitas, key=lambda v: v.data, reverse=True)
 
 
 def _index_visita(db: dict, visita_id: str) -> int:
@@ -187,31 +192,9 @@ async def criar_visita(
     if audio_bytes is not None and len(audio_bytes) > MAX_AUDIO_BYTES:
         raise HTTPException(413, "Áudio maior que 10 MB")
     try:
-        transcricao, ficha = await run_in_threadpool(
-            estruturar_relato, relato_texto, audio_bytes, mime, [paciente.nome_ficticio]
-        )
+        visita = await run_in_threadpool(registrar_visita, paciente, relato_texto, audio_bytes, mime)
     except AudioInvalido as e:
         raise HTTPException(e.status_code, e.detalhe) from e
-
-    alertas = detectar_sinais(transcricao, ficha, paciente)
-
-    with db_lock:
-        db = load_db()
-        anterior = next(iter(_visitas_do_paciente(db, paciente_id)), None)
-        comparacao, alertas_comp = comparar_visitas(ficha, anterior)
-        alertas += alertas_comp
-        visita = VisitaRegistro(
-            id=f"v-{uuid.uuid4().hex[:8]}",
-            paciente_id=paciente_id,
-            data=_agora(),
-            relato_original=transcricao,
-            ficha=ficha,
-            alertas=alertas,
-            prioridade=calcular_prioridade(alertas),
-            comparacao=comparacao,
-        )
-        db["visitas"].append(visita.model_dump())
-        save_db(db)
     auditar(usuario, "registrar_visita", visita.id)
     return visita
 

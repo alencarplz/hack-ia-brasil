@@ -4,7 +4,7 @@ export type Status = 'pendente' | 'revisado' | 'encaminhado'
 export interface Paciente {
   id: string
   nome_ficticio: string
-  idade: number
+  idade: number | null
   grupo: 'idoso_acamado' | 'cronico' | 'gestante' | 'vulnerabilidade_social'
   condicoes: string[]
   microarea: string
@@ -54,6 +54,7 @@ export interface VisitaRegistro {
   comparacao: Comparacao | null
   status: Status
   historico_revisao: RevisaoLog[]
+  canal?: 'app' | 'whatsapp'
 }
 
 export interface VisitaFila extends VisitaRegistro {
