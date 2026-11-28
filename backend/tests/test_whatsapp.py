@@ -151,3 +151,9 @@ def test_codigo_sem_relato_pendente_nao_vira_relato(client, wa):
     _post(client, _texto("m1", "P5"))
     assert "Não há relato aguardando" in wa[-1][1]["text"]["body"]
     assert all(c.get("type") != "interactive" for _, c in wa)
+
+
+def test_corpo_grande_recusado_antes_da_assinatura(client, wa):
+    r = client.post("/whatsapp/webhook", content=b"x" * (whatsapp.MAX_WEBHOOK_BYTES + 1),
+                    headers={"Content-Type": "application/json"})
+    assert r.status_code == 413

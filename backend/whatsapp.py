@@ -30,6 +30,7 @@ router = APIRouter(prefix="/whatsapp", tags=["whatsapp"])
 
 MAX_AUDIO_BYTES = 10 * 1024 * 1024
 MAX_RELATO_CHARS = 5000
+MAX_WEBHOOK_BYTES = 1024 * 1024
 PENDENTE_TTL_S = 30 * 60
 MAX_LINHAS_LISTA = 10
 GRUPO_LABEL = {
@@ -109,11 +110,6 @@ class _Conversas:
         with self._lock:
             expira, relato = self._pendentes.pop(numero, (0.0, None))
         return relato if expira > time.monotonic() else None
-
-    def tem_pendente(self, numero: str) -> bool:
-        with self._lock:
-            expira, _ = self._pendentes.get(numero, (0.0, None))
-        return expira > time.monotonic()
 
     def limpar(self) -> None:
         with self._lock:
@@ -299,7 +295,14 @@ def verificar_webhook(request: Request):
 async def receber_webhook(request: Request, tarefas: BackgroundTasks):
     if not os.getenv("WHATSAPP_APP_SECRET"):
         raise HTTPException(503, "WhatsApp não configurado (WHATSAPP_APP_SECRET)")
-    corpo = await request.body()
+    if int(request.headers.get("content-length") or 0) > MAX_WEBHOOK_BYTES:
+        raise HTTPException(413, "Corpo grande demais")
+    corpo = bytearray()
+    async for parte in request.stream():
+        corpo += parte
+        if len(corpo) > MAX_WEBHOOK_BYTES:
+            raise HTTPException(413, "Corpo grande demais")
+    corpo = bytes(corpo)
     if not assinatura_valida(corpo, request.headers.get("X-Hub-Signature-256", "")):
         raise HTTPException(401, "Assinatura inválida")
     try:
