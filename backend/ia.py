@@ -248,9 +248,9 @@ def estruturar_relato(
         transcricao = relato_texto or transcrever(audio_bytes or b"", mime or "audio/webm")
     except AudioInvalido:
         raise
-    except Exception:
+    except Exception as e:
         log.exception("Falha na transcrição")
-        return "[falha na transcrição do áudio; registrar o relato por texto]", ficha_falha()
+        raise AudioInvalido(503, "Transcrição indisponível no momento; o áudio fica guardado para novo envio") from e
     texto = anonimizar(transcricao, nomes)
     if _modo_mock():
         return texto, estruturar_mock(texto)

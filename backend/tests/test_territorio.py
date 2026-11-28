@@ -135,3 +135,20 @@ def test_registro_offline_rejeita_dados_invalidos(client):
         assert client.post("/visitas", data={**base, **extra}).status_code == 422
     agora_utc = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     assert client.post("/visitas", data={**base, "registrada_em": agora_utc}).status_code == 200
+
+
+def test_falha_na_transcricao_devolve_503_e_nao_grava(client, monkeypatch):
+    import ia
+
+    def quebra(*_a, **_k):
+        raise RuntimeError("modelo indisponível")
+
+    monkeypatch.setattr(ia, "transcrever", quebra)
+    antes = len(client.get("/pacientes/p1/visitas").json())
+    r = client.post(
+        "/visitas",
+        data={"paciente_id": "p1", "id_local": "a1b2c3d4-0000-4000-8000-0000000000aa"},
+        files={"audio": ("relato.webm", b"x" * 100, "audio/webm")},
+    )
+    assert r.status_code == 503
+    assert len(client.get("/pacientes/p1/visitas").json()) == antes
