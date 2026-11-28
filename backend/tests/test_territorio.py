@@ -451,3 +451,11 @@ def test_migracao_preserva_ficha_simulada_ja_corrigida_ou_validada():
     editada, validada = _migrar({"visitas": [base | {"id": "a", "editada_em": "2026-11-28T13:00"}, base | {"id": "b", "status": "revisado"}]})["visitas"]
     for v in (editada, validada):
         assert v["ficha"]["sintomas"] == ["febre alta corrigida"] and v["ficha"]["resumo"] == "Corrigido pelo ACS."
+
+
+def test_migracao_refaz_ficha_simulada_sem_ficha_por():
+    from storage import _migrar
+
+    v = _migrar({"visitas": [{"id": "c", "relato_original": "Está com tosse.", "status": "pendente",
+                              "ficha": {"resumo": "[modo simulado] Está com tosse. Pendente de revisão profissional.", "sintomas": []}}]})["visitas"][0]
+    assert v["ficha"]["sintomas"] == ["tosse"] and v["ficha_por"].startswith("regras locais")
