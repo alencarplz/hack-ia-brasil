@@ -428,11 +428,14 @@ class DadosPaciente(BaseModel):
     condicoes: list[str] = Field(default_factory=list)
 
 
+_REMEDIOS_FALA = {"insulina", "remedio da pressao"}  # "sem insulina" = falta do remédio, não ausência da doença
+
+
 def _cita(norm: str, termos: tuple[str, ...]) -> bool:
     return any(
         re.search(
             rf"(?<!nao )(?<!nao e )(?<!nao esta )(?<!nao tem )(?<!negou )(?<!negou ter )(?<!nega )(?<!nega ter )"
-            rf"(?<!nunca teve )\b{re.escape(t)}",
+            rf"(?<!nunca teve ){'' if t in _REMEDIOS_FALA else '(?<!sem )'}\b{re.escape(t)}",
             norm,
         )
         for t in termos

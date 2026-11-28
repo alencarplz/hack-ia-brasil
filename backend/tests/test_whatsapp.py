@@ -369,3 +369,10 @@ def test_codigo_espera_transcricao_em_andamento(client, wa):
     threading.Thread(target=termina).start()
     _post(client, _texto("m1", "P4"))
     assert "febre" in client.get("/pacientes/p4/visitas").json()[0]["relato_original"]
+
+
+def test_sem_doenca_nega_mas_sem_remedio_nao():
+    from ia import extrair_paciente
+
+    assert extrair_paciente("Seu Zé, 70 anos, sem diabetes e sem hipertensão.").condicoes == []
+    assert extrair_paciente("Seu Zé, 70 anos, está sem insulina.").condicoes == ["diabetes"]
