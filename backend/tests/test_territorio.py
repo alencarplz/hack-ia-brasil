@@ -210,3 +210,18 @@ def test_audio_sem_fala_com_texto_usa_o_texto(client, monkeypatch):
         files={"audio": ("relato.webm", b"x" * 100, "audio/webm")},
     )
     assert r.status_code == 200 and "falta de ar" in r.json()["relato_original"]
+
+
+def test_audio_longo_com_texto_e_recusado(client, monkeypatch):
+    import ia
+
+    def longo(*_a, **_k):
+        raise ia.AudioInvalido(413, "Áudio maior que 120 s")
+
+    monkeypatch.setattr(ia, "transcrever", longo)
+    r = client.post(
+        "/visitas",
+        data={"paciente_id": "p1", "relato_texto": "Está bem."},
+        files={"audio": ("relato.webm", b"x" * 100, "audio/webm")},
+    )
+    assert r.status_code == 413

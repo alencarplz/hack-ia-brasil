@@ -248,7 +248,7 @@ def estruturar_relato(
         try:
             transcricao = transcrever(audio_bytes, mime or "audio/webm") if audio_bytes is not None else ""
         except AudioInvalido as e:
-            if not relato_texto or e.status_code == 503:
+            if not relato_texto or e.status_code != 422:  # só "sem fala" cede ao texto; ilegível/longo volta para corrigir
                 raise
             transcricao = ""
         if transcricao and relato_texto and not transcricao.rstrip().endswith((".", "!", "?")):
