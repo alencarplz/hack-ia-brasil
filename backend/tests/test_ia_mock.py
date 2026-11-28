@@ -195,3 +195,8 @@ def test_nega_ter_dificuldade_financeira_nao_vira_necessidade():
 def test_nega_ter_material_e_peso_com_altura():
     assert "Material" in estruturar_local("Nega ter material para curativo.").necessidade_relatada
     assert any("Peso referido: 72 kg" in i for i in estruturar_local("Peso 72 kg / 1,70 m.").informacoes_adicionais)
+
+
+def test_idade_da_filha_nao_vai_para_a_mae():
+    from ia import extrair_paciente
+    assert extrair_paciente("Visitei Dona Lúcia, mãe de menina de 12 anos, está bem").idade is None
