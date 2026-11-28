@@ -281,16 +281,31 @@ function partesParaFala(texto: string, max = 220): string[] {
 
 let pararLeituraAtual: (() => void) | null = null
 
+const ehPortugues = (v: SpeechSynthesisVoice) => v.lang.toLowerCase().replace('_', '-').startsWith('pt')
+
+// Só vozes instaladas no aparelho: vozes on-line enviariam o relato do paciente para fora.
+function vozLocalEmPortugues(sintese: SpeechSynthesis): SpeechSynthesisVoice | undefined {
+  const locais = sintese.getVoices().filter((v) => v.localService && ehPortugues(v))
+  return locais.find((v) => v.lang.toLowerCase().replace('_', '-') === 'pt-br') ?? locais[0]
+}
+
 export function BotaoOuvir({ escopo = '.painel', rotulo = 'Ouvir' }: { escopo?: string; rotulo?: string }) {
   const botao = useRef<HTMLButtonElement>(null)
   const [lendo, setLendo] = useState(false)
+  const [semVoz, setSemVoz] = useState(false)
   const suportado = typeof window !== 'undefined' && 'speechSynthesis' in window
 
   const marcarParado = useRef(() => setLendo(false))
   useEffect(() => {
     const meu = marcarParado.current
+    if ('speechSynthesis' in window) speechSynthesis.getVoices()
     return () => { if (pararLeituraAtual === meu) { speechSynthesis.cancel(); pararLeituraAtual = null } }
   }, [])
+  useEffect(() => {
+    if (!semVoz) return
+    const t = setTimeout(() => setSemVoz(false), 5000)
+    return () => clearTimeout(t)
+  }, [semVoz])
 
   if (!suportado) return null
 
@@ -304,13 +319,14 @@ export function BotaoOuvir({ escopo = '.painel', rotulo = 'Ouvir' }: { escopo?: 
     const alvo = botao.current?.closest(escopo)
     const texto = alvo ? textoParaLer(alvo) : ''
     if (!texto) return
-    const voz = sintese.getVoices().find((v) => v.lang.toLowerCase().replace('_', '-') === 'pt-br')
+    const voz = vozLocalEmPortugues(sintese)
+    if (!voz) { setSemVoz(true); return }
     const partes = partesParaFala(texto)
     const fim = marcarParado.current
     partes.forEach((p, i) => {
       const u = new SpeechSynthesisUtterance(p)
       u.lang = 'pt-BR'
-      if (voz) u.voice = voz
+      u.voice = voz
       if (i === partes.length - 1) u.onend = () => { if (pararLeituraAtual === fim) { pararLeituraAtual = null; fim() } }
       u.onerror = (e) => { if (e.error !== 'interrupted' && e.error !== 'canceled' && pararLeituraAtual === fim) { pararLeituraAtual = null; fim() } }
       sintese.speak(u)
@@ -321,8 +337,8 @@ export function BotaoOuvir({ escopo = '.painel', rotulo = 'Ouvir' }: { escopo?: 
 
   return (
     <button ref={botao} type="button" className={`btn-ouvir nao-imprimir ${lendo ? 'lendo' : ''}`} onClick={alternar} aria-pressed={lendo}
-      title={lendo ? 'Parar a leitura em voz alta' : 'Ler este trecho em voz alta'}>
-      <IconeSom lendo={lendo} /> {lendo ? 'Parar' : rotulo}
+      title={semVoz ? 'Nenhuma voz em português instalada no aparelho. Vozes on-line ficam desligadas para não enviar dados do paciente.' : lendo ? 'Parar a leitura em voz alta' : 'Ler este trecho em voz alta'}>
+      <IconeSom lendo={lendo} /> <span aria-live="polite">{semVoz ? 'Sem voz no aparelho' : lendo ? 'Parar' : rotulo}</span>
     </button>
   )
 }
