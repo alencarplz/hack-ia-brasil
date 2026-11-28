@@ -6,6 +6,7 @@ import pytest
 
 import registro
 import whatsapp
+from ia import ResultadoRelato
 from schemas import FichaIA
 
 SEGREDO = "segredo-teste"
@@ -16,7 +17,7 @@ NUMERO = "5561999990001"
 def wa(client, monkeypatch):
     monkeypatch.setenv("WHATSAPP_APP_SECRET", SEGREDO)
     monkeypatch.setenv("WHATSAPP_VERIFY_TOKEN", "verifica")
-    monkeypatch.setenv("WHATSAPP_ACS", f"{NUMERO}|MA-02|Carlos ACS")
+    monkeypatch.setenv("WHATSAPP_ACS", f"{NUMERO}|Cruz das Armas|Carlos ACS")
     whatsapp.conversas.limpar()
     enviados: list[tuple[str, dict]] = []
     monkeypatch.setattr(whatsapp, "_enviar", lambda numero, conteudo: enviados.append((numero, conteudo)))
@@ -114,19 +115,20 @@ def test_audio_baixado_e_transcrito(client, wa, monkeypatch):
 
     def estruturar(texto, audio, mime, nomes):
         assert (texto, audio, mime) == ("Paciente com tontura.", None, None)
-        return texto, FichaIA(
+        return ResultadoRelato(texto=texto, estruturado_por="teste", ficha=FichaIA(
             mobilidade="não informado", sintomas=["tontura"], adesao_medicacao="não informado",
             necessidade_relatada="não informado", proximo_acompanhamento="não informado",
-            resumo="Tontura. Pendente de revisão profissional.", campos_ausentes=[])
+            resumo="Tontura. Pendente de revisão profissional.", campos_ausentes=[]))
 
     monkeypatch.setattr(whatsapp, "baixar_midia", baixar)
-    monkeypatch.setattr(whatsapp, "transcrever", lambda audio, mime: "Paciente com tontura.")
+    monkeypatch.setattr(whatsapp, "transcrever", lambda audio, mime: ("Paciente com tontura.", 2.0, "teste"))
     monkeypatch.setattr(registro, "estruturar_relato", estruturar)
     _post(client, {"id": "m1", "from": "556199990001", "type": "audio", "audio": {"id": "midia-1", "mime_type": "audio/ogg; codecs=opus"}})
     _post(client, _escolha("m2", "p4", _ultima_lista(wa)))
     assert baixados == ["midia-1"]
     visita = client.get("/pacientes/p4/visitas").json()[0]
     assert visita["canal"] == "whatsapp" and visita["relato_original"] == "Paciente com tontura."
+    assert visita["origem_relato"] == "audio" and visita["audio"]["duracao_s"] == 2.0
 
 
 def test_normalizar_numero_e_config(monkeypatch):
@@ -195,7 +197,7 @@ def test_decodifica_audio_com_pyav_atual():
 
 def _audio(monkeypatch, transcricao: str) -> dict:
     monkeypatch.setattr(whatsapp, "baixar_midia", lambda media_id: (b"ogg", "audio/ogg"))
-    monkeypatch.setattr(whatsapp, "transcrever", lambda audio, mime: transcricao)
+    monkeypatch.setattr(whatsapp, "transcrever", lambda audio, mime: (transcricao, 5.0, "teste"))
     return {"id": "a1", "from": "556199990001", "type": "audio", "audio": {"id": "midia-1"}}
 
 
@@ -206,9 +208,9 @@ def test_audio_com_nome_novo_cadastra_paciente(client, wa, monkeypatch):
     assert len(novos) == 1
     novo = novos[0]
     assert (novo["nome_ficticio"], novo["idade"], novo["grupo"], novo["condicoes"], novo["microarea"]) == (
-        "Seu Zé", 70, "cronico", ["hipertensão"], "MA-02")
+        "Seu Zé", 70, "cronico", ["hipertensão"], "Cruz das Armas")
     visita = client.get(f"/pacientes/{novo['id']}/visitas").json()[0]
-    assert visita["canal"] == "whatsapp" and "Zé" not in visita["relato_original"]
+    assert visita["canal"] == "whatsapp" and visita["origem_relato"] == "audio"
     resposta = wa[-1][1]["text"]["body"]
     assert f"Paciente novo cadastrado {novo['id'].upper()}" in resposta and "tontura" not in resposta
     assert all(c.get("type") != "interactive" for _, c in wa)
@@ -226,7 +228,7 @@ def test_extrair_paciente():
     from ia import extrair_paciente
 
     d = extrair_paciente("A dona Ana Paula, gestante de 27 anos, está bem.")
-    assert (d.nome, d.idade, d.grupo, d.condicoes) == ("Dona Ana Paula", 27, "gestante", ["gestação"])
+    assert (d.nome, d.idade, d.grupo, d.condicoes) == ("Dona Ana Paula", 27, "gestante", ["gestante"])
     assert extrair_paciente("Ele disse que o seu remédio acabou.").nome is None
 
 
@@ -264,7 +266,130 @@ def test_limite_de_audios_antes_da_transcricao(client, wa, monkeypatch):
     monkeypatch.setattr(whatsapp, "limite_audio", LimiteRequisicoes(1, 60))
     transcritos = []
     monkeypatch.setattr(whatsapp, "baixar_midia", lambda media_id: (b"ogg", "audio/ogg"))
-    monkeypatch.setattr(whatsapp, "transcrever", lambda a, m: transcritos.append(1) or "Relato sem nome.")
+    monkeypatch.setattr(whatsapp, "transcrever", lambda a, m: transcritos.append(1) or ("Relato sem nome.", 1.0, "teste"))
     for i in range(2):
         _post(client, {"id": f"a{i}", "from": "556199990001", "type": "audio", "audio": {"id": f"m{i}"}})
     assert len(transcritos) == 1 and "Muitos áudios" in wa[-1][1]["text"]["body"]
+
+
+def test_nome_novo_sem_idade_nao_cadastra(client, wa, monkeypatch):
+    total = len(client.get("/pacientes").json())
+    _post(client, _audio(monkeypatch, "Visitei a dona Carla, está com febre."))
+    assert len(client.get("/pacientes").json()) == total
+    assert any("diga também a idade" in c.get("text", {}).get("body", "") for _, c in wa)
+    assert wa[-1][1]["type"] == "interactive"
+
+
+def test_audio_longo_recusado_durante_a_decodificacao(monkeypatch):
+    import io
+    import wave
+
+    import ia
+
+    monkeypatch.setattr(ia, "MAX_AUDIO_SEGUNDOS", 1)
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(8000)
+        w.writeframes(b"\x00\x10" * 8000 * 3)
+    with pytest.raises(ia.AudioInvalido) as e:
+        ia._decodificar_audio(buf.getvalue())
+    assert e.value.status_code == 413
+
+
+def test_extrair_paciente_dois_nomes_e_ambiguo():
+    from ia import extrair_paciente
+
+    assert extrair_paciente("A dona Maria disse que o seu João está com febre.").nome is None
+    assert extrair_paciente("Seu João está bem. Seu João pediu remédio.").nome == "Seu João"
+
+
+def test_extrair_paciente_idade_de_outra_pessoa():
+    from ia import extrair_paciente
+
+    assert extrair_paciente("Visitei a dona Carla. A filha dela tem 12 anos.").idade is None
+    assert extrair_paciente("Visitei o seu Zé, 70 anos, com tontura.").idade == 70
+
+
+def test_extrair_paciente_negou_ter():
+    from ia import extrair_paciente
+
+    d = extrair_paciente("Seu Zé, 70 anos, negou ter diabetes e nunca teve pressão alta.")
+    assert d.condicoes == [] and d.grupo is None
+
+
+def test_primeiro_nome_precisa_bater():
+    from registro import _mesmo_nome
+
+    assert not _mesmo_nome(["paula"], ["ana", "paula"])
+    assert _mesmo_nome(["ana"], ["ana", "paula"])
+
+
+def test_falta_de_remedio_mantem_condicao():
+    from ia import extrair_paciente
+
+    d = extrair_paciente("Seu Zé, 70 anos, está sem insulina.")
+    assert d.condicoes == ["diabetes"] and d.grupo == "cronico"
+
+
+def test_extrair_paciente_sem_tratamento():
+    from ia import extrair_paciente
+
+    d = extrair_paciente("É, eu visitei hoje Enzo Cordeiro, é um homem de 30 anos que está com dor de cabeça.")
+    assert (d.nome, d.idade) == ("Enzo Cordeiro", 30)
+    assert extrair_paciente("Eu visitei hoje Davi, homem de 50 anos, acamado.").nome == "Davi"
+    assert extrair_paciente("O paciente Lucas, 12 anos, tem asma.").nome == "Lucas"
+    assert extrair_paciente("Visitei a Dona Lúcia hoje.").nome == "Dona Lúcia"
+    assert extrair_paciente("Visitei hoje Ele estava bem.").nome is None
+
+
+def test_mesmo_nome_com_outra_idade_e_outra_pessoa(client, wa, monkeypatch):
+    davi = next(p for p in client.get("/pacientes").json() if p["id"] == "p6")
+    antes = {p["id"] for p in client.get("/pacientes").json()}
+    _post(client, _audio(monkeypatch, f"Eu visitei hoje Davi, {davi['idade'] + 40} anos, acamado."))
+    novos = [p for p in client.get("/pacientes").json() if p["id"] not in antes]
+    assert len(novos) == 1 and novos[0]["nome_ficticio"] == "Davi"
+    monkeypatch.setattr(whatsapp, "transcrever", lambda a, m: (f"Visitei o Davi, {davi['idade']} anos, com tosse.", 1.0, "t"))
+    _post(client, {"id": "a2", "from": "556199990001", "type": "audio", "audio": {"id": "midia-2"}})
+    assert "tosse" in client.get("/pacientes/p6/visitas").json()[0]["relato_original"]
+
+
+def test_codigo_espera_transcricao_em_andamento(client, wa):
+    import threading
+    import time as t
+
+    whatsapp.conversas.transcricao(NUMERO, iniciou=True)
+
+    def termina():
+        t.sleep(0.3)
+        whatsapp.conversas.guardar(NUMERO, {"texto": "Relato sem nome, com febre.", "audio": {}})
+        whatsapp.conversas.transcricao(NUMERO, iniciou=False)
+
+    threading.Thread(target=termina).start()
+    _post(client, _texto("m1", "P4"))
+    assert "febre" in client.get("/pacientes/p4/visitas").json()[0]["relato_original"]
+
+
+def test_sem_doenca_nega_mas_sem_remedio_nao():
+    from ia import extrair_paciente
+
+    assert extrair_paciente("Seu Zé, 70 anos, sem diabetes e sem hipertensão.").condicoes == []
+    assert extrair_paciente("Seu Zé, 70 anos, está sem insulina.").condicoes == ["diabetes"]
+
+
+def test_codigo_que_esperou_audio_nao_pega_relato_de_texto(client, wa):
+    import threading
+    import time as t
+
+    whatsapp.conversas.transcricao(NUMERO, iniciou=True)
+
+    def termina():
+        t.sleep(0.3)
+        whatsapp.conversas.guardar(NUMERO, {"texto": "Relato digitado, com febre."})
+        whatsapp.conversas.transcricao(NUMERO, iniciou=False)
+
+    threading.Thread(target=termina).start()
+    _post(client, _texto("m1", "P4"))
+    assert all("Relato digitado" not in v["relato_original"] for v in client.get("/pacientes/p4/visitas").json())
+    assert "Envie o código de novo" in wa[-1][1]["text"]["body"]

@@ -1,18 +1,34 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, formatarData } from '../api'
-import { BadgePrioridade } from '../components'
-import type { ItemBuscaAtiva, MicroareaRadar } from '../types'
+import { BadgePrioridade, IndicadorCard, SeletorMunicipio } from '../components'
+import { useMunicipio } from '../municipio'
+import type { ItemBuscaAtiva, MicroareaRadar, ResumoObservatorio } from '../types'
 
 export default function Territorio() {
   const [radar, setRadar] = useState<MicroareaRadar[]>([])
   const [busca, setBusca] = useState<ItemBuscaAtiva[]>([])
   const [erro, setErro] = useState('')
+  const [obs, setObs] = useState<ResumoObservatorio | null>(null)
+  const [municipio, setMunicipio] = useMunicipio()
+  const [carregandoObs, setCarregandoObs] = useState(true)
+  const [erroObs, setErroObs] = useState('')
 
   useEffect(() => {
     api.radar().then(setRadar).catch((e) => setErro(e.message))
     api.buscaAtiva().then(setBusca).catch((e) => setErro(e.message))
   }, [])
+
+  useEffect(() => {
+    let ativo = true
+    setCarregandoObs(true)
+    setErroObs('')
+    api.observatorio(municipio.ibge)
+      .then((o) => { if (ativo) setObs(o) })
+      .catch((e) => { if (ativo) { setObs(null); setErroObs((e as Error).message) } })
+      .finally(() => { if (ativo) setCarregandoObs(false) })
+    return () => { ativo = false }
+  }, [municipio.ibge])
 
   return (
     <section>
@@ -49,6 +65,29 @@ export default function Territorio() {
           </div>
         ))}
       </div>
+
+      <h2 className="titulo-secao">
+        {obs ? `${obs.municipio}/${obs.uf}` : 'Município'} nos dados oficiais × o que o ACS registrou na última visita de cada pessoa
+      </h2>
+      <SeletorMunicipio valor={municipio} onChange={setMunicipio} />
+      {carregandoObs && <p className="sub" role="status">Consultando o Observatório da Saúde Pública… pode levar até 30 s na primeira vez.</p>}
+      {erroObs && !carregandoObs && <p className="erro">{erroObs}</p>}
+      {obs && !carregandoObs && (
+        <>
+          <p className="sub">
+            O Observatório mostra o resultado do ano passado. O território mostra, pela última visita de cada pessoa, quem pode virar esse número.{' '}
+            Fonte: <a href={obs.url} target="_blank" rel="noopener noreferrer">{obs.fonte}</a>, consultado em {obs.consultado_em.split('-').reverse().join('/')}.
+          </p>
+          <div className="indicadores grade">
+            {obs.indicadores.map(({ indicador, pacientes_no_territorio: ps }) => (
+              <IndicadorCard key={indicador.id} i={indicador} municipio={obs.municipio} capital={obs.capital}
+                extra={ps.length > 0
+                  ? <p className="indicador-territorio"><b>{ps.length}</b> {ps.length === 1 ? 'pessoa' : 'pessoas'} no território: {ps.join(', ')}</p>
+                  : null} />
+            ))}
+          </div>
+        </>
+      )}
 
       <h2 className="titulo-secao">Busca ativa</h2>
       <table className="fila">

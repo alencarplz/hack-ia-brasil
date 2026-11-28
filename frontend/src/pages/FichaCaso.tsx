@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, formatarData } from '../api'
-import { BadgePrioridade, BadgeStatus, BadgeTarefa } from '../components'
-import type { Alerta, Paciente, Prioridade, Status, Tarefa, Usuario, ValidacaoInput, VisitaRegistro } from '../types'
+import { Avatar, BadgePrioridade, BadgeStatus, BadgeTarefa, EditarVisita, IconeMic, IndicadorCard, SeletorMunicipio } from '../components'
+import { useMunicipio } from '../municipio'
+import type { Alerta, ContextoMunicipal, Paciente, Prioridade, Status, Tarefa, Usuario, ValidacaoInput, VisitaRegistro } from '../types'
 import { CAMPO_LABEL, PRIORIDADE_LABEL, STATUS_LABEL } from '../types'
 
 function destacar(texto: string, trechos: string[]): ReactNode {
@@ -13,6 +14,8 @@ function destacar(texto: string, trechos: string[]): ReactNode {
   const partes = texto.split(new RegExp(`(${unicos.map(escapar).join('|')})`))
   return partes.map((p, i) => (unicos.includes(p) ? <mark key={i}>{p}</mark> : p))
 }
+
+const duracao = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')} min`
 
 function Valor({ v }: { v: unknown }) {
   const texto = Array.isArray(v) ? (v.length ? v.join(', ') : 'não informado') : String(v ?? 'não informado')
@@ -34,6 +37,11 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
   const [erroForm, setErroForm] = useState('')
   const [tarefas, setTarefas] = useState<Tarefa[]>([])
   const [novasTarefas, setNovasTarefas] = useState('')
+  const [contexto, setContexto] = useState<ContextoMunicipal[]>([])
+  const [editando, setEditando] = useState(false)
+  const [municipio, setMunicipio] = useMunicipio()
+  const [erroContexto, setErroContexto] = useState('')
+  const [versao, setVersao] = useState(0)
   const [form, setForm] = useState<ValidacaoInput>({
     revisor: usuario?.nome ?? '', status: 'revisado', prioridade_final: 'acompanhamento', conduta: '', observacao: '',
   })
@@ -47,6 +55,16 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
       api.tarefas(v.paciente_id).then(setTarefas).catch(() => {})
     }).catch((e) => setErro(e.message))
   }, [id])
+
+  useEffect(() => {
+    if (!id) return
+    let ativo = true
+    setErroContexto('')
+    api.contextoMunicipal(id, municipio.ibge)
+      .then((c) => { if (ativo) setContexto(c) })
+      .catch((e) => { if (ativo) { setContexto([]); setErroContexto((e as Error).message) } })
+    return () => { ativo = false }
+  }, [id, municipio.ibge, versao])
 
   if (erro) return <p className="erro">{erro}</p>
   if (!visita) return <p>Carregando...</p>
@@ -62,6 +80,9 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
     setErroForm('')
     try {
       const tarefas_acs = novasTarefas.split('\n').map((t) => t.trim()).filter(Boolean)
+      const longo = tarefas_acs.find((t) => t.length > 200)
+      if (longo) throw new Error(`Encurte o pedido "${longo.slice(0, 40)}…" para até 200 caracteres.`)
+      if (tarefas_acs.length > 10) throw new Error('Envie no máximo 10 pedidos por decisão.')
       setVisita(await api.validar(visita.id, { ...form, tarefas_acs }))
       setForm((f) => ({ ...f, conduta: '', observacao: '' }))
       setNovasTarefas('')
@@ -76,25 +97,61 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
   return (
     <section>
       <Link to="/" className="voltar">← Voltar ao painel</Link>
-      <div className="cabecalho-caso">
-        <div>
+      <div className="painel cabecalho-caso">
+        <Avatar nome={paciente?.nome_ficticio ?? visita.paciente_id} p={visita.prioridade} grande />
+        <div className="cabecalho-info">
           <h1>{paciente?.nome_ficticio ?? visita.paciente_id}</h1>
           <p className="sub">
-            {paciente && `${paciente.idade != null ? `${paciente.idade} anos · ` : ''}${paciente.condicoes.join(', ')} · ${paciente.microarea} · `}
+            {paciente && `${paciente.idade} anos · ${paciente.condicoes.join(', ') || 'sem comorbidade informada'} · ${paciente.microarea}${paciente.endereco ? ` · ${paciente.endereco}` : ''} · `}
             Visita em {formatarData(visita.data)}
+            {visita.recebida_em && new Date(visita.recebida_em).getTime() - new Date(visita.data).getTime() > 60000 && ` · registrada sem internet, recebida pela UBS em ${formatarData(visita.recebida_em)}`}
             {visita.canal === 'whatsapp' && ' · recebida pelo WhatsApp'}
           </p>
-        </div>
-        <div className="badges">
-          <BadgePrioridade p={visita.prioridade} />
-          <BadgeStatus s={visita.status} />
+          <div className="badges">
+            <BadgePrioridade p={visita.prioridade} />
+            <BadgeStatus s={visita.status} />
+          </div>
         </div>
       </div>
 
       <div className="grade">
         <div className="coluna">
           <div className="painel">
-            <h2>Relato original do ACS</h2>
+            <div className="titulo-acao">
+              <h2>Relato original do ACS</h2>
+              {visita.status === 'pendente' && !editando && <button onClick={() => setEditando(true)}>Editar registro</button>}
+            </div>
+            {visita.editada_em && <p className="sub">Editado por {visita.editada_por ?? 'ACS'} em {formatarData(visita.editada_em)}</p>}
+            {editando && (
+              <EditarVisita
+                visita={visita}
+                onSalvo={(v) => { setVisita(v); setEditando(false); setForm((f) => ({ ...f, prioridade_final: v.prioridade })); setVersao((n) => n + 1) }}
+                onCancelar={() => setEditando(false)}
+              />
+            )}
+            {visita.audio ? (
+              <div className="registro-audio">
+                <span className="registro-audio-icone"><IconeMic /></span>
+                <div>
+                  <strong>
+                    {visita.audio.origem === 'arquivo' ? 'Arquivo de áudio enviado pelo ACS' : 'Relato gravado no aparelho do ACS'}
+                    {visita.origem_relato === 'audio_e_texto' && ' + texto digitado'}
+                  </strong>
+                  <ul className="registro-audio-meta">
+                    {visita.audio.origem === 'arquivo' && visita.audio.nome_arquivo && <li>{visita.audio.nome_arquivo}</li>}
+                    {visita.audio.duracao_s != null && <li>{duracao(visita.audio.duracao_s)}</li>}
+                    <li>{visita.audio.tamanho_kb} KB</li>
+                    {visita.audio.transcrito_por && <li>Transcrito por {visita.audio.transcrito_por}</li>}
+                    {visita.ficha_por && <li>Ficha preenchida por {visita.ficha_por}</li>}
+                  </ul>
+                </div>
+              </div>
+            ) : (
+              <p className="sub">Relato digitado pelo ACS{visita.ficha_por ? ` · ficha preenchida por ${visita.ficha_por}` : ''}</p>
+            )}
+            {visita.origem_relato === 'audio_e_texto' && visita.audio?.transcricao && (
+              <p className="sub"><b>Transcrição do áudio:</b> {visita.audio.transcricao}</p>
+            )}
             <p className="relato">{destacar(visita.relato_original, visita.alertas.map((a) => a.trecho))}</p>
           </div>
 
@@ -112,25 +169,31 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
           </div>
 
           <div className="painel">
-            <h2>Antes × Agora</h2>
+            <h2>Comparação de visitas</h2>
             {visita.comparacao ? (
               <>
-                <table className="comparacao">
-                  <thead><tr><th></th><th>Visita anterior</th><th>Visita atual</th></tr></thead>
-                  <tbody>
-                    {Object.keys(visita.comparacao.agora).map((campo) => (
-                      <tr key={campo}>
-                        <th>{CAMPO_LABEL[campo] ?? campo}</th>
-                        <td><Valor v={visita.comparacao!.antes[campo]} /></td>
-                        <td><Valor v={visita.comparacao!.agora[campo]} /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <div className="comparar">
+                  {(['antes', 'agora'] as const).map((lado) => (
+                    <div key={lado} className={lado === 'antes' ? 'caixa-nevoa' : 'caixa-risco'}>
+                      <strong>{lado === 'antes' ? 'Visita anterior' : 'Visita atual'}</strong>
+                      <dl>
+                        {Object.keys(visita.comparacao!.agora).map((campo) => (
+                          <div key={campo}>
+                            <dt>{CAMPO_LABEL[campo] ?? campo}</dt>
+                            <dd><Valor v={visita.comparacao![lado][campo]} /></dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  ))}
+                </div>
                 {visita.comparacao.diferencas.length > 0 ? (
-                  <ul className="diferencas">
-                    {visita.comparacao.diferencas.map((d) => <li key={d}>{d}</li>)}
-                  </ul>
+                  <div className="caixa-azul">
+                    <strong>Padrão identificado</strong>
+                    <ul className="diferencas">
+                      {visita.comparacao.diferencas.map((d) => <li key={d}>{d}</li>)}
+                    </ul>
+                  </div>
                 ) : <p className="sub">Sem mudanças relevantes desde a visita anterior.</p>}
               </>
             ) : <p className="sub">Sem histórico anterior para este paciente.</p>}
@@ -151,6 +214,22 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
                 </li>
               ))}
             </ul>
+          </div>
+
+          <div className="painel">
+            <h2>O que os dados do município mostram</h2>
+            <SeletorMunicipio valor={municipio} onChange={setMunicipio} />
+            {erroContexto && <p className="erro">{erroContexto}</p>}
+            {contexto.length > 0 ? (
+              <>
+                <p className="sub">Indicadores de {contexto[0].municipio}/{contexto[0].uf} no Observatório da Saúde Pública ligados ao que o ACS registrou. Servem de contexto, não de diagnóstico.</p>
+                <div className="indicadores">
+                  {contexto.map((c) => (
+                    <IndicadorCard key={c.indicador.id} i={c.indicador} municipio={c.municipio} capital={c.capital} extra={<p className="indicador-porque">{c.por_que}</p>} />
+                  ))}
+                </div>
+              </>
+            ) : !erroContexto && <p className="sub">Nenhum achado desta visita tem indicador ligado no município.</p>}
           </div>
 
           <div className="painel validacao">

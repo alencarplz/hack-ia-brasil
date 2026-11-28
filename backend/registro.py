@@ -5,7 +5,7 @@ from typing import Optional
 
 from comparacao import comparar_visitas
 from ia import DadosPaciente, estruturar_relato
-from schemas import Canal, Paciente, VisitaRegistro
+from schemas import Canal, Paciente, RegistroAudio, VisitaRegistro
 from sinais import calcular_prioridade, detectar_sinais, normalizar
 from storage import db_lock, load_db, save_db
 
@@ -20,30 +20,30 @@ def visitas_do_paciente(db: dict, paciente_id: str) -> list[VisitaRegistro]:
 
 
 def registrar_visita(
-    paciente: Paciente,
-    relato_texto: Optional[str],
-    audio_bytes: Optional[bytes],
-    mime: Optional[str],
-    canal: Canal = "app",
+    paciente: Paciente, relato_texto: str, canal: Canal = "app", audio: Optional[RegistroAudio] = None
 ) -> VisitaRegistro:
-    """Transcreve/estrutura o relato, aplica as regras e grava a visita. Pode levantar ia.AudioInvalido."""
-    transcricao, ficha = estruturar_relato(relato_texto, audio_bytes, mime, [paciente.nome_ficticio])
-    alertas = detectar_sinais(transcricao, ficha, paciente)
-
+    """Grava a visita de um relato já em texto (o WhatsApp transcreve o áudio antes, para achar o paciente)."""
+    resultado = estruturar_relato(relato_texto, None, None, [paciente.nome_ficticio])
+    alertas = detectar_sinais(resultado.texto, resultado.ficha, paciente)
     with db_lock:
         db = load_db()
         anterior = next(iter(visitas_do_paciente(db, paciente.id)), None)
-        comparacao, alertas_comp = comparar_visitas(ficha, anterior)
+        comparacao, alertas_comp = comparar_visitas(resultado.ficha, anterior)
         alertas += alertas_comp
+        data = agora()
         visita = VisitaRegistro(
             id=f"v-{uuid.uuid4().hex[:8]}",
             paciente_id=paciente.id,
-            data=agora(),
-            relato_original=transcricao,
-            ficha=ficha,
+            data=data,
+            relato_original=resultado.texto,
+            ficha=resultado.ficha,
             alertas=alertas,
             prioridade=calcular_prioridade(alertas),
             comparacao=comparacao,
+            recebida_em=data,
+            origem_relato="audio" if audio else "texto",
+            audio=audio,
+            ficha_por=resultado.estruturado_por,
             canal=canal,
         )
         db["visitas"].append(visita.model_dump())
@@ -59,12 +59,15 @@ def _partes_nome(nome: str) -> list[str]:
 
 
 def _mesmo_nome(citado: list[str], cadastrado: list[str]) -> bool:
-    resto = iter(cadastrado)
-    return all(p in resto for p in citado)
+    if not citado or not cadastrado or citado[0] != cadastrado[0]:
+        return False
+    resto = iter(cadastrado[1:])
+    return all(p in resto for p in citado[1:])
 
 
 def paciente_do_relato(dados: DadosPaciente, microarea: str) -> tuple[Optional[Paciente], bool]:
-    """Paciente da microárea com o nome citado; cadastra um novo se não houver. (None, False) se sem nome ou ambíguo."""
+    """Paciente da microárea com o nome (e a idade, se dita) do relato; mesmo nome com outra idade é outra pessoa.
+    Cadastra um novo (exige idade) se não houver. (None, False) se não der."""
     alvo = _partes_nome(dados.nome or "")
     if not alvo:
         return None, False
@@ -73,12 +76,14 @@ def paciente_do_relato(dados: DadosPaciente, microarea: str) -> tuple[Optional[P
         iguais = [
             Paciente(**p) for p in db["pacientes"]
             if p["microarea"] == microarea and _mesmo_nome(alvo, _partes_nome(p["nome_ficticio"]))
+            and (dados.idade is None or abs(p["idade"] - dados.idade) <= 1)
         ]
         if iguais:
             return (iguais[0], False) if len(iguais) == 1 else (None, False)
-        numero = max((int(p["id"][1:]) for p in db["pacientes"] if re.fullmatch(r"p\d+", p["id"])), default=0) + 1
+        if dados.idade is None:
+            return None, False
         novo = Paciente(
-            id=f"p{numero}", nome_ficticio=dados.nome, idade=dados.idade, grupo=dados.grupo or "cronico",
+            id=f"p-{uuid.uuid4().hex[:8]}", nome_ficticio=dados.nome, idade=dados.idade, grupo=dados.grupo or "geral",
             condicoes=dados.condicoes, microarea=microarea,
         )
         db["pacientes"].append(novo.model_dump())

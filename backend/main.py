@@ -1,11 +1,13 @@
 import logging
 import os
+import re
+import time
 import uuid
-from datetime import datetime
-from typing import Optional
+from datetime import datetime, timedelta
+from typing import Literal, Optional
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -13,17 +15,22 @@ from starlette.concurrency import run_in_threadpool
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
+os.environ.setdefault("TZ", "America/Sao_Paulo")  # horas gravadas sem fuso = hora local da equipe
+if hasattr(time, "tzset"):
+    time.tzset()
 
-from ia import AudioInvalido, transcricao_local  # noqa: E402
-from registro import agora as _agora  # noqa: E402
-from registro import registrar_visita  # noqa: E402
-from registro import visitas_do_paciente as _visitas_do_paciente  # noqa: E402
+from comparacao import comparar_visitas  # noqa: E402
+from ia import NAO_INFORMADO, AudioInvalido, estruturar_relato, normalizar_ficha, remover_identificadores, transcricao_local  # noqa: E402
 from schemas import (  # noqa: E402
+    VisitaEdicao,
+    ContextoMunicipal,
     ORDEM_PRIORIDADE,
     ItemBuscaAtiva,
     MicroareaRadar,
     Paciente,
+    PacienteNovo,
     Prioridade,
+    RegistroAudio,
     RevisaoLog,
     Status,
     Tarefa,
@@ -47,14 +54,17 @@ from seguranca import (  # noqa: E402
     login_obrigatorio,
     sessoes,
 )
+from observatorio import UFS, ObservatorioIndisponivel, contexto_visita, dados_municipio, municipios, resumo_territorio  # noqa: E402
+from sinais import normalizar, calcular_prioridade, detectar_sinais  # noqa: E402
 from storage import db_lock, load_db, save_db  # noqa: E402
 from territorio import busca_ativa as calcular_busca_ativa  # noqa: E402
 from territorio import radar as calcular_radar  # noqa: E402
+from territorio import mapa_calor as calcular_mapa_calor  # noqa: E402
 from whatsapp import router as whatsapp_router  # noqa: E402
 
 MAX_AUDIO_BYTES = 10 * 1024 * 1024
 MAX_RELATO_CHARS = 5000
-MIMES_AUDIO = {"audio/webm", "audio/ogg", "audio/mpeg", "audio/mp4", "audio/wav", "audio/x-wav", "audio/aac", "audio/flac"}
+MIMES_AUDIO = {"audio/webm", "audio/ogg", "audio/mpeg", "audio/mp4", "audio/wav", "audio/x-wav", "audio/aac", "audio/flac", "audio/x-m4a", "audio/m4a", "audio/mp3", "audio/x-flac", "audio/3gpp", "audio/amr"}
 qualquer_perfil = exigir("acs", "ubs")
 contas()  # falha ao iniciar se USUARIOS estiver mal formatado
 
@@ -78,11 +88,47 @@ async def tunel_so_webhook_sem_login(request: Request, call_next):
     return await call_next(request)
 
 
+def _agora() -> str:
+    return datetime.now().isoformat(timespec="seconds")
+
+
+REGISTRO_OFFLINE_MAX_DIAS = 30
+
+
+def _data_registro(registrada_em: Optional[str]) -> str:
+    if not registrada_em:
+        return _agora()
+    try:
+        dt = datetime.fromisoformat(registrada_em.strip().replace("Z", "+00:00"))
+    except ValueError as e:
+        raise HTTPException(422, "registrada_em inválida") from e
+    if dt.tzinfo is not None:
+        dt = dt.astimezone().replace(tzinfo=None)
+    agora = datetime.now()
+    if dt > agora + timedelta(minutes=5) or dt < agora - timedelta(days=REGISTRO_OFFLINE_MAX_DIAS):
+        raise HTTPException(422, f"registrada_em deve estar nos últimos {REGISTRO_OFFLINE_MAX_DIAS} dias")
+    return dt.isoformat(timespec="seconds")
+
+
+def _visita_por_id_local(db: dict, paciente_id: str, id_local: Optional[str]) -> Optional[dict]:
+    if not id_local:
+        return None
+    v = next((v for v in db["visitas"] if v.get("id_local") == id_local), None)
+    if v is not None and v["paciente_id"] != paciente_id:
+        raise HTTPException(409, "id_local já usado para outro paciente")
+    return v
+
+
 def _get_paciente(db: dict, paciente_id: str) -> Paciente:
     for p in db["pacientes"]:
         if p["id"] == paciente_id:
             return Paciente(**p)
     raise HTTPException(404, "Paciente não encontrado")
+
+
+def _visitas_do_paciente(db: dict, paciente_id: str) -> list[VisitaRegistro]:
+    visitas = [VisitaRegistro(**v) for v in db["visitas"] if v["paciente_id"] == paciente_id]
+    return sorted(visitas, key=lambda v: v.data, reverse=True)
 
 
 def _index_visita(db: dict, visita_id: str) -> int:
@@ -136,6 +182,37 @@ def listar_pacientes():
     return load_db()["pacientes"]
 
 
+def _grupo(condicoes: list[str], gestante: bool) -> str:
+    texto = normalizar(" ".join(condicoes))
+    if gestante or any(t in texto for t in ("gestan", "gravid", "gestacao", "pre-natal")):
+        return "gestante"
+    if "acamad" in texto:
+        return "idoso_acamado"
+    return "cronico" if condicoes else "geral"
+
+
+@app.post("/pacientes", response_model=Paciente, status_code=201)
+def cadastrar_paciente(body: PacienteNovo, usuario: Optional[Usuario] = Depends(qualquer_perfil)):
+    condicoes = [c.strip() for c in body.condicoes if c.strip()]
+    if body.gestante and _grupo(condicoes, False) != "gestante":
+        condicoes.append("gestante")
+    paciente = Paciente(
+        id=f"p-{uuid.uuid4().hex[:8]}",
+        nome_ficticio=" ".join(body.nome.split()),
+        idade=body.idade,
+        grupo=_grupo(condicoes, body.gestante),
+        condicoes=condicoes,
+        microarea=body.microarea,
+        endereco=body.endereco.strip() or None,
+    )
+    with db_lock:
+        db = load_db()
+        db["pacientes"].append(paciente.model_dump())
+        save_db(db)
+    auditar(usuario, "cadastrar_paciente", paciente.id)
+    return paciente
+
+
 @app.get("/pacientes/{paciente_id}/visitas", response_model=list[VisitaRegistro])
 def listar_visitas_paciente(paciente_id: str, usuario: Optional[Usuario] = Depends(qualquer_perfil)):
     db = load_db()
@@ -168,19 +245,40 @@ def fila_ubs(
     return fila
 
 
+def _recomparar_seguinte(db: dict, nova: VisitaRegistro) -> None:
+    """Visita offline que chega depois de uma mais recente: a seguinte passa a ser comparada com ela."""
+    seguintes = [v for v in _visitas_do_paciente(db, nova.paciente_id) if v.data > nova.data]
+    if not seguintes:
+        return
+    seguinte = seguintes[-1]
+    comparacao, alertas_comp = comparar_visitas(seguinte.ficha, nova)
+    seguinte.comparacao = comparacao
+    seguinte.alertas = [a for a in seguinte.alertas if a.origem != "comparacao"] + alertas_comp
+    if seguinte.status == "pendente":
+        seguinte.prioridade = calcular_prioridade(seguinte.alertas)
+    db["visitas"][_index_visita(db, seguinte.id)] = seguinte.model_dump()
+
+
 @app.post("/visitas", response_model=VisitaRegistro, dependencies=[Depends(limite_visitas)])
 async def criar_visita(
     paciente_id: str = Form(...),
     relato_texto: Optional[str] = Form(None),
     audio: Optional[UploadFile] = File(None),
+    id_local: Optional[str] = Form(None, pattern=r"^[A-Za-z0-9-]{8,64}$"),
+    registrada_em: Optional[str] = Form(None),
+    origem_audio: Optional[Literal["gravacao", "arquivo"]] = Form(None),
     usuario: Optional[Usuario] = Depends(qualquer_perfil),
 ):
+    data = _data_registro(registrada_em)
+    existente = _visita_por_id_local(load_db(), paciente_id, id_local)
+    if existente is not None:
+        return existente
     if not relato_texto and audio is None:
         raise HTTPException(422, "Envie relato_texto ou audio")
     if relato_texto and len(relato_texto) > MAX_RELATO_CHARS:
         raise HTTPException(413, f"Relato maior que {MAX_RELATO_CHARS} caracteres")
     mime = (audio.content_type or "").split(";")[0].strip().lower() if audio else None
-    if audio is not None and not relato_texto:
+    if audio is not None:
         if not transcricao_local() and os.getenv("ENVIAR_AUDIO_IA", "1") == "0":
             raise HTTPException(422, "Envio de áudio à IA desativado; registre o relato por texto")
         if mime not in MIMES_AUDIO:
@@ -188,13 +286,61 @@ async def criar_visita(
     db = load_db()
     paciente = _get_paciente(db, paciente_id)
 
-    audio_bytes = await audio.read(MAX_AUDIO_BYTES + 1) if audio and not relato_texto else None
+    audio_bytes = await audio.read(MAX_AUDIO_BYTES + 1) if audio else None
     if audio_bytes is not None and len(audio_bytes) > MAX_AUDIO_BYTES:
         raise HTTPException(413, "Áudio maior que 10 MB")
     try:
-        visita = await run_in_threadpool(registrar_visita, paciente, relato_texto, audio_bytes, mime)
+        resultado = await run_in_threadpool(
+            estruturar_relato, relato_texto, audio_bytes, mime, [paciente.nome_ficticio]
+        )
     except AudioInvalido as e:
         raise HTTPException(e.status_code, e.detalhe) from e
+    transcricao, ficha = resultado.texto, resultado.ficha
+    registro_audio = None
+    if audio is not None and audio_bytes is not None:
+        nome = audio.filename or ""
+        origem = origem_audio or ("arquivo" if nome and nome != "relato.webm" else "gravacao")
+        extensao = re.sub(r"[^a-z0-9]", "", os.path.splitext(nome)[1].lower())[:5]
+        registro_audio = RegistroAudio(
+            origem=origem,
+            nome_arquivo=f"arquivo.{extensao}" if origem == "arquivo" and extensao else None,
+            formato=mime or "",
+            tamanho_kb=max(1, round(len(audio_bytes) / 1024)),
+            duracao_s=resultado.duracao_s,
+            transcricao=resultado.transcricao,
+            transcrito_por=resultado.transcrito_por,
+        )
+    usou_audio = bool(resultado.transcricao)
+    origem_relato = ("audio_e_texto" if relato_texto else "audio") if usou_audio else "texto"
+
+    alertas = detectar_sinais(transcricao, ficha, paciente)
+
+    with db_lock:
+        db = load_db()
+        existente = _visita_por_id_local(db, paciente_id, id_local)
+        if existente is not None:
+            return existente
+        anterior = next((v for v in _visitas_do_paciente(db, paciente_id) if v.data <= data), None)
+        comparacao, alertas_comp = comparar_visitas(ficha, anterior)
+        alertas += alertas_comp
+        visita = VisitaRegistro(
+            id=f"v-{uuid.uuid4().hex[:8]}",
+            paciente_id=paciente_id,
+            data=data,
+            relato_original=transcricao,
+            ficha=ficha,
+            alertas=alertas,
+            prioridade=calcular_prioridade(alertas),
+            comparacao=comparacao,
+            id_local=id_local,
+            recebida_em=_agora(),
+            origem_relato=origem_relato,
+            audio=registro_audio,
+            ficha_por=resultado.estruturado_por,
+        )
+        db["visitas"].append(visita.model_dump())
+        _recomparar_seguinte(db, visita)
+        save_db(db)
     auditar(usuario, "registrar_visita", visita.id)
     return visita
 
@@ -205,6 +351,90 @@ def obter_visita(visita_id: str, usuario: Optional[Usuario] = Depends(qualquer_p
     visita = db["visitas"][_index_visita(db, visita_id)]
     auditar(usuario, "ver_visita", visita_id)
     return visita
+
+
+@app.patch("/visitas/{visita_id}", response_model=VisitaRegistro)
+def editar_visita(visita_id: str, body: VisitaEdicao, usuario: Optional[Usuario] = Depends(qualquer_perfil)):
+    with db_lock:
+        db = load_db()
+        i = _index_visita(db, visita_id)
+        visita = VisitaRegistro(**db["visitas"][i])
+        if visita.status != "pendente":
+            raise HTTPException(409, "A UBS já validou esta visita; ela não pode mais ser editada")
+        paciente = _get_paciente(db, visita.paciente_id)
+        texto = lambda v: remover_identificadores(v.strip()) or NAO_INFORMADO
+        relato = remover_identificadores(body.relato.strip())
+        ficha = normalizar_ficha(visita.ficha.model_copy(update={
+            "mobilidade": texto(body.mobilidade),
+            "sintomas": [remover_identificadores(s.strip()) for s in body.sintomas if s.strip()],
+            "adesao_medicacao": texto(body.adesao_medicacao),
+            "necessidade_relatada": texto(body.necessidade_relatada),
+            "proximo_acompanhamento": texto(body.proximo_acompanhamento),
+            "resumo": remover_identificadores(body.resumo.strip()),
+        }))
+        alertas = detectar_sinais(relato, ficha, paciente)
+        anterior = next((v for v in _visitas_do_paciente(db, visita.paciente_id) if v.data <= visita.data and v.id != visita.id), None)
+        comparacao, alertas_comp = comparar_visitas(ficha, anterior)
+        alertas += alertas_comp
+        visita = visita.model_copy(update={
+            "relato_original": relato,
+            "ficha": ficha,
+            "alertas": alertas,
+            "prioridade": calcular_prioridade(alertas),
+            "comparacao": comparacao,
+            "editada_em": _agora(),
+            "editada_por": usuario.nome if usuario else "ACS",
+        })
+        db["visitas"][i] = visita.model_dump()
+        _recomparar_seguinte(db, visita)
+        save_db(db)
+    auditar(usuario, "editar_visita", visita_id)
+    return visita
+
+
+IBGE = Query(None, pattern=r"^\d{7}$")
+
+
+def _dados_municipio(ibge: Optional[str]) -> dict:
+    try:
+        return dados_municipio(ibge)
+    except LookupError:
+        raise HTTPException(404, "Município não encontrado")
+    except ObservatorioIndisponivel as e:
+        raise HTTPException(502, str(e))
+
+
+@app.get("/localidades/estados")
+def estados():
+    return [{"sigla": s, "nome": n} for s, (_, n, _) in sorted(UFS.items(), key=lambda x: x[1][1])]
+
+
+@app.get("/localidades/estados/{uf}/municipios")
+def municipios_da_uf(uf: str):
+    if uf not in UFS:
+        raise HTTPException(404, "Estado não encontrado")
+    try:
+        return municipios(uf)
+    except ObservatorioIndisponivel as e:
+        raise HTTPException(502, str(e))
+
+
+@app.get("/visitas/{visita_id}/contexto-municipal", response_model=list[ContextoMunicipal])
+def contexto_municipal(visita_id: str, ibge: Optional[str] = IBGE, usuario: Optional[Usuario] = Depends(qualquer_perfil)):
+    dados = _dados_municipio(ibge)
+    db = load_db()
+    visita = VisitaRegistro(**db["visitas"][_index_visita(db, visita_id)])
+    paciente = next((Paciente(**p) for p in db["pacientes"] if p["id"] == visita.paciente_id), None)
+    auditar(usuario, "ver_contexto_municipal", visita_id)
+    return contexto_visita(paciente, visita.alertas, visita.relato_original, dados) if paciente else []
+
+
+@app.get("/observatorio")
+def observatorio(ibge: Optional[str] = IBGE, usuario: Optional[Usuario] = Depends(qualquer_perfil)):
+    dados = _dados_municipio(ibge)
+    db = load_db()
+    auditar(usuario, "ver_observatorio")
+    return resumo_territorio([Paciente(**p) for p in db["pacientes"]], [VisitaRegistro(**v) for v in db["visitas"]], dados)
 
 
 @app.patch("/visitas/{visita_id}/validacao", response_model=VisitaRegistro)
@@ -256,10 +486,11 @@ def concluir_tarefa(tarefa_id: str, body: TarefaUpdate, usuario: Optional[Usuari
         i = next((i for i, t in enumerate(tarefas) if t["id"] == tarefa_id), None)
         if i is None:
             raise HTTPException(404, "Tarefa não encontrada")
-        tarefa = Tarefa(**tarefas[i]).model_copy(
+        tarefa = Tarefa(**tarefas[i])
+        tarefa = tarefa.model_copy(
             update={
                 "status": body.status,
-                "observacao": body.observacao.strip(),
+                "observacao": body.observacao.strip() or tarefa.observacao,
                 "concluida_em": _agora(),
                 "concluida_por": usuario.nome if usuario else "ACS (modo demo)",
             }
@@ -277,6 +508,13 @@ def radar(usuario: Optional[Usuario] = Depends(qualquer_perfil)):
     return calcular_radar(
         [Paciente(**p) for p in db["pacientes"]], [VisitaRegistro(**v) for v in db["visitas"]], datetime.now()
     )
+
+
+@app.get("/territorio/mapa-calor")
+def mapa_calor(usuario: Optional[Usuario] = Depends(qualquer_perfil)):
+    db = load_db()
+    auditar(usuario, "ver_mapa_calor")
+    return calcular_mapa_calor([Paciente(**p) for p in db["pacientes"]], [VisitaRegistro(**v) for v in db["visitas"]])
 
 
 @app.get("/busca-ativa", response_model=list[ItemBuscaAtiva])

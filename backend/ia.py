@@ -2,6 +2,7 @@ import io
 import logging
 import os
 import re
+from dataclasses import dataclass
 from functools import lru_cache
 from typing import Iterable, Optional
 
@@ -123,7 +124,7 @@ def _com_retry(fn):
         return fn()
 
 
-def _normalizar_ficha(ficha: FichaIA) -> FichaIA:
+def normalizar_ficha(ficha: FichaIA) -> FichaIA:
     ausentes = [
         c for c in CAMPOS_OPCIONAIS
         if (c == "sintomas" and not ficha.sintomas) or (c != "sintomas" and normalizar(getattr(ficha, c)) == normalizar(NAO_INFORMADO))
@@ -148,6 +149,16 @@ def _whisper():
     return WhisperModel(os.getenv("WHISPER_MODEL", "base"), device="cpu", compute_type="int8")
 
 
+@dataclass
+class ResultadoRelato:
+    texto: str
+    ficha: FichaIA
+    transcricao: str = ""
+    duracao_s: Optional[float] = None
+    transcrito_por: Optional[str] = None
+    estruturado_por: str = ""
+
+
 def _decodificar_audio(audio_bytes: bytes):
     """Áudio → float32 mono 16 kHz. Substitui faster_whisper.decode_audio, que quebra com PyAV 19 (sem metadata_errors)."""
     import av
@@ -162,15 +173,19 @@ def _decodificar_audio(audio_bytes: bytes):
     with arquivo:
         for quadro in arquivo.decode(audio=0):
             partes += [q.to_ndarray() for q in reamostrador.resample(quadro)]
+            if sum(p.shape[-1] for p in partes) > MAX_AUDIO_SEGUNDOS * 16000:
+                raise AudioInvalido(413, f"Áudio maior que {MAX_AUDIO_SEGUNDOS} s")
         partes += [q.to_ndarray() for q in reamostrador.resample(None)]
     if not partes:
         return np.zeros(0, dtype=np.float32)
     return np.concatenate(partes, axis=1).flatten().astype(np.float32) / 32768.0
 
 
-def transcrever_local(audio_bytes: bytes) -> str:
+def transcrever_local(audio_bytes: bytes) -> tuple[str, float]:
     try:
         amostras = _decodificar_audio(audio_bytes)
+    except AudioInvalido:
+        raise
     except Exception as e:
         raise AudioInvalido(415, "Arquivo não pôde ser lido como áudio") from e
     if len(amostras) == 0:
@@ -180,16 +195,18 @@ def transcrever_local(audio_bytes: bytes) -> str:
     segmentos, _ = _whisper().transcribe(amostras, language="pt", vad_filter=True)
     texto = " ".join(seg.text.strip() for seg in segmentos).strip()
     if not texto:
-        raise ValueError("Transcrição vazia")
-    return texto
+        raise AudioInvalido(422, "Nenhuma fala detectada no áudio; grave de novo ou registre o relato por texto")
+    return texto, round(len(amostras) / 16000, 1)
 
 
-def transcrever(audio_bytes: bytes, mime: str) -> str:
+def transcrever(audio_bytes: bytes, mime: str) -> tuple[str, Optional[float], str]:
+    """Devolve (transcrição, duração em segundos quando conhecida, quem transcreveu)."""
     if transcricao_local():
-        return transcrever_local(audio_bytes)
+        texto, duracao = transcrever_local(audio_bytes)
+        return texto, duracao, f"IA local (Whisper {os.getenv('WHISPER_MODEL', 'base')})"
     if _modo_mock():
         raise RuntimeError("Transcrição pelo Gemini exige GEMINI_API_KEY")
-    return transcrever_audio(audio_bytes, mime)
+    return transcrever_audio(audio_bytes, mime), None, f"Gemini ({MODELO})"
 
 
 def transcrever_audio(audio_bytes: bytes, mime: str) -> str:
@@ -203,7 +220,7 @@ def transcrever_audio(audio_bytes: bytes, mime: str) -> str:
     ))
     texto = (resp.text or "").strip()
     if not texto:
-        raise ValueError("Transcrição vazia")
+        raise AudioInvalido(422, "Nenhuma fala detectada no áudio; grave de novo ou registre o relato por texto")
     return texto
 
 
@@ -221,7 +238,7 @@ def estruturar_texto(relato: str) -> FichaIA:
             temperature=0,
         ),
     ))
-    return _normalizar_ficha(FichaIA.model_validate_json(resp.text))
+    return normalizar_ficha(FichaIA.model_validate_json(resp.text))
 
 
 def ficha_falha() -> FichaIA:
@@ -233,52 +250,182 @@ def ficha_falha() -> FichaIA:
     )
 
 
-_MOCK_SINTOMAS = ["tontura", "desmaio", "falta de ar", "febre", "dor de cabeça", "dor", "inchaço", "sangramento", "tosse", "cansaço", "confusão"]
+_SINTOMAS_LOCAL = [
+    "falta de ar", "dor de cabeça", "dor no peito", "dor nas costas", "tontura", "desmaio", "febre", "inchaço",
+    "sangramento", "tosse", "cansaço", "confusão", "vômito", "diarreia", "queda", "caiu", "dor",
+]
+_REMEDIO_LOCAL = r"rem[ée]dio|medica|insulina|comprimido|metformina|losartana|captopril|enalapril|glibenclamida|hidroclorotiazida"
+_ADESAO = [
+    (r"n[aã]o esquec|nunca esquec", "Uso referido como regular"),
+    (r"esquec", "Relato de esquecimento de doses"),
+    (r"parou|deixou de|n[aã]o (est[aá] )?tom", "Relato de interrupção do uso"),
+    (r"acab|falt|n[aã]o (tinha|tem|havia)|\bsem\b|em falta", "Relato de falta do medicamento"),
+    (r"certinho|regular|em dia|tomando|toma ", "Uso referido como regular"),
+]
+_MOBILIDADE = [
+    (r"acamad", "Acamado(a), conforme relato"),
+    (r"\bsem (a |o )?(bengala|andador|muleta)\b[^,]{0,30}\bn[aã]o (consegue )?(anda|caminha)", "Depende de apoio (bengala/andador) para deambular, conforme relato"),
+    (r"cadeira de rodas", "Usa cadeira de rodas, conforme relato"),
+    (r"bengala|andador|muleta", "Deambula com apoio (bengala/andador), conforme relato"),
+    (r"dificuldade (para|de) andar|anda com dificuldade|n[aã]o (consegue )?anda", "Dificuldade para deambular, conforme relato"),
+    (r"anda sozinh|caminha|deambula", "Deambula sem auxílio, conforme relato"),
+]
+_NECESSIDADES = [
+    (r"curativo", "Material para curativo"),
+    (r"fralda", "Fraldas"),
+    (r"insumo|fita|glicos[ií]metro|seringa", "Insumos"),
+    (r"(falt\w*|sem|pouca|nao tem|passando) (de )?(comida|aliment)|fome|cesta b", "Alimentação"),
+    (r"transporte|[oô]nibus|passagem|carro", "Transporte"),
+    (r"(sem|precisa de|falta de|falt\w*)( uma| um| a| o)? cuidador|sozinh|ningu[eé]m (para )?cuidar", "Apoio de cuidador"),
+    (r"n[aã]o tinha no posto|faltou no posto|em falta", "Medicamento em falta no serviço"),
+    (r"consulta|exame|vaga|marcar|especialista", "Acesso a consulta ou exame"),
+    (r"recursos|dinheiro|financeir|condi[cç][oõ]es? de comprar|sem renda|desempreg", "Dificuldade financeira"),
+    (r"precisa de (uma )?ajuda|apoio social|benef[ií]cio|cras\b", "Apoio social"),
+]
+_ACOMPANHAMENTO = r"pr[oó]xim[ao] (consulta|visita)|retorno|agendad|marcad|voltar|semana que vem|amanh[aã]"
 
 
-def estruturar_mock(relato: str) -> FichaIA:
-    norm = normalizar(relato)
-    frases = [f.strip() for f in re.split(r"[.!?,;]\s*|\s+e\s+", relato) if f.strip()]
+def _clausulas(relato: str) -> list[str]:
+    return [c.strip(" \t\"'") for c in re.split(r"[.!?;,\n]|\s+(?:e|mas|porém|porque)\s+", relato) if c.strip(" \t\"'")]
 
-    def frase_com(*termos: str) -> Optional[str]:
-        return next((f.rstrip(".,") for f in frases if any(normalizar(t) in normalizar(f) for t in termos)), None)
 
-    sintomas = []
-    for s in _MOCK_SINTOMAS:
-        m = re.search(rf"{normalizar(s)}[^,.;]*", norm)
-        if m and not any(normalizar(s) in normalizar(x) for x in sintomas):
-            sintomas.append(m.group(0).strip())
+_NEGACAO = r"\b(nao|sem|nega|negou|nunca)\b[^,]{0,25}$"
+_NEGA_NECESSIDADE = r"\bnao\s+((esta|tem)\s+|precisa\s+(mais\s+)?(de\s+)?(uma?\s+)?|falta\s+|faltou\s+|esta\s+faltando\s+)?$"
+
+
+def _busca(padrao: str, n: str, negacao: str = _NEGACAO):
+    return next((m for m in re.finditer(padrao, n) if not re.search(negacao, n[: m.start()])), None)
+
+
+def _sintomas_da_clausula(c: str, negando: bool) -> tuple[list[str], bool]:
+    """Separa cada sintoma da oração; 'Sem febre e vômitos' nega os dois."""
+    n = normalizar(c)
+    achados: list[tuple[int, int]] = []
+    rotulos: dict[int, str] = {}
+    for termo in _SINTOMAS_LOCAL:
+        for m in re.finditer(rf"\b{re.escape(normalizar(termo))}", n):
+            if not any(a <= m.start() < b for a, b in achados):
+                achados.append((m.start(), m.end()))
+                rotulos[m.start()] = termo
+    achados.sort()
+    saida, ultimo_negado = [], False
+    for k, (i, _) in enumerate(achados):
+        ultimo_negado = bool(re.search(_NEGACAO, n[:i])) or (negando and k == 0 and not n[:i].strip())
+        if ultimo_negado:
+            continue
+        fim = min(achados[k + 1][0] if k + 1 < len(achados) else len(c), i + 80)
+        trecho = re.sub(r"\s+(com|e|de|da|do|ou|mais|tamb[eé]m)$", "", c[i:fim].strip(" ,"))
+        saida.append(f"queda ({trecho})" if rotulos[i] == "caiu" else trecho)
+    return saida, ultimo_negado and (not achados or achados[-1][1] >= len(n.rstrip()))
+
+
+def _citar(clausula: str) -> str:
+    return f"“{clausula[:120]}”"
+
+
+def _juntar(itens: list[str]) -> str:
+    return "; ".join(dict.fromkeys(itens)) or NAO_INFORMADO
+
+
+def _agrupar(pares: list[tuple[str, str]]) -> str:
+    grupos: dict[str, list[str]] = {}
+    for rotulo, clausula in pares:
+        grupos.setdefault(rotulo, []).append(_citar(clausula))
+    return _juntar([f"{r} ({'; '.join(dict.fromkeys(cs))})" for r, cs in grupos.items()])
+
+
+def estruturar_local(relato: str) -> FichaIA:
+    """Preenche a ficha por regras fixas, sem IA generativa, com o texto formal e o trecho do relato que sustenta cada campo."""
+    clausulas = _clausulas(relato)
+    sintomas: list[str] = []
+    adesao: list[tuple[str, str]] = []
+    mobilidade: list[str] = []
+    necessidades: list[tuple[str, str]] = []
+    acompanhamento: list[str] = []
+    negando = False
+    for c in clausulas:
+        n = normalizar(c)
+        achados, negando = _sintomas_da_clausula(c, negando)
+        for trecho in achados:
+            if not any(normalizar(trecho) == normalizar(s) for s in sintomas):
+                sintomas.append(trecho)
+        if re.search(_REMEDIO_LOCAL, n):
+            classe = next((rotulo for p, rotulo in _ADESAO if _busca(p, n)), "Menção à medicação")
+            adesao.append((classe, c))
+        mobilidade += [rotulo for p, rotulo in _MOBILIDADE if _busca(p, n)]
+        necessidades += [(rotulo, c) for p, rotulo in _NECESSIDADES if _busca(p, n, _NEGA_NECESSIDADE)][:1]
+        if re.search(_ACOMPANHAMENTO, n):
+            acompanhamento.append(c[0].upper() + c[1:])
     ficha = FichaIA(
-        mobilidade="acamada (relato)" if "acamad" in norm else NAO_INFORMADO,
+        mobilidade=_juntar(mobilidade),
         sintomas=sintomas,
-        adesao_medicacao=frase_com("esquec", "remédio", "medicação", "parou de tomar") or NAO_INFORMADO,
-        necessidade_relatada=frase_com("curativo", "insumo", "fralda", "não tinha no posto", "dificuldade") or NAO_INFORMADO,
-        proximo_acompanhamento=frase_com("próxima consulta", "retorno", "agendad", "marcad") or NAO_INFORMADO,
-        resumo=f"[modo simulado] {relato[:180]} Pendente de revisão profissional.",
+        adesao_medicacao=_agrupar(adesao),
+        necessidade_relatada=_agrupar(necessidades),
+        proximo_acompanhamento=_juntar(acompanhamento),
+        resumo="",
         campos_ausentes=[],
     )
-    return _normalizar_ficha(ficha)
+    partes = [
+        f"Visita domiciliar com relato de {', '.join(sintomas)}." if sintomas else "Nenhum sintoma mencionado no relato.",
+        *(f"{rotulo}: {valor}." for rotulo, valor in (
+            ("Medicação", ficha.adesao_medicacao), ("Mobilidade", ficha.mobilidade),
+            ("Necessidades", ficha.necessidade_relatada), ("Próximo acompanhamento", ficha.proximo_acompanhamento),
+        ) if valor != NAO_INFORMADO),
+        "Registro sujeito à validação da equipe de saúde.",
+    ]
+    return normalizar_ficha(ficha.model_copy(update={"resumo": " ".join(partes)}))
+
+
+estruturar_mock = estruturar_local
+
+
+def remover_identificadores(texto: str) -> str:
+    """Tira documentos, telefone e endereço do texto guardado; o nome do paciente fica no registro."""
+    for padrao, troca in _PADROES_PII[:-1]:
+        texto = re.sub(padrao, troca, texto)
+    return texto
+
+
+def _sem_marcador_de_nome(ficha: FichaIA) -> FichaIA:
+    troca = lambda v: v.replace("[NOME REMOVIDO]", "pessoa citada")
+    return ficha.model_copy(update={
+        k: troca(getattr(ficha, k)) for k in ("mobilidade", "adesao_medicacao", "necessidade_relatada", "proximo_acompanhamento", "resumo")
+    } | {"sintomas": [troca(s) for s in ficha.sintomas]})
 
 
 def estruturar_relato(
     relato_texto: Optional[str], audio_bytes: Optional[bytes], mime: Optional[str], nomes: Iterable[str] = ()
-) -> tuple[str, FichaIA]:
-    """Áudio é transcrito localmente (padrão) e só o texto anonimizado sai do servidor."""
+) -> ResultadoRelato:
+    """Áudio é transcrito localmente (padrão), somado ao texto digitado; o registro guarda o relato sem documentos/endereço e só o texto anonimizado sai do servidor."""
+    duracao, transcrito_por = None, None
     try:
-        transcricao = relato_texto or transcrever(audio_bytes or b"", mime or "audio/webm")
+        try:
+            transcricao, duracao, transcrito_por = (
+                transcrever(audio_bytes, mime or "audio/webm") if audio_bytes is not None else ("", None, None)
+            )
+        except AudioInvalido as e:
+            if not relato_texto or e.status_code != 422:  # só "sem fala" cede ao texto; ilegível/longo volta para corrigir
+                raise
+            transcricao = ""
+        so_audio = transcricao
+        if transcricao and relato_texto and not transcricao.rstrip().endswith((".", "!", "?")):
+            transcricao = transcricao.rstrip() + "."
+        transcricao = "\n".join(t for t in (transcricao, relato_texto) if t)
     except AudioInvalido:
         raise
-    except Exception:
+    except Exception as e:
         log.exception("Falha na transcrição")
-        return "[falha na transcrição do áudio; registrar o relato por texto]", ficha_falha()
-    texto = anonimizar(transcricao, nomes)
+        raise AudioInvalido(503, "Transcrição indisponível no momento; o áudio fica guardado para novo envio") from e
+    texto = remover_identificadores(transcricao)
+    base = dict(texto=texto, transcricao=remover_identificadores(so_audio) if so_audio else "", duracao_s=duracao, transcrito_por=transcrito_por)
     if _modo_mock():
-        return texto, estruturar_mock(texto)
+        return ResultadoRelato(ficha=estruturar_local(texto), estruturado_por="regras locais (sem IA generativa)", **base)
     try:
-        return texto, estruturar_texto(texto)
+        ficha = _sem_marcador_de_nome(estruturar_texto(anonimizar(transcricao, nomes)))
+        return ResultadoRelato(ficha=ficha, estruturado_por=f"Gemini ({MODELO})", **base)
     except Exception:
         log.exception("Falha na estruturação")
-        return texto, ficha_falha()
+        return ResultadoRelato(ficha=ficha_falha(), estruturado_por="falha na IA; preencher manualmente", **base)
 
 
 _HONORIFICO_FALA = r"(?i:seu|sr\.?|senhor|dona|sra\.?|senhora)"
@@ -291,15 +438,23 @@ _GRUPOS_FALA: list[tuple[Grupo, tuple[str, ...]]] = [
 _CONDICOES_FALA = {
     "hipertensão": ("pressao alta", "hipertens", "remedio da pressao"),
     "diabetes": ("diabet", "insulina"),
-    "gestação": ("gravida", "gestante", "gestacao", "gravidez"),
+    "gestante": ("gravida", "gestante", "gestacao", "gravidez"),
     "acamado": ("acamad",),
 }
-
-
 _PARENTE_DE = (
     r"(?i:\b(filh[oa]|net[oa]|m[aã]e|pai|marido|esposa|mulher|irm[aã]o?|vizinh[oa]|sobrinh[oa]|genro|nora|cuidador[a]?)"
     r"\s+d[aeo]\s*)$"
 )
+
+
+_SEM_TRATAMENTO = (
+    r"(?i:\bvisitei(?:\s+hoje)?(?:\s+[oa])?|\b[oa]\s+paciente|\bse\s+chama|\bnome\s+del[ea]\s+[ée]"
+    r"|\b(?:menin[oa]|jovem|crian[cç]a|rapaz|mo[cç][oa]|garot[oa]|bebê|beb[eê]))"
+)
+_NAO_E_NOME = {
+    "ubs", "hoje", "ele", "ela", "eu", "e", "a", "o", "ontem", "amanha", "agora", "seu", "dona", "sr", "sra", "senhor",
+    "senhora", "doutor", "doutora", "posto", "casa", "rua", "sus", "acs",
+}
 
 
 class DadosPaciente(BaseModel):
@@ -309,25 +464,39 @@ class DadosPaciente(BaseModel):
     condicoes: list[str] = Field(default_factory=list)
 
 
+_REMEDIOS_FALA = {"insulina", "remedio da pressao"}  # "sem insulina" = falta do remédio, não ausência da doença
+
+
 def _cita(norm: str, termos: tuple[str, ...]) -> bool:
     return any(
-        re.search(rf"(?<!nao )(?<!nao e )(?<!nao esta )(?<!nao tem )\b{re.escape(t)}", norm) for t in termos
+        re.search(
+            rf"(?<!nao )(?<!nao e )(?<!nao esta )(?<!nao tem )(?<!negou )(?<!negou ter )(?<!nega )(?<!nega ter )"
+            rf"(?<!nunca teve ){'' if t in _REMEDIOS_FALA else '(?<!sem )'}\b{re.escape(t)}",
+            norm,
+        )
+        for t in termos
     )
 
 
 def extrair_paciente(texto: str) -> DadosPaciente:
-    """Identificação do paciente no relato, feita localmente: o nome não sai do servidor."""
-    nome = next((
-        m for m in re.finditer(rf"\b({_HONORIFICO_FALA})\s+({_NOME_PROPRIO})", texto)
-        if not re.search(_PARENTE_DE, texto[: m.start()])
-    ), None)
+    """Identificação do paciente no relato do WhatsApp, feita localmente: o nome não sai do servidor."""
+    citados: list[tuple[int, int, str, str]] = []  # início, fim, nome exibido, chave
+    for m in re.finditer(rf"\b({_HONORIFICO_FALA})\s+({_NOME_PROPRIO})", texto):
+        if not re.search(_PARENTE_DE, texto[: m.start()]):
+            citados.append((m.start(), m.end(), f"{m.group(1).capitalize()} {m.group(2)}", normalizar(m.group(2))))
+    for m in re.finditer(rf"{_SEM_TRATAMENTO}\s+({_NOME_PROPRIO})", texto):
+        if normalizar(m.group(1).split()[0]) not in _NAO_E_NOME:
+            citados.append((m.start(1), m.end(), m.group(1), normalizar(m.group(1))))
+    citados.sort()
+    nome = citados[0] if len({c[3] for c in citados}) == 1 else None
+    perto_do_nome = re.split(r"[.!?;]", texto[nome[1]:])[0][:60] if nome else ""
     idade = next((
-        int(m.group(2)) for m in re.finditer(r"(?i:\b(h[aá]|faz|desde|por|durante)\s+)?\b(\d{1,3})\s*anos\b", texto)
+        int(m.group(2)) for m in re.finditer(r"(?i:\b(h[aá]|faz|desde|por|durante)\s+)?\b(\d{1,3})\s*anos\b", perto_do_nome)
         if not m.group(1) and int(m.group(2)) <= 120
     ), None)
     norm = normalizar(texto)
     return DadosPaciente(
-        nome=f"{nome.group(1).capitalize()} {nome.group(2)}" if nome else None,
+        nome=nome[2] if nome else None,
         idade=idade,
         grupo=next((g for g, termos in _GRUPOS_FALA if _cita(norm, termos)), None),
         condicoes=[c for c, termos in _CONDICOES_FALA.items() if _cita(norm, termos)],

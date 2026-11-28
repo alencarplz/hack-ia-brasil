@@ -4,10 +4,11 @@ export type Status = 'pendente' | 'revisado' | 'encaminhado'
 export interface Paciente {
   id: string
   nome_ficticio: string
-  idade: number | null
-  grupo: 'idoso_acamado' | 'cronico' | 'gestante' | 'vulnerabilidade_social'
+  idade: number
+  grupo: 'idoso_acamado' | 'cronico' | 'gestante' | 'vulnerabilidade_social' | 'geral'
   condicoes: string[]
   microarea: string
+  endereco?: string | null
 }
 
 export interface FichaIA {
@@ -54,7 +55,24 @@ export interface VisitaRegistro {
   comparacao: Comparacao | null
   status: Status
   historico_revisao: RevisaoLog[]
+  id_local?: string | null
+  recebida_em?: string | null
+  origem_relato?: 'texto' | 'audio' | 'audio_e_texto'
+  audio?: RegistroAudio | null
+  ficha_por?: string | null
+  editada_em?: string | null
+  editada_por?: string | null
   canal?: 'app' | 'whatsapp'
+}
+
+export interface RegistroAudio {
+  origem: 'gravacao' | 'arquivo'
+  nome_arquivo?: string | null
+  formato: string
+  tamanho_kb: number
+  duracao_s?: number | null
+  transcricao: string
+  transcrito_por?: string | null
 }
 
 export interface VisitaFila extends VisitaRegistro {
@@ -132,6 +150,31 @@ export const STATUS_LABEL: Record<Status, string> = {
   encaminhado: 'Encaminhado',
 }
 
+export const MICROAREAS = [
+  'Mangabeira',
+  'Cruz das Armas',
+  'Bairro dos Estados',
+  'Valentina',
+  'José Américo',
+  'Bancários',
+  'Cristo Redentor',
+  'Torre',
+  'Mandacaru',
+  'Alto do Mateus',
+  'Oitizeiro',
+  'Jaguaribe',
+] as const
+
+export interface VisitaEdicao {
+  relato: string
+  mobilidade: string
+  sintomas: string[]
+  adesao_medicacao: string
+  necessidade_relatada: string
+  proximo_acompanhamento: string
+  resumo: string
+}
+
 export const CAMPO_LABEL: Record<string, string> = {
   mobilidade: 'Mobilidade',
   sintomas: 'Sintomas mencionados',
@@ -143,9 +186,86 @@ export const CAMPO_LABEL: Record<string, string> = {
 export interface Usuario {
   nome: string
   papel: 'acs' | 'ubs'
+  login?: string
 }
 
 export interface Sessao {
   login_obrigatorio: boolean
   usuario: Usuario | null
+}
+
+export interface IndicadorMunicipal {
+  id: string
+  titulo: string
+  tema: string
+  valor: number
+  unidade: string
+  ano: number
+  fonte: string
+  capital?: number | null
+  estado?: number | null
+  brasil?: number | null
+}
+
+export interface ContextoMunicipal {
+  indicador: IndicadorMunicipal
+  por_que: string
+  municipio: string
+  uf: string
+  capital: string
+}
+
+export interface Estado {
+  sigla: string
+  nome: string
+}
+
+export interface Municipio {
+  ibge: string
+  nome: string
+}
+
+export interface MunicipioEscolhido {
+  uf: string
+  ibge: string
+}
+
+export const MUNICIPIO_PADRAO: MunicipioEscolhido = { uf: 'PB', ibge: '2507507' }
+
+export interface ResumoObservatorio {
+  municipio: string
+  uf: string
+  codigo_ibge: string
+  consultado_em: string
+  capital: string
+  fonte: string
+  url: string
+  indicadores: { indicador: IndicadorMunicipal; pacientes_no_territorio: string[] }[]
+}
+
+export interface PacienteNovo {
+  nome: string
+  idade: number
+  condicoes: string[]
+  endereco: string
+  microarea: string
+  gestante: boolean
+}
+
+export interface CategoriaCalor {
+  id: string
+  nome: string
+}
+
+export interface AreaCalor {
+  microarea: string
+  lat: number
+  lng: number
+  pessoas: number
+  contagens: Record<string, number>
+}
+
+export interface MapaCalor {
+  categorias: CategoriaCalor[]
+  microareas: AreaCalor[]
 }

@@ -18,9 +18,9 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
-from ia import AudioInvalido, extrair_paciente, transcrever, transcricao_local
+from ia import AudioInvalido, extrair_paciente, remover_identificadores, transcrever, transcricao_local
 from registro import paciente_do_relato, registrar_visita
-from schemas import Paciente
+from schemas import Paciente, RegistroAudio
 from seguranca import LimiteRequisicoes, Usuario, auditar
 from sinais import normalizar
 from storage import load_db
@@ -38,6 +38,7 @@ GRUPO_LABEL = {
     "cronico": "doença crônica",
     "gestante": "gestante",
     "vulnerabilidade_social": "vulnerabilidade social",
+    "geral": "acompanhamento geral",
 }
 AJUDA = (
     "Olá! Envie um áudio ou um texto com o relato da visita. Em seguida eu pergunto de qual paciente é. "
@@ -46,6 +47,7 @@ AJUDA = (
 
 
 LISTA_ANTIGA = object()
+ESPERA_TRANSCRICAO_S = 180
 SEM_RELATO = "Não há relato aguardando. Envie primeiro o áudio ou o texto da visita."
 
 
@@ -91,6 +93,16 @@ class _Conversas:
         self._lock = threading.Lock()
         self._pendentes: dict[str, tuple[float, dict]] = {}
         self._vistos: OrderedDict[str, None] = OrderedDict()
+        self._transcrevendo: dict[str, int] = {}
+
+    def transcricao(self, numero: str, iniciou: bool) -> None:
+        with self._lock:
+            n = self._transcrevendo.get(numero, 0) + (1 if iniciou else -1)
+            self._transcrevendo[numero] = max(n, 0)
+
+    def transcrevendo(self, numero: str) -> bool:
+        with self._lock:
+            return self._transcrevendo.get(numero, 0) > 0
 
     def nova(self, msg_id: str) -> bool:
         with self._lock:
@@ -167,7 +179,7 @@ def enviar_lista_pacientes(acs: AcsWhatsApp, pacientes: list[Paciente], lista: s
         {
             "id": f"{lista}:{p.id}",
             "title": f"{p.id.upper()} · {p.microarea}"[:24],
-            "description": (f"{GRUPO_LABEL.get(p.grupo, p.grupo)}, {p.idade} anos" if p.idade is not None else GRUPO_LABEL.get(p.grupo, p.grupo))[:72],
+            "description": f"{GRUPO_LABEL.get(p.grupo, p.grupo)}, {p.idade} anos"[:72],
         }
         for p in pacientes[:MAX_LINHAS_LISTA]
     ]
@@ -207,6 +219,16 @@ def _pacientes_da_microarea(microarea: str) -> list[Paciente]:
 
 def _registrar(acs: AcsWhatsApp, paciente_id: str, lista: Optional[str] = None) -> None:
     relato = conversas.retirar(acs.numero, lista)
+    esperou = False
+    limite = time.monotonic() + ESPERA_TRANSCRICAO_S
+    while relato is None and conversas.transcrevendo(acs.numero) and time.monotonic() < limite:
+        esperou = True
+        time.sleep(0.5)  # código digitado enquanto o áudio anterior ainda é transcrito
+        relato = conversas.retirar(acs.numero, lista)
+    if esperou and isinstance(relato, dict) and "audio" not in relato:
+        conversas.devolver(acs.numero, relato)
+        enviar_texto(acs.numero, "Chegou outro relato antes do áudio terminar. Envie o código de novo para o relato certo.")
+        return
     if relato is None:
         enviar_texto(acs.numero, SEM_RELATO)
         return
@@ -228,7 +250,8 @@ def _gravar(acs: AcsWhatsApp, paciente: Paciente, relato: dict, novo: bool = Fal
         conversas.devolver(acs.numero, relato)
         enviar_texto(acs.numero, "Muitos registros em pouco tempo. Aguarde um minuto e envie o código do paciente.")
         return
-    visita = registrar_visita(paciente, relato["texto"], None, None, canal="whatsapp")
+    audio = RegistroAudio(**relato["audio"]) if relato.get("audio") else None
+    visita = registrar_visita(paciente, relato["texto"], canal="whatsapp", audio=audio)
     usuario = Usuario(nome=f"{acs.nome} (WhatsApp)", papel="acs")
     if novo:
         auditar(usuario, "criar_paciente", paciente.id)
@@ -248,8 +271,10 @@ def processar_mensagem(msg: dict) -> None:
     if acs is None:
         log.info("Mensagem de número não cadastrado em WHATSAPP_ACS ignorada")
         return
+    tipo = msg.get("type")
+    if tipo == "audio":
+        conversas.transcricao(acs.numero, iniciou=True)
     try:
-        tipo = msg.get("type")
         if tipo == "interactive" and msg.get("interactive", {}).get("type") == "list_reply":
             lista, _, paciente_id = msg["interactive"]["list_reply"]["id"].rpartition(":")
             _registrar(acs, paciente_id, lista)
@@ -262,7 +287,7 @@ def processar_mensagem(msg: dict) -> None:
                 conversas.retirar(acs.numero)
                 enviar_texto(acs.numero, "Relato descartado.")
                 return
-            if re.fullmatch(r"[pP]\d+", texto):
+            if re.fullmatch(r"[pP]\d+|[pP]-[0-9a-fA-F]{8}", texto):
                 _registrar(acs, texto)
                 return
             if normalizar(texto).strip(" .!") in {"oi", "ola", "ajuda", "menu"}:
@@ -285,15 +310,23 @@ def processar_mensagem(msg: dict) -> None:
                 enviar_texto(acs.numero, "Muitos áudios em pouco tempo. Aguarde um minuto e envie de novo.")
                 return
             try:
-                relato = {"texto": transcrever(*baixar_midia(relato["media_id"]))}
+                audio_bytes, mime = baixar_midia(relato["media_id"])
+                texto, duracao, transcrito_por = transcrever(audio_bytes, mime)
+                relato = {"texto": texto, "audio": RegistroAudio(
+                    origem="gravacao", formato=mime.split(";")[0].strip(), tamanho_kb=max(1, round(len(audio_bytes) / 1024)),
+                    duracao_s=duracao, transcricao=remover_identificadores(texto), transcrito_por=transcrito_por,
+                ).model_dump()}
             except AudioInvalido as e:
                 log.warning("Áudio do WhatsApp recusado: %s", e.detalhe)
                 enviar_texto(acs.numero, f"Não consegui usar o áudio ({e.detalhe}). Envie de novo ou mande por texto.")
                 return
-        paciente, novo = paciente_do_relato(extrair_paciente(relato["texto"]), acs.microarea)
+        dados = extrair_paciente(relato["texto"])
+        paciente, novo = paciente_do_relato(dados, acs.microarea)
         if paciente is not None:
             _gravar(acs, paciente, relato, novo)
             return
+        if dados.nome and dados.idade is None:
+            enviar_texto(acs.numero, "Se for paciente novo, diga também a idade no relato. Ou escolha o paciente na lista.")
         pacientes = _pacientes_da_microarea(acs.microarea)
         if not pacientes:
             enviar_texto(acs.numero, f"Nenhum paciente cadastrado na microárea {acs.microarea}.")
@@ -306,6 +339,9 @@ def processar_mensagem(msg: dict) -> None:
             enviar_texto(acs.numero, "Não consegui registrar agora. Tente de novo em instantes.")
         except Exception:
             log.exception("Falha ao avisar o ACS")
+    finally:
+        if tipo == "audio":
+            conversas.transcricao(acs.numero, iniciou=False)
 
 
 def _mensagens(dados: dict) -> Iterator[dict]:
