@@ -10,6 +10,7 @@ const MAX_ARQUIVO_MB = 10
 const MIME_POR_EXTENSAO: Record<string, string> = {
   mp3: 'audio/mpeg', m4a: 'audio/mp4', mp4: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', opus: 'audio/ogg',
   oga: 'audio/ogg', wav: 'audio/wav', webm: 'audio/webm', flac: 'audio/flac',
+  amr: 'audio/amr', '3gp': 'audio/3gpp', '3gpp': 'audio/3gpp',
 }
 
 const emJanelaIncorporada = () => {
