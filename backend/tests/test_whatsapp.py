@@ -303,3 +303,10 @@ def test_extrair_paciente_dois_nomes_e_ambiguo():
 
     assert extrair_paciente("A dona Maria disse que o seu João está com febre.").nome is None
     assert extrair_paciente("Seu João está bem. Seu João pediu remédio.").nome == "Seu João"
+
+
+def test_extrair_paciente_idade_de_outra_pessoa():
+    from ia import extrair_paciente
+
+    assert extrair_paciente("Visitei a dona Carla. A filha dela tem 12 anos.").idade is None
+    assert extrair_paciente("Visitei o seu Zé, 70 anos, com tontura.").idade == 70
