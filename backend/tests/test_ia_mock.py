@@ -160,3 +160,12 @@ def test_medidas_ignoram_datas_e_leem_decimais():
     assert "18 por 11" not in info and "15 mg/dL" not in info
     assert "Peso referido: 3,25 kg" in info and "25 kg" not in info.replace("3,25 kg", "")
     assert "Temperatura referida: 38,5 °C" in info
+
+
+def test_outras_informacoes_longas_cabem_na_edicao():
+    from schemas import VisitaEdicao
+
+    relato = ". ".join(f"A vacina número {i} da criança ficou atrasada desde o mês passado no posto" for i in range(30))
+    info = estruturar_local(relato).informacoes_adicionais
+    VisitaEdicao(relato="x", mobilidade="", sintomas=[], adesao_medicacao="", necessidade_relatada="",
+                 proximo_acompanhamento="", resumo="", informacoes_adicionais=info)

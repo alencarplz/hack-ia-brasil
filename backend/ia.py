@@ -292,7 +292,8 @@ def _outras_informacoes(clausulas: list[str]) -> list[str]:
         for padrao, rotulo in _OUTRAS:
             if re.search(padrao, n):
                 temas.setdefault(rotulo, []).append(_citar(c))
-    return list(dict.fromkeys(medidas)) + [f"{r}: {'; '.join(dict.fromkeys(cs))}" for r, cs in temas.items()]
+    itens = list(dict.fromkeys(medidas)) + [f"{r}: {'; '.join(dict.fromkeys(cs))}" for r, cs in temas.items()]
+    return [i if len(i) <= 1000 else i[:999] + "…" for i in itens][:30]
 
 
 def _clausulas(relato: str) -> list[str]:
