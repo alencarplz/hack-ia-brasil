@@ -426,10 +426,11 @@ def _cita(norm: str, termos: tuple[str, ...]) -> bool:
 
 def extrair_paciente(texto: str) -> DadosPaciente:
     """Identificação do paciente no relato do WhatsApp, feita localmente: o nome não sai do servidor."""
-    nome = next((
+    nomes = [
         m for m in re.finditer(rf"\b({_HONORIFICO_FALA})\s+({_NOME_PROPRIO})", texto)
         if not re.search(_PARENTE_DE, texto[: m.start()])
-    ), None)
+    ]
+    nome = nomes[0] if len({normalizar(m.group(2)) for m in nomes}) == 1 else None
     idade = next((
         int(m.group(2)) for m in re.finditer(r"(?i:\b(h[aá]|faz|desde|por|durante)\s+)?\b(\d{1,3})\s*anos\b", texto)
         if not m.group(1) and int(m.group(2)) <= 120

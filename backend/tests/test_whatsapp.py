@@ -296,3 +296,10 @@ def test_audio_longo_recusado_durante_a_decodificacao(monkeypatch):
     with pytest.raises(ia.AudioInvalido) as e:
         ia._decodificar_audio(buf.getvalue())
     assert e.value.status_code == 413
+
+
+def test_extrair_paciente_dois_nomes_e_ambiguo():
+    from ia import extrair_paciente
+
+    assert extrair_paciente("A dona Maria disse que o seu João está com febre.").nome is None
+    assert extrair_paciente("Seu João está bem. Seu João pediu remédio.").nome == "Seu João"
