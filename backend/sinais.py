@@ -6,7 +6,9 @@ from schemas import ORDEM_PRIORIDADE, Alerta, FichaIA, Paciente, Prioridade
 REGRAS: list[dict] = [
     {"categoria": "revisao_prioritaria", "motivo": "sinal de atenção relatado: tontura/desmaio", "padroes": [r"tontura", r"tont[oa]s?\b", r"desmai", r"vertigem"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de queda", "padroes": [r"\bqueda\b", r"\bcaiu\b", r"levou um tombo"]},
-    {"categoria": "revisao_prioritaria", "motivo": "relato de falta de ar", "padroes": [r"falta de ar", r"cansaco forte", r"dificuldade (para|de) respirar"]},
+    {"categoria": "revisao_prioritaria", "motivo": "relato de falta de ar", "padroes": [r"falta de ar", r"cansaco forte", r"dificuldade (para|de|em) respirar", r"problemas? (de|na|para|pra) respira", r"nao consegue respirar", r"respirando mal"]},
+    {"categoria": "revisao_prioritaria", "motivo": "relato de tosse com sangue", "padroes": [r"tosse\w*,? (com|e) sangue", r"tossindo sangue", r"escarr\w* (com )?sangue"]},
+    {"categoria": "revisao_prioritaria", "motivo": "ACS relata caso grave/urgente", "padroes": [r"\bgrave\b", r"\bgravissim", r"\burgen(te|cia|temente)\b", r"\bemergencia\b"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de sangramento", "padroes": [r"sangr"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de febre alta", "padroes": [r"febre alta"]},
     {"categoria": "atencao", "motivo": "relato de febre", "padroes": [r"\bfebre\b"]},
@@ -18,6 +20,7 @@ REGRAS: list[dict] = [
     {"categoria": "atencao", "motivo": "dificuldade de acesso ao serviço", "padroes": [r"nao conseguiu (marcar )?consulta", r"faltou (a|na) consulta", r"perdeu a consulta"]},
     {"categoria": "atencao", "motivo": "relato de piora", "padroes": [r"\bpior(ou|a|ando)\b"]},
     {"categoria": "atencao", "motivo": "relato de dor", "padroes": [r"\bdor(es)?\b"]},
+    {"categoria": "atencao", "motivo": "relato de tosse", "padroes": [r"tosse", r"tossindo"]},
     {"categoria": "acompanhamento", "motivo": "pessoa acamada/mobilidade reduzida", "padroes": [r"acamad", r"mobilidade reduzida", r"nao anda", r"cadeira de rodas"]},
     {"categoria": "acompanhamento", "motivo": "pessoa mora sozinha", "padroes": [r"mora (so|sozinh)", r"vive sozinh"]},
 ]

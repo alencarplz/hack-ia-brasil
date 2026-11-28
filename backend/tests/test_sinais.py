@@ -72,3 +72,17 @@ def test_necessidade_negada_nao_gera_alerta():
     for relato in ["Não precisa de curativo.", "Não esquece o remédio.", "Nega dificuldade com a medicação."]:
         assert detectar_sinais(relato, ficha, PACIENTES["p3"]) == [], relato
     assert detectar_sinais("Está sem o remédio.", ficha, PACIENTES["p3"])
+
+
+def test_caso_grave_com_respiracao_e_tosse_com_sangue_e_prioritario():
+    from ia import ficha_falha
+    from schemas import Paciente
+    from sinais import calcular_prioridade, detectar_sinais
+
+    p = Paciente(id="px", nome_ficticio="Jubileu", idade=65, grupo="idoso_acamado", microarea="Cruz das Armas")
+    relato = ("Ele está com atosse, com sangue, ele está com muito problema de respiração e precisa tomar "
+              "nebulização urgentemente. O caso dele é absurdamente grave, ele está acamado.")
+    alertas = detectar_sinais(relato, ficha_falha(), p)
+    motivos = {a.motivo for a in alertas}
+    assert {"relato de falta de ar", "relato de tosse com sangue", "ACS relata caso grave/urgente"} <= motivos
+    assert calcular_prioridade(alertas) == "revisao_prioritaria"
