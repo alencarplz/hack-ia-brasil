@@ -60,6 +60,7 @@ def test_negacao_nao_apaga_sintoma_presente_apos_com():
     motivos = {a.motivo for a in detectar_sinais("Sem febre e com vômitos desde ontem.", f, p)}
     assert "relato de diarreia/vômito" in motivos and "relato de febre" not in motivos
     assert "relato de falta de ar" not in {a.motivo for a in detectar_sinais("Nega acordar com falta de ar.", f, p)}
+    assert "relato de falta de ar" in {a.motivo for a in detectar_sinais("Sem febre só com falta de ar.", f, p)}
 
 
 def test_busca_ativa_prazo_conta_horas():
