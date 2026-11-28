@@ -298,6 +298,14 @@ def _mensagens(dados: dict) -> Iterator[dict]:
                 yield from mudanca.get("value", {}).get("messages", [])
 
 
+def _status_com_erro(dados: dict) -> Iterator[str]:
+    for entrada in dados.get("entry", []):
+        for mudanca in entrada.get("changes", []):
+            for st in mudanca.get("value", {}).get("statuses", []):
+                if st.get("status") == "failed":
+                    yield "; ".join(f"{e.get('code')} {e.get('title')}" for e in st.get("errors", []))
+
+
 @router.get("/webhook", response_class=PlainTextResponse)
 def verificar_webhook(request: Request):
     q = request.query_params
@@ -325,6 +333,10 @@ async def receber_webhook(request: Request, tarefas: BackgroundTasks):
         dados = json.loads(corpo)
     except ValueError as e:
         raise HTTPException(400, "JSON inválido") from e
-    for msg in _mensagens(dados):
+    mensagens = list(_mensagens(dados))
+    log.info("Webhook do WhatsApp: %d mensagem(ns)", len(mensagens))
+    for status in _status_com_erro(dados):
+        log.warning("WhatsApp não entregou uma resposta: %s", status)
+    for msg in mensagens:
         tarefas.add_task(processar_mensagem, msg)
     return {"ok": True}
