@@ -59,6 +59,12 @@ def test_negacao_nao_apaga_sintoma_presente_apos_com():
     assert "relato de diarreia/vômito" in motivos and "relato de febre" not in motivos
 
 
+def test_busca_ativa_prazo_conta_horas():
+    pacientes, visitas, _ = _dados()
+    itens = {i.paciente_id: i for i in busca_ativa(pacientes, visitas, [], datetime(2026, 12, 5, 9, 0))}
+    assert "p1" in itens and "7 dias" in itens["p1"].motivos[0]
+
+
 def test_regras_sociais_e_negacao():
     p = Paciente(id="x", nome_ficticio="X", idade=40, grupo="cronico", microarea="MA-09")
     f = FichaIA(mobilidade="", sintomas=[], adesao_medicacao="", necessidade_relatada="", proximo_acompanhamento="", resumo="", campos_ausentes=[])

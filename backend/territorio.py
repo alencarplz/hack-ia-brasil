@@ -97,19 +97,21 @@ def busca_ativa(
             gravidade = "atencao"
         else:
             limite = RETORNO_MAX_DIAS[v.prioridade]
-            if dias > limite:
+            if hoje - _data(v.data) > timedelta(days=limite):
                 motivos.append(f"Última visita há {dias} dias; a prioridade dela pede retorno em até {limite} dias")
                 gravidade = max(v.prioridade, "atencao", key=ORDEM_PRIORIDADE.get)
             if v.status == "encaminhado" and v.historico_revisao:
-                desde = (hoje - _data(v.historico_revisao[-1].data)).days
-                if desde > ENCAMINHADO_SEM_VISITA_DIAS:
+                decorrido = hoje - _data(v.historico_revisao[-1].data)
+                desde = decorrido.days
+                if decorrido > timedelta(days=ENCAMINHADO_SEM_VISITA_DIAS):
                     motivos.append(f"Encaminhado pela UBS há {desde} dias, sem nova visita")
                     gravidade = max(gravidade, "atencao", key=ORDEM_PRIORIDADE.get)
         for t in tarefas:
             if t.paciente_id != p.id:
                 continue
-            idade = (hoje - _data(t.criada_em)).days
-            if t.status == "aberta" and idade > TAREFA_ABERTA_DIAS:
+            aberta_ha = hoje - _data(t.criada_em)
+            idade = aberta_ha.days
+            if t.status == "aberta" and aberta_ha > timedelta(days=TAREFA_ABERTA_DIAS):
                 motivos.append(f"Pedido da UBS aberto há {idade} dias: {t.descricao}")
             elif t.status == "nao_feita":
                 motivos.append(f"Pedido da UBS não cumprido: {t.descricao}" + (f" ({t.observacao})" if t.observacao else ""))
