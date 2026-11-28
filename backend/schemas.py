@@ -108,6 +108,14 @@ class RegistroAudio(BaseModel):
     transcrito_por: Optional[str] = None
 
 
+class DecisaoSugerida(BaseModel):
+    acao: str
+    motivo: str
+    prazo: str
+    responsavel: str = "Equipe"
+    tarefa_acs: str = ""
+
+
 class VisitaRegistro(BaseModel):
     id: str
     paciente_id: str
@@ -126,6 +134,7 @@ class VisitaRegistro(BaseModel):
     ficha_por: Optional[str] = None
     editada_em: Optional[str] = None
     editada_por: Optional[str] = None
+    decisoes_sugeridas: list[DecisaoSugerida] = Field(default_factory=list)
 
 
 class VisitaEdicao(BaseModel):

@@ -99,6 +99,16 @@ export default function Painel({ usuario }: { usuario: Usuario | null }) {
             <strong>Resumo da IA</strong>
             <span>{destaque.ficha.resumo}</span>
           </div>
+          {!!destaque.decisoes_sugeridas?.length && (
+            <div className="caixa-decisoes">
+              <strong>Próximos passos sugeridos</strong>
+              <ul>
+                {destaque.decisoes_sugeridas.slice(0, 3).map((d) => (
+                  <li key={d.acao}><span className={`decisao-prazo mini ${d.prazo === 'Hoje' ? 'hoje' : d.prazo === 'Até 7 dias' ? 'semana' : ''}`}>{d.prazo}</span> {d.acao}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <button className="btn-primario compacto" onClick={() => navigate(`/visitas/${destaque.id}`)}>{usuario?.papel === 'acs' ? 'Ver ficha' : 'Validar gravidade'}</button>
         </div>
       )}

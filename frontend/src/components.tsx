@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { api } from './api'
-import type { Estado, IndicadorMunicipal, Municipio, MunicipioEscolhido, Paciente, Prioridade, Status, StatusTarefa, VisitaRegistro } from './types'
+import type { DecisaoSugerida, Estado, IndicadorMunicipal, Municipio, MunicipioEscolhido, Paciente, Prioridade, Status, StatusTarefa, VisitaRegistro } from './types'
 import { CAMPO_LABEL, PRIORIDADE_LABEL, STATUS_LABEL, TAREFA_LABEL } from './types'
 
 export function BadgePrioridade({ p }: { p: Prioridade }) {
@@ -274,6 +274,40 @@ export function RegistroFormal({ visita, paciente }: { visita: VisitaRegistro; p
   )
 }
 
+export function DecisoesSugeridas({ decisoes, onPedir, onConduta, usadas = [] }: {
+  decisoes: DecisaoSugerida[]
+  onPedir?: (d: DecisaoSugerida) => void
+  onConduta?: (d: DecisaoSugerida) => void
+  usadas?: string[]
+}) {
+  if (!decisoes.length) return null
+  return (
+    <section className="decisoes" aria-labelledby="titulo-decisoes">
+      <div className="decisoes-topo">
+        <h2 id="titulo-decisoes">Próximos passos sugeridos para a UBS</h2>
+        <span className="decisoes-conta">{decisoes.length} {decisoes.length === 1 ? 'sugestão' : 'sugestões'}</span>
+      </div>
+      <ListaResumida className="decisoes-lista" max={3} mais="Ver todas" como="ol" itens={decisoes} item={(d) => (
+        <li key={d.acao} className={`decisao prazo-${d.prazo === 'Hoje' ? 'hoje' : d.prazo === 'Até 7 dias' ? 'semana' : 'rotina'}`}>
+          <div className="decisao-cab">
+            <span className="decisao-prazo">{d.prazo}</span>
+            <span className="decisao-resp">{d.responsavel}</span>
+          </div>
+          <strong>{d.acao}</strong>
+          <LerMais linhas={2}><p className="decisao-motivo">Por quê: {d.motivo}</p></LerMais>
+          {(onPedir || onConduta) && (
+            <div className="decisao-acoes">
+              {onConduta && <button type="button" onClick={() => onConduta(d)} disabled={usadas.includes(`c:${d.acao}`)}>{usadas.includes(`c:${d.acao}`) ? 'Na conduta' : 'Usar na conduta'}</button>}
+              {onPedir && d.tarefa_acs && <button type="button" onClick={() => onPedir(d)} disabled={usadas.includes(`t:${d.acao}`)}>{usadas.includes(`t:${d.acao}`) ? 'Pedido ao ACS incluído' : 'Pedir ao ACS'}</button>}
+            </div>
+          )}
+        </li>
+      )} />
+      <p className="decisoes-aviso">Sugestões por regras fixas para a equipe decidir. Não é diagnóstico nem encaminhamento automático.</p>
+    </section>
+  )
+}
+
 export function SeletorMunicipio({ valor, onChange }: { valor: MunicipioEscolhido; onChange: (m: MunicipioEscolhido) => void }) {
   const [estados, setEstados] = useState<Estado[]>([])
   const [uf, setUf] = useState(valor.uf)
@@ -332,7 +366,7 @@ export function LerMais({ children, linhas = 4 }: { children: ReactNode; linhas?
 }
 
 export function ListaResumida<T>({ itens, max = 2, className, item, mais = 'Ver detalhes', como: Tag = 'ul' }: {
-  itens: T[]; max?: number; className?: string; item: (x: T, i: number) => ReactNode; mais?: string; como?: 'ul' | 'div'
+  itens: T[]; max?: number; className?: string; item: (x: T, i: number) => ReactNode; mais?: string; como?: 'ul' | 'ol' | 'div'
 }) {
   const [aberto, setAberto] = useState(false)
   const sobra = itens.length - max

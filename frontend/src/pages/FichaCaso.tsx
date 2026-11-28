@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, formatarData } from '../api'
-import { Avatar, BadgePrioridade, BadgeStatus, BadgeTarefa, EditarVisita, IconeMic, IndicadorCard, SeletorMunicipio, LerMais, ListaResumida } from '../components'
+import { Avatar, BadgePrioridade, BadgeStatus, BadgeTarefa, DecisoesSugeridas, EditarVisita, IconeMic, IndicadorCard, SeletorMunicipio, LerMais, ListaResumida } from '../components'
 import { useMunicipio } from '../municipio'
 import type { Alerta, ContextoMunicipal, Paciente, Prioridade, Status, Tarefa, Usuario, ValidacaoInput, VisitaRegistro } from '../types'
 import { CAMPO_LABEL, PRIORIDADE_LABEL, STATUS_LABEL } from '../types'
@@ -42,6 +42,7 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
   const [municipio, setMunicipio] = useMunicipio()
   const [erroContexto, setErroContexto] = useState('')
   const [versao, setVersao] = useState(0)
+  const [usadas, setUsadas] = useState<string[]>([])
   const [form, setForm] = useState<ValidacaoInput>({
     revisor: usuario?.nome ?? '', status: 'revisado', prioridade_final: 'acompanhamento', conduta: '', observacao: '',
   })
@@ -86,6 +87,7 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
       setVisita(await api.validar(visita.id, { ...form, tarefas_acs }))
       setForm((f) => ({ ...f, conduta: '', observacao: '' }))
       setNovasTarefas('')
+      setUsadas([])
       setTarefas(await api.tarefas(visita.paciente_id))
     } catch (e) {
       setErroForm((e as Error).message)
@@ -169,6 +171,15 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
               ))}
             </dl>
             <LerMais linhas={3}><p className="resumo-ia"><strong>Resumo:</strong> {ficha.resumo}</p></LerMais>
+          </div>
+
+          <div className="painel">
+            <DecisoesSugeridas
+              decisoes={visita.decisoes_sugeridas ?? []}
+              usadas={usadas}
+              onConduta={(d) => { setForm((f) => ({ ...f, conduta: [f.conduta.trim(), `${d.acao} (${d.prazo.toLowerCase()})`].filter(Boolean).join('\n') })); setUsadas((u) => [...u, `c:${d.acao}`]) }}
+              onPedir={(d) => { setNovasTarefas((t) => [t.trim(), d.tarefa_acs].filter(Boolean).join('\n')); setUsadas((u) => [...u, `t:${d.acao}`]) }}
+            />
           </div>
 
           <div className="painel">

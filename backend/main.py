@@ -53,6 +53,7 @@ from seguranca import (  # noqa: E402
 )
 from observatorio import UFS, ObservatorioIndisponivel, contexto_visita, dados_municipio, municipios, resumo_territorio  # noqa: E402
 from sinais import normalizar, calcular_prioridade, detectar_sinais  # noqa: E402
+from decisoes import sugerir_decisoes  # noqa: E402
 from storage import db_lock, load_db, save_db  # noqa: E402
 from territorio import busca_ativa as calcular_busca_ativa  # noqa: E402
 from territorio import radar as calcular_radar  # noqa: E402
@@ -116,6 +117,12 @@ def _get_paciente(db: dict, paciente_id: str) -> Paciente:
 def _visitas_do_paciente(db: dict, paciente_id: str) -> list[VisitaRegistro]:
     visitas = [VisitaRegistro(**v) for v in db["visitas"] if v["paciente_id"] == paciente_id]
     return sorted(visitas, key=lambda v: v.data, reverse=True)
+
+
+def _com_decisoes(db: dict, visita: VisitaRegistro | dict) -> VisitaRegistro:
+    v = visita if isinstance(visita, VisitaRegistro) else VisitaRegistro(**visita)
+    paciente = next((Paciente(**p) for p in db["pacientes"] if p["id"] == v.paciente_id), None)
+    return v.model_copy(update={"decisoes_sugeridas": sugerir_decisoes(v, paciente)})
 
 
 def _index_visita(db: dict, visita_id: str) -> int:
@@ -222,7 +229,7 @@ def fila_ubs(
         atual = ultimas.get(v["paciente_id"])
         if atual is None or v["data"] > atual["data"]:
             ultimas[v["paciente_id"]] = v
-    fila = [VisitaFila(**v, nome_ficticio=nomes.get(v["paciente_id"], "?")) for v in ultimas.values()]
+    fila = [VisitaFila(**_com_decisoes(db, v).model_dump(), nome_ficticio=nomes.get(v["paciente_id"], "?")) for v in ultimas.values()]
     if prioridade:
         fila = [v for v in fila if v.prioridade == prioridade]
     if status:
@@ -306,7 +313,7 @@ async def criar_visita(
         db = load_db()
         existente = _visita_por_id_local(db, paciente_id, id_local)
         if existente is not None:
-            return existente
+            return _com_decisoes(db, existente)
         anterior = next((v for v in _visitas_do_paciente(db, paciente_id) if v.data <= data), None)
         comparacao, alertas_comp = comparar_visitas(ficha, anterior)
         alertas += alertas_comp
@@ -329,7 +336,7 @@ async def criar_visita(
         _recomparar_seguinte(db, visita)
         save_db(db)
     auditar(usuario, "registrar_visita", visita.id)
-    return visita
+    return _com_decisoes(db, visita)
 
 
 @app.get("/visitas/{visita_id}", response_model=VisitaRegistro)
@@ -337,7 +344,7 @@ def obter_visita(visita_id: str, usuario: Optional[Usuario] = Depends(qualquer_p
     db = load_db()
     visita = db["visitas"][_index_visita(db, visita_id)]
     auditar(usuario, "ver_visita", visita_id)
-    return visita
+    return _com_decisoes(db, visita)
 
 
 @app.patch("/visitas/{visita_id}", response_model=VisitaRegistro)
@@ -379,7 +386,7 @@ def editar_visita(visita_id: str, body: VisitaEdicao, usuario: Optional[Usuario]
         _recomparar_seguinte(db, visita)
         save_db(db)
     auditar(usuario, "editar_visita", visita_id)
-    return visita
+    return _com_decisoes(db, visita)
 
 
 IBGE = Query(None, pattern=r"^\d{7}$")
@@ -453,7 +460,7 @@ def validar_visita(visita_id: str, body: ValidacaoInput, usuario: Optional[Usuar
                 db.setdefault("tarefas", []).append(tarefa.model_dump())
         save_db(db)
     auditar(usuario, f"validar:{body.status}", visita_id)
-    return visita
+    return _com_decisoes(db, visita)
 
 
 def _tarefas(db: dict) -> list[Tarefa]:

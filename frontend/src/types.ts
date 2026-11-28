@@ -63,6 +63,15 @@ export interface VisitaRegistro {
   ficha_por?: string | null
   editada_em?: string | null
   editada_por?: string | null
+  decisoes_sugeridas?: DecisaoSugerida[]
+}
+
+export interface DecisaoSugerida {
+  acao: string
+  motivo: string
+  prazo: string
+  responsavel: string
+  tarefa_acs: string
 }
 
 export interface RegistroAudio {
