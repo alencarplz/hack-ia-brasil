@@ -1,4 +1,5 @@
-import type { Prioridade, Status, StatusTarefa } from './types'
+import type { ReactNode } from 'react'
+import type { IndicadorMunicipal, Prioridade, Status, StatusTarefa } from './types'
 import { PRIORIDADE_LABEL, STATUS_LABEL, TAREFA_LABEL } from './types'
 
 export function BadgePrioridade({ p }: { p: Prioridade }) {
@@ -46,5 +47,37 @@ export function IconeMic({ size = 40 }: { size?: number }) {
       <rect x="9" y="3" width="6" height="11" rx="3" />
       <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
     </svg>
+  )
+}
+
+const num = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
+
+export function IndicadorCard({ i, municipio, capital, extra }: { i: IndicadorMunicipal; municipio: string; capital?: string; extra?: ReactNode }) {
+  const linhas = [
+    { rotulo: municipio, valor: i.valor, destaque: true },
+    ...(i.capital != null ? [{ rotulo: capital ?? 'Capital', valor: i.capital, destaque: false }] : []),
+    ...(i.estado != null ? [{ rotulo: 'Estado', valor: i.estado, destaque: false }] : []),
+    ...(i.brasil != null ? [{ rotulo: 'Brasil', valor: i.brasil, destaque: false }] : []),
+  ]
+  const max = Math.max(...linhas.map((l) => l.valor)) || 1
+  return (
+    <div className="indicador">
+      <span className="indicador-tema">{i.tema}</span>
+      <strong className="indicador-valor">{num(i.valor)} <small>{i.unidade}</small></strong>
+      <span className="indicador-titulo">{i.titulo}</span>
+      {linhas.length > 1 && (
+        <ul className="barras" aria-label="Comparação">
+          {linhas.map((l) => (
+            <li key={l.rotulo} className={l.destaque ? 'destaque' : ''}>
+              <span>{l.rotulo}</span>
+              <span className="barra"><span style={{ transform: `scaleX(${l.valor / max})` }} /></span>
+              <b>{num(l.valor)}</b>
+            </li>
+          ))}
+        </ul>
+      )}
+      {extra}
+      <span className="indicador-fonte">{i.fonte}, {i.ano}</span>
+    </div>
   )
 }

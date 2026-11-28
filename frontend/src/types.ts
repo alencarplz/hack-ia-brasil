@@ -151,3 +151,31 @@ export interface Sessao {
   login_obrigatorio: boolean
   usuario: Usuario | null
 }
+
+export interface IndicadorMunicipal {
+  id: string
+  titulo: string
+  tema: string
+  valor: number
+  unidade: string
+  ano: number
+  fonte: string
+  capital?: number | null
+  estado?: number | null
+  brasil?: number | null
+}
+
+export interface ContextoMunicipal {
+  indicador: IndicadorMunicipal
+  por_que: string
+  municipio: string
+}
+
+export interface ResumoObservatorio {
+  municipio: string
+  uf: string
+  capital: string
+  fonte: string
+  url: string
+  indicadores: { indicador: IndicadorMunicipal; pacientes_no_territorio: string[] }[]
+}

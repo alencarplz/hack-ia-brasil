@@ -243,3 +243,26 @@ mark { background: var(--ambar-claro); color: inherit; padding: 0 .15rem; border
   button:active:not(:disabled), .btn-mic:active:not(:disabled), .btn-arquivo:active { transform: none; }
   .erro, .aviso-fila, .audio-gravado, .recebida { transition: opacity 200ms ease; }
 }
+
+/* Indicadores do Observatório */
+.indicadores { display: grid; gap: .75rem; }
+.indicadores.grade { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
+.indicador { background: #fff; border-radius: var(--raio); padding: 1rem 1.1rem; box-shadow: var(--sombra); display: grid; gap: .35rem; align-content: start; }
+.painel .indicador { background: var(--nevoa-2); box-shadow: none; border-radius: 14px; }
+.indicador-tema { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--azul); }
+.indicador-valor { font-size: 1.6rem; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.indicador-valor small { font-size: .78rem; font-weight: 500; color: var(--cinza); letter-spacing: 0; }
+.indicador-titulo { font-size: .88rem; font-weight: 600; text-wrap: pretty; }
+.barras { list-style: none; margin: .3rem 0 0; padding: 0; display: grid; gap: .3rem; font-size: .78rem; color: var(--cinza); }
+.barras li { display: grid; grid-template-columns: 6.5rem 1fr 3rem; align-items: center; gap: .5rem; }
+.barras li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barras b { text-align: right; font-variant-numeric: tabular-nums; color: var(--marinho); }
+.barra { height: .45rem; background: var(--azul-claro); border-radius: 999px; overflow: hidden; }
+.barra span { display: block; height: 100%; background: #9db3f0; border-radius: inherit; transform-origin: left; transition: transform 400ms var(--ease-out); }
+@starting-style { .barra span { transform: scaleX(0) !important; } }
+.barras li.destaque { color: var(--marinho); font-weight: 600; }
+.barras li.destaque .barra span { background: var(--azul); }
+.indicador-porque, .indicador-territorio { margin: .2rem 0 0; font-size: .84rem; padding: .5rem .65rem; border-radius: 10px; background: var(--azul-claro); color: var(--marinho); }
+.indicador-territorio { background: var(--ambar-claro); color: var(--ambar-texto); }
+.indicador-fonte { font-size: .72rem; color: var(--cinza); }
+@media (prefers-reduced-motion: reduce) { .barra span { transition: none; } }

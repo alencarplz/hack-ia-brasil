@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, formatarData } from '../api'
-import { BadgePrioridade } from '../components'
-import type { ItemBuscaAtiva, MicroareaRadar } from '../types'
+import { BadgePrioridade, IndicadorCard } from '../components'
+import type { ItemBuscaAtiva, MicroareaRadar, ResumoObservatorio } from '../types'
 
 export default function Territorio() {
   const [radar, setRadar] = useState<MicroareaRadar[]>([])
   const [busca, setBusca] = useState<ItemBuscaAtiva[]>([])
   const [erro, setErro] = useState('')
+  const [obs, setObs] = useState<ResumoObservatorio | null>(null)
 
   useEffect(() => {
     api.radar().then(setRadar).catch((e) => setErro(e.message))
     api.buscaAtiva().then(setBusca).catch((e) => setErro(e.message))
+    api.observatorio().then(setObs).catch(() => setObs(null))
   }, [])
 
   return (
@@ -49,6 +51,24 @@ export default function Territorio() {
           </div>
         ))}
       </div>
+
+      {obs && (
+        <>
+          <h2 className="titulo-secao">{obs.municipio}/{obs.uf} nos dados oficiais × o que o ACS viu esta semana</h2>
+          <p className="sub">
+            O Observatório mostra o resultado do ano passado. O território mostra quem pode virar esse número agora.{' '}
+            Fonte: <a href={obs.url} target="_blank" rel="noopener noreferrer">{obs.fonte}</a>.
+          </p>
+          <div className="indicadores grade">
+            {obs.indicadores.map(({ indicador, pacientes_no_territorio: ps }) => (
+              <IndicadorCard key={indicador.id} i={indicador} municipio={obs.municipio} capital={obs.capital}
+                extra={ps.length > 0
+                  ? <p className="indicador-territorio"><b>{ps.length}</b> {ps.length === 1 ? 'pessoa' : 'pessoas'} no território: {ps.join(', ')}</p>
+                  : null} />
+            ))}
+          </div>
+        </>
+      )}
 
       <h2 className="titulo-secao">Busca ativa</h2>
       <table className="fila">
