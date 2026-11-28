@@ -103,7 +103,7 @@ export function EditarVisita({ visita, onSalvo, onCancelar }: { visita: VisitaRe
   const campo = (k: keyof typeof form, label: string) => (
     <label key={k}>
       {label}
-      <input value={form[k]} maxLength={300} onChange={(e) => setForm({ ...form, [k]: e.target.value })} placeholder={NAO_INFORMADO} />
+      <input value={form[k]} maxLength={1000} onChange={(e) => setForm({ ...form, [k]: e.target.value })} placeholder={NAO_INFORMADO} />
     </label>
   )
   const salvar = async () => {
@@ -160,7 +160,26 @@ function origemRelato(v: VisitaRegistro) {
   return `${tipo}${dur}${v.origem_relato === 'audio_e_texto' ? ', com complemento digitado' : ''}`
 }
 
+const CHAVE_SECOES = 'copiloto:secoes-ocultas'
+
+function secoesOcultasSalvas(): Set<string> {
+  try {
+    const lista = JSON.parse(localStorage.getItem(CHAVE_SECOES) ?? '[]')
+    return new Set(Array.isArray(lista) ? lista.filter((x) => typeof x === 'string') : [])
+  } catch {
+    return new Set()
+  }
+}
+
 export function RegistroFormal({ visita, paciente }: { visita: VisitaRegistro; paciente?: Paciente }) {
+  const [ocultas, setOcultas] = useState(secoesOcultasSalvas)
+  const alternar = (t: string) => setOcultas((o) => {
+    const n = new Set(o)
+    if (n.has(t)) n.delete(t)
+    else n.add(t)
+    localStorage.setItem(CHAVE_SECOES, JSON.stringify([...n]))
+    return n
+  })
   const f = visita.ficha
   const valor = (v: string) => (v === NAO_INFORMADO ? <em className="ausente">Não informado no relato</em> : v)
   const cabecalho: [string, string][] = [
@@ -197,7 +216,16 @@ export function RegistroFormal({ visita, paciente }: { visita: VisitaRegistro; p
       <dl className="registro-cabecalho">
         {cabecalho.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{v}</dd></div>)}
       </dl>
-      {secoes.map(([t, c]) => (
+      <fieldset className="caixas nao-imprimir">
+        <legend>Seções para ler</legend>
+        {secoes.map(([t]) => (
+          <label key={t} className="caixa">
+            <input type="checkbox" checked={!ocultas.has(t)} onChange={() => alternar(t)} />
+            {t.replace(/^\d+\. /, '')}
+          </label>
+        ))}
+      </fieldset>
+      {secoes.filter(([t]) => !ocultas.has(t)).map(([t, c]) => (
         <section key={t}><h3>{t}</h3><div>{c}</div></section>
       ))}
       <footer>

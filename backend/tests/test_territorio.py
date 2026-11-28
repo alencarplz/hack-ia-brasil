@@ -414,3 +414,57 @@ def test_gemini_recebe_texto_anonimizado_mas_registro_guarda_o_nome(client, monk
     r = client.post("/visitas", data={"paciente_id": "p1", "relato_texto": "Dona Maria com tontura."}).json()
     assert "Maria" not in enviado["texto"]
     assert "Dona Maria" in r["relato_original"] and r["ficha"]["resumo"].startswith("pessoa citada")
+
+
+def test_visita_antiga_perde_marcadores_e_modo_simulado():
+    from storage import _migrar
+
+    db = _migrar({"pacientes": [], "visitas": [{
+        "id": "v-x", "relato_original": "Visitei o paciente [NOME REMOVIDO] [NOME REMOVIDO] que está com febre de 40 graus.",
+        "ficha_por": "modo simulado (sem chave do Gemini)",
+        "ficha": {"resumo": "[modo simulado] Visitei o paciente [NOME REMOVIDO] Pendente de revisão profissional.", "sintomas": []},
+        "alertas": [{"trecho": "paciente [NOME REMOVIDO] que está com febre"}],
+    }]})
+    v = db["visitas"][0]
+    assert v["relato_original"] == "Visitei o paciente que está com febre de 40 graus."
+    assert "REMOVIDO" not in str(v) and "simulado" not in str(v)
+    assert v["ficha"]["sintomas"] == ["febre de 40 graus"] and v["ficha_por"].startswith("regras locais")
+
+    from ia import estruturar_local
+    f = estruturar_local("Falta de recursos para comprar os medicamentos e ele precisa de uma ajuda recorrente.")
+    assert "Dificuldade financeira" in f.necessidade_relatada and "Apoio social" in f.necessidade_relatada
+
+
+def test_edicao_aceita_campo_longo_da_ficha_local(client):
+    v = client.post("/visitas", data={"paciente_id": "p1", "relato_texto": "Tontura."}).json()
+    f = v["ficha"]
+    corpo = {"relato": v["relato_original"], "mobilidade": f["mobilidade"], "sintomas": f["sintomas"], "adesao_medicacao": "x" * 900,
+             "necessidade_relatada": f["necessidade_relatada"], "proximo_acompanhamento": f["proximo_acompanhamento"], "resumo": "Resumo corrigido."}
+    assert client.patch(f"/visitas/{v['id']}", json=corpo).status_code == 200
+
+
+def test_migracao_preserva_ficha_simulada_ja_corrigida_ou_validada():
+    from storage import _migrar
+
+    base = {"relato_original": "Com febre.", "ficha_por": "modo simulado (sem chave do Gemini)",
+            "ficha": {"resumo": "[modo simulado] Corrigido pelo ACS.", "sintomas": ["febre alta corrigida"]}}
+    editada, validada = _migrar({"visitas": [base | {"id": "a", "editada_em": "2026-11-28T13:00"}, base | {"id": "b", "status": "revisado"}]})["visitas"]
+    for v in (editada, validada):
+        assert v["ficha"]["sintomas"] == ["febre alta corrigida"] and v["ficha"]["resumo"] == "Corrigido pelo ACS."
+
+
+def test_migracao_refaz_ficha_simulada_sem_ficha_por():
+    from storage import _migrar
+
+    v = _migrar({"visitas": [{"id": "c", "relato_original": "Está com tosse.", "status": "pendente",
+                              "ficha": {"resumo": "[modo simulado] Está com tosse. Pendente de revisão profissional.", "sintomas": []}}]})["visitas"][0]
+    assert v["ficha"]["sintomas"] == ["tosse"] and v["ficha_por"].startswith("regras locais")
+
+
+def test_mapa_calor_conta_por_bairro_sem_nomes(client):
+    r = client.get("/territorio/mapa-calor").json()
+    assert len(r["microareas"]) == 12 and {c["id"] for c in r["categorias"]} >= {"hipertensao", "alarme", "social"}
+    total = sum(a["pessoas"] for a in r["microareas"])
+    assert total == len(client.get("/pacientes").json())
+    assert all(-7.3 < a["lat"] < -7.0 and -35 < a["lng"] < -34.7 for a in r["microareas"])
+    assert "Maria" not in str(r)

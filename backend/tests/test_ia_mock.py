@@ -36,3 +36,71 @@ def test_anonimizar_endereco_numerico():
 def test_anonimizar_endereco_esquina_e_sintoma():
     assert anonimizar("Na Rua 25 de Março sentiu tontura.") == "Na [ENDEREÇO REMOVIDO] sentiu tontura."
     assert anonimizar("Esquina da Rua 7 com a Av. Brasil, 30.") == "Esquina da [ENDEREÇO REMOVIDO] com a [ENDEREÇO REMOVIDO]."
+
+
+def test_regras_locais_respeitam_negacao_e_separam_sintomas():
+    from ia import estruturar_local as e
+
+    assert e("Relatou febre com dor de cabeça.").sintomas == ["febre", "dor de cabeça"]
+    assert e("Sem febre e vômitos.").sintomas == []
+    assert e("Sem febre e com tosse.").sintomas == ["tosse"]
+    assert e("Não esqueceu de tomar o remédio.").adesao_medicacao.startswith("Uso referido como regular")
+    assert e("Não usa cadeira de rodas.").mobilidade == "não informado"
+    assert e("Tem comida em casa.").necessidade_relatada == "não informado"
+    assert e("Estão sem comida em casa.").necessidade_relatada.startswith("Alimentação")
+    assert e("A cuidadora disse que ela tem tontura.").necessidade_relatada == "não informado"
+
+
+def test_comparacao_ignora_redacao_diferente_da_mesma_adesao():
+    from comparacao import comparar_visitas
+    from ia import estruturar_local as e
+    from schemas import VisitaRegistro
+
+    antes = e("Esqueceu o remédio de pressão.")
+    anterior = VisitaRegistro(id="v0", paciente_id="p1", data="2026-11-01T10:00", relato_original="x", ficha=antes,
+                              alertas=[], prioridade="atencao", comparacao=None, status="revisado", historico_revisao=[])
+    comp, alertas = comparar_visitas(e("Está com tosse. Esqueceu a losartana de novo."), anterior)
+    assert [a.categoria for a in alertas] == ["atencao"]
+    assert not any("adesão" in d for d in comp.diferencas)
+
+
+def test_comparacao_detecta_troca_do_remedio_esquecido():
+    from comparacao import comparar_visitas
+    from ia import estruturar_local as e
+    from schemas import VisitaRegistro
+
+    anterior = VisitaRegistro(id="v0", paciente_id="p1", data="2026-11-01T10:00", relato_original="x", ficha=e("Esqueceu a losartana."),
+                              alertas=[], prioridade="atencao", comparacao=None, status="revisado", historico_revisao=[])
+    _, alertas = comparar_visitas(e("Está com tosse. Esqueceu a insulina."), anterior)
+    assert [a.categoria for a in alertas] == ["revisao_prioritaria"]
+
+
+def test_regras_locais_reconhecem_falta_de_comida_e_cuidador():
+    from ia import estruturar_local as e
+
+    assert e("Está faltando comida em casa.").necessidade_relatada.startswith("Alimentação")
+    assert e("Precisa de uma cuidadora.").necessidade_relatada.startswith("Apoio de cuidador")
+
+
+def test_regras_locais_dependencia_de_bengala():
+    from ia import estruturar_local as e
+
+    assert e("Sem a bengala não consegue andar.").mobilidade.startswith("Depende de apoio")
+    assert e("Não usa bengala.").mobilidade == "não informado"
+
+
+def test_regras_locais_necessidade_negada():
+    from ia import estruturar_local as e
+
+    assert e("Não está faltando comida.").necessidade_relatada == "não informado"
+    assert e("Não precisa de uma cuidadora.").necessidade_relatada == "não informado"
+    assert e("Não precisa de curativo.").necessidade_relatada == "não informado"
+    assert e("Não tinha curativo no posto.").necessidade_relatada.startswith("Material para curativo")
+
+
+def test_regras_locais_varios_auxilios_na_mesma_oracao():
+    from ia import estruturar_local as e
+
+    m = e("Usa cadeira de rodas na rua e sem a bengala não consegue andar em casa.").mobilidade
+    assert "cadeira de rodas" in m and "Depende de apoio" in m
+    assert e("Sem a bengala não consegue andar.").mobilidade.count(";") == 0
