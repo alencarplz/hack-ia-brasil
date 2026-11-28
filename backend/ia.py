@@ -303,6 +303,12 @@ class DadosPaciente(BaseModel):
     condicoes: list[str] = Field(default_factory=list)
 
 
+def _cita(norm: str, termos: tuple[str, ...]) -> bool:
+    return any(
+        re.search(rf"(?<!nao )(?<!nao e )(?<!nao esta )(?<!nao tem )\b{re.escape(t)}", norm) for t in termos
+    )
+
+
 def extrair_paciente(texto: str) -> DadosPaciente:
     """Identificação do paciente no relato, feita localmente: o nome não sai do servidor."""
     nome = re.search(rf"\b({_HONORIFICO_FALA})\s+({_NOME_PROPRIO})", texto)
@@ -314,6 +320,6 @@ def extrair_paciente(texto: str) -> DadosPaciente:
     return DadosPaciente(
         nome=f"{nome.group(1).capitalize()} {nome.group(2)}" if nome else None,
         idade=idade,
-        grupo=next((g for g, termos in _GRUPOS_FALA if any(t in norm for t in termos)), None),
-        condicoes=[c for c, termos in _CONDICOES_FALA.items() if any(t in norm for t in termos)],
+        grupo=next((g for g, termos in _GRUPOS_FALA if _cita(norm, termos)), None),
+        condicoes=[c for c, termos in _CONDICOES_FALA.items() if _cita(norm, termos)],
     )
