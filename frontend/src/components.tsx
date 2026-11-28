@@ -270,7 +270,8 @@ function textoParaLer(el: Element): string {
 
 function partesParaFala(texto: string, max = 220): string[] {
   const partes: string[] = []
-  for (const f of texto.split(/(?<=[.!?;])\s+/).filter(Boolean)) {
+  const pecas = texto.split(/(?<=[.!?;])\s+/).flatMap((f) => (f.length > max ? f.split(/\s+/) : [f])).filter(Boolean)
+  for (const f of pecas) {
     const ultima = partes[partes.length - 1]
     if (ultima && ultima.length + f.length < max) partes[partes.length - 1] = `${ultima} ${f}`
     else partes.push(f)
