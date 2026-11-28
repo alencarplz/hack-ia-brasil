@@ -169,3 +169,14 @@ def test_outras_informacoes_longas_cabem_na_edicao():
     info = estruturar_local(relato).informacoes_adicionais
     VisitaEdicao(relato="x", mobilidade="", sintomas=[], adesao_medicacao="", necessidade_relatada="",
                  proximo_acompanhamento="", resumo="", informacoes_adicionais=info)
+
+
+def test_medidas_com_em_continuam_valendo():
+    info = "\n".join(estruturar_local(
+        "A glicemia em 120 mg/dL. A pressão em 12 por 8. A temperatura ficou em 38 graus."
+    ).informacoes_adicionais)
+    assert "Glicemia referida: 120" in info and "Pressão arterial referida: 12 por 8" in info and "Temperatura referida: 38 °C" in info
+
+
+def test_nega_ter_fraldas_e_falta():
+    assert estruturar_local("Nega ter fraldas em casa.").necessidade_relatada != "Não informado no relato"

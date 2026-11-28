@@ -268,7 +268,7 @@ _MEDIDAS = [
     (r"\b(3[4-9]|4[0-2])(?:[.,](\d))?\s*(?:graus|c)\b", lambda m: f"Temperatura referida: {m[1]}{',' + m[2] if m[2] else ''} °C"),
     (r"(?<![\d.,])(\d{1,3}(?:[.,]\d{1,3})?)\s*(?:kg|quilos?|kilos?)\b", lambda m: f"Peso referido: {m[1]} kg"),
 ]
-_DATA_ANTES = r"\b(dia|em|data|desde|ate|no|na)\s*$"
+_DATA_ANTES = r"\b(dia|data|desde|ate)\s*$"
 _OUTRAS = [
     (r"\b(consulta|exame|ultrass\w*|raio[ -]?x|mamografia|preventivo|pre[ -]?natal|cardiologista|especialista|hemograma)", "Consultas e exames"),
     (r"\bvacin|\bcaderneta", "Vacinação"),
@@ -281,6 +281,12 @@ _OUTRAS = [
 ]
 
 
+def _parece_data(m: re.Match, n: str) -> bool:
+    """'glicemia do dia 15' e 'pressão medida em 18/11' são datas; 'pressão em 12 por 8' é medida."""
+    antes = n[: m.start(1)]
+    return bool(re.search(_DATA_ANTES, antes) or ("/" in m[0] and re.search(r"\bem\s*$", antes)))
+
+
 def _outras_informacoes(clausulas: list[str]) -> list[str]:
     """Medidas, consultas, hábitos, rede de apoio e moradia citados no relato, com o trecho; inclui negativas ("não fuma")."""
     medidas: list[str] = []
@@ -288,12 +294,12 @@ def _outras_informacoes(clausulas: list[str]) -> list[str]:
     for c in clausulas:
         n = normalizar(c)
         for padrao, formatar in _MEDIDAS:
-            medidas += [f"{formatar(m)} ({_citar(c)})" for m in re.finditer(padrao, n) if not re.search(_DATA_ANTES, n[: m.start(1)])]
+            medidas += [f"{formatar(m)} ({_citar(c)})" for m in re.finditer(padrao, n) if not _parece_data(m, n)]
         for padrao, rotulo in _OUTRAS:
             if re.search(padrao, n):
                 temas.setdefault(rotulo, []).append(_citar(c))
     itens = list(dict.fromkeys(medidas)) + [f"{r}: {'; '.join(dict.fromkeys(cs))}" for r, cs in temas.items()]
-    return [i if len(i) <= 1000 else i[:999] + "…" for i in itens][:30]
+    return [i if len(i) <= 2000 else i[:1999] + "…" for i in itens][:30]
 
 
 def _clausulas(relato: str) -> list[str]:
@@ -302,7 +308,7 @@ def _clausulas(relato: str) -> list[str]:
 
 _NEGACAO = r"\b(nao|sem|nega|negou|nunca)\b[^,]{0,25}$"
 # "não tem transporte" é necessidade; "não precisa de material para curativo" e "não está faltando comida" não são.
-_NEGA_NECESSIDADE = r"\bnao\s+(precisa|falta|faltou)\w*\b[^,]{0,30}$|\bnao\s+(esta\s+)?(faltando\s+|sem\s+)?$|\bneg(a|ou|ando)\b[^,]{0,25}$"
+_NEGA_NECESSIDADE = r"\bnao\s+(precisa|falta|faltou)\w*\b[^,]{0,30}$|\bnao\s+(esta\s+)?(faltando\s+|sem\s+)?$|\bneg(a|ou|ando)\b(?!\s+(ter|possuir)\b)[^,]{0,25}$"
 
 
 def _busca(padrao: str, n: str, negacao: str = _NEGACAO):
