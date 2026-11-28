@@ -36,3 +36,16 @@ def test_anonimizar_endereco_numerico():
 def test_anonimizar_endereco_esquina_e_sintoma():
     assert anonimizar("Na Rua 25 de Março sentiu tontura.") == "Na [ENDEREÇO REMOVIDO] sentiu tontura."
     assert anonimizar("Esquina da Rua 7 com a Av. Brasil, 30.") == "Esquina da [ENDEREÇO REMOVIDO] com a [ENDEREÇO REMOVIDO]."
+
+
+def test_regras_locais_respeitam_negacao_e_separam_sintomas():
+    from ia import estruturar_local as e
+
+    assert e("Relatou febre com dor de cabeça.").sintomas == ["febre", "dor de cabeça"]
+    assert e("Sem febre e vômitos.").sintomas == []
+    assert e("Sem febre e com tosse.").sintomas == ["tosse"]
+    assert e("Não esqueceu de tomar o remédio.").adesao_medicacao.startswith("Uso referido como regular")
+    assert e("Não usa cadeira de rodas.").mobilidade == "não informado"
+    assert e("Tem comida em casa.").necessidade_relatada == "não informado"
+    assert e("Estão sem comida em casa.").necessidade_relatada.startswith("Alimentação")
+    assert e("A cuidadora disse que ela tem tontura.").necessidade_relatada == "não informado"

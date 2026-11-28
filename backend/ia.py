@@ -232,6 +232,7 @@ _SINTOMAS_LOCAL = [
 ]
 _REMEDIO_LOCAL = r"rem[ée]dio|medica|insulina|comprimido|metformina|losartana|captopril|enalapril|glibenclamida|hidroclorotiazida"
 _ADESAO = [
+    (r"n[aã]o esquec|nunca esquec", "Uso referido como regular"),
     (r"esquec", "Relato de esquecimento de doses"),
     (r"parou|deixou de|n[aã]o (est[aá] )?tom", "Relato de interrupção do uso"),
     (r"acab|falt|n[aã]o (tinha|tem|havia)|\bsem\b|em falta", "Relato de falta do medicamento"),
@@ -248,9 +249,9 @@ _NECESSIDADES = [
     (r"curativo", "Material para curativo"),
     (r"fralda", "Fraldas"),
     (r"insumo|fita|glicos[ií]metro|seringa", "Insumos"),
-    (r"comida|fome|aliment|cesta b", "Alimentação"),
+    (r"(falta|sem|pouca|nao tem|passando) (de )?(comida|aliment)|fome|cesta b", "Alimentação"),
     (r"transporte|[oô]nibus|passagem|carro", "Transporte"),
-    (r"cuidador|sozinh|ningu[eé]m (para )?cuidar", "Apoio de cuidador"),
+    (r"(sem|precisa de|falta de) cuidador|sozinh|ningu[eé]m (para )?cuidar", "Apoio de cuidador"),
     (r"n[aã]o tinha no posto|faltou no posto|em falta", "Medicamento em falta no serviço"),
     (r"consulta|exame|vaga|marcar|especialista", "Acesso a consulta ou exame"),
     (r"recursos|dinheiro|financeir|condi[cç][oõ]es? de comprar|sem renda|desempreg", "Dificuldade financeira"),
@@ -261,6 +262,36 @@ _ACOMPANHAMENTO = r"pr[oó]xim[ao] (consulta|visita)|retorno|agendad|marcad|volt
 
 def _clausulas(relato: str) -> list[str]:
     return [c.strip(" \t\"'") for c in re.split(r"[.!?;,\n]|\s+(?:e|mas|porém|porque)\s+", relato) if c.strip(" \t\"'")]
+
+
+_NEGACAO = r"\b(nao|sem|nega|negou|nunca)\b[^,]{0,25}$"
+_NEGA_NECESSIDADE = r"\bnao (precisa|falta|faltou|esta faltando)\b[^,]{0,25}$"
+
+
+def _busca(padrao: str, n: str, negacao: str = _NEGACAO):
+    return next((m for m in re.finditer(padrao, n) if not re.search(negacao, n[: m.start()])), None)
+
+
+def _sintomas_da_clausula(c: str, negando: bool) -> tuple[list[str], bool]:
+    """Separa cada sintoma da oração; 'Sem febre e vômitos' nega os dois."""
+    n = normalizar(c)
+    achados: list[tuple[int, int]] = []
+    rotulos: dict[int, str] = {}
+    for termo in _SINTOMAS_LOCAL:
+        for m in re.finditer(rf"\b{re.escape(normalizar(termo))}", n):
+            if not any(a <= m.start() < b for a, b in achados):
+                achados.append((m.start(), m.end()))
+                rotulos[m.start()] = termo
+    achados.sort()
+    saida, ultimo_negado = [], False
+    for k, (i, _) in enumerate(achados):
+        ultimo_negado = bool(re.search(_NEGACAO, n[:i])) or (negando and k == 0 and not n[:i].strip())
+        if ultimo_negado:
+            continue
+        fim = min(achados[k + 1][0] if k + 1 < len(achados) else len(c), i + 80)
+        trecho = re.sub(r"\s+(com|e|de|da|do|ou|mais|tamb[eé]m)$", "", c[i:fim].strip(" ,"))
+        saida.append(f"queda ({trecho})" if rotulos[i] == "caiu" else trecho)
+    return saida, ultimo_negado and (not achados or achados[-1][1] >= len(n.rstrip()))
 
 
 def _citar(clausula: str) -> str:
@@ -286,23 +317,18 @@ def estruturar_local(relato: str) -> FichaIA:
     mobilidade: list[str] = []
     necessidades: list[tuple[str, str]] = []
     acompanhamento: list[str] = []
+    negando = False
     for c in clausulas:
         n = normalizar(c)
-        for termo in _SINTOMAS_LOCAL:
-            i = n.find(normalizar(termo))
-            if i < 0 or re.search(r"\b(nao|sem|nega|negou)\b[^,]{0,25}$", n[:i]):
-                continue
-            trecho = c[i:i + 80].strip()
-            if termo == "caiu":
-                trecho = "queda (" + trecho + ")"
-            if not any(normalizar(trecho) in normalizar(s) or normalizar(s) in normalizar(trecho) for s in sintomas):
+        achados, negando = _sintomas_da_clausula(c, negando)
+        for trecho in achados:
+            if not any(normalizar(trecho) == normalizar(s) for s in sintomas):
                 sintomas.append(trecho)
-            break
         if re.search(_REMEDIO_LOCAL, n):
-            classe = next((rotulo for p, rotulo in _ADESAO if re.search(p, n)), "Menção à medicação")
+            classe = next((rotulo for p, rotulo in _ADESAO if _busca(p, n)), "Menção à medicação")
             adesao.append((classe, c))
-        mobilidade += [rotulo for p, rotulo in _MOBILIDADE if re.search(p, n)][:1]
-        necessidades += [(rotulo, c) for p, rotulo in _NECESSIDADES if re.search(p, n)][:1]
+        mobilidade += [rotulo for p, rotulo in _MOBILIDADE if _busca(p, n)][:1]
+        necessidades += [(rotulo, c) for p, rotulo in _NECESSIDADES if _busca(p, n, _NEGA_NECESSIDADE)][:1]
         if re.search(_ACOMPANHAMENTO, n):
             acompanhamento.append(c[0].upper() + c[1:])
     ficha = FichaIA(
