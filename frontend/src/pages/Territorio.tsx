@@ -54,9 +54,9 @@ export default function Territorio() {
 
       {obs && (
         <>
-          <h2 className="titulo-secao">{obs.municipio}/{obs.uf} nos dados oficiais × o que o ACS viu esta semana</h2>
+          <h2 className="titulo-secao">{obs.municipio}/{obs.uf} nos dados oficiais × o que o ACS registrou na última visita de cada pessoa</h2>
           <p className="sub">
-            O Observatório mostra o resultado do ano passado. O território mostra quem pode virar esse número agora.{' '}
+            O Observatório mostra o resultado do ano passado. O território mostra, pela última visita de cada pessoa, quem pode virar esse número.{' '}
             Fonte: <a href={obs.url} target="_blank" rel="noopener noreferrer">{obs.fonte}</a>.
           </p>
           <div className="indicadores grade">
