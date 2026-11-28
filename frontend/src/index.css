@@ -358,7 +358,7 @@ mark { background: var(--ambar-claro); color: inherit; padding: 0 .15rem; border
 
 .caixas { display: flex; flex-wrap: wrap; gap: .4rem; border: 0; padding: 0; margin: 0; }
 .caixas legend { font-size: .82rem; font-weight: 600; margin-bottom: .4rem; padding: 0; }
-.caixa { display: inline-flex; flex-direction: row; align-items: center; font-weight: 500; gap: .4rem; margin: 0; padding: .35rem .7rem; min-height: 36px; border-radius: 999px; background: var(--nevoa-2, #eef2f7); font-size: .82rem; cursor: pointer; user-select: none; }
+.caixa { display: inline-flex; flex-direction: row; align-items: center; font-weight: 500; color: var(--cinza); transition: transform 160ms var(--ease-out), background-color 150ms ease, color 150ms ease; gap: .4rem; margin: 0; padding: .35rem .7rem; min-height: 36px; border-radius: 999px; background: var(--nevoa-2, #eef2f7); font-size: .82rem; cursor: pointer; user-select: none; }
 .caixa input { margin: 0; padding: 0; width: 1rem; height: 1rem; flex: none; accent-color: var(--azul, #2563eb); }
 .caixas-acoes { display: inline-flex; align-items: center; gap: .4rem; }
 .caixas-acoes button { font-size: .78rem; padding: .3rem .8rem; min-height: 36px; border-radius: 999px; }
@@ -373,3 +373,13 @@ mark { background: var(--ambar-claro); color: inherit; padding: 0 .15rem; border
 .tabela-calor th, .tabela-calor td { padding: .45rem .6rem; text-align: center; border-bottom: 1px solid rgba(0,0,0,.06); white-space: nowrap; }
 .tabela-calor tbody th { text-align: left; }
 @media (max-width: 560px) { .mapa { height: 340px; } }
+.caixa:has(input:checked) { background: #e4ecff; color: var(--marinho); }
+.caixa:active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) { .caixa:hover { background: #dbe5fb; } }
+.mapa .leaflet-interactive { transition: fill 200ms ease, stroke 200ms ease, fill-opacity 200ms ease; }
+.tabela-calor td { transition: background-color 200ms ease; }
+.tabela-calor tbody th, .tabela-calor thead th:first-child { position: sticky; left: 0; background: #fff; z-index: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .caixa, .mapa .leaflet-interactive, .tabela-calor td { transition: none; }
+  .caixa:active { transform: none; }
+}

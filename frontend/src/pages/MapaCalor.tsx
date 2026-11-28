@@ -13,6 +13,10 @@ function cor(intensidade: number) {
   return '#dc2626'
 }
 
+function plural(n: number, um: string, varios: string) {
+  return `${n} ${n === 1 ? um : varios}`
+}
+
 export default function MapaCalorPagina() {
   const [dados, setDados] = useState<MapaCalor | null>(null)
   const [erro, setErro] = useState('')
@@ -21,6 +25,7 @@ export default function MapaCalorPagina() {
   const elemento = useRef<HTMLDivElement>(null)
   const mapa = useRef<L.Map | null>(null)
   const camada = useRef<L.LayerGroup | null>(null)
+  const circulos = useRef(new Map<string, L.Circle>())
 
   useEffect(() => { api.mapaCalor().then(setDados).catch((e) => setErro((e as Error).message)) }, [])
 
@@ -30,7 +35,8 @@ export default function MapaCalorPagina() {
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(m)
     camada.current = L.layerGroup().addTo(m)
     mapa.current = m
-    return () => { m.remove(); mapa.current = null }
+    const lista = circulos.current
+    return () => { m.remove(); mapa.current = null; lista.clear() }
   }, [])
 
   const valor = (contagens: Record<string, number>) =>
@@ -42,22 +48,25 @@ export default function MapaCalorPagina() {
 
   useEffect(() => {
     const grupo = camada.current
-    if (!grupo) return
-    grupo.clearLayers()
-    for (const a of visiveis) {
+    if (!grupo || !dados) return
+    for (const a of dados.microareas) {
+      let c = circulos.current.get(a.microarea)
+      if (!c) {
+        c = L.circle([a.lat, a.lng], { radius: 450, weight: 1 })
+        circulos.current.set(a.microarea, c)
+      }
+      if (ocultas.has(a.microarea)) {
+        grupo.removeLayer(c)
+        continue
+      }
       const v = valor(a.contagens)
       const i = v / maximo
-      L.circle([a.lat, a.lng], {
-        radius: 450 + 650 * i,
-        color: cor(i),
-        weight: 1,
-        fillColor: cor(i),
-        fillOpacity: v ? 0.3 + 0.4 * i : 0.35,
-      })
-        .bindTooltip(`<b>${a.microarea}</b><br>${v} registro(s) de ${nomeCategoria.toLowerCase()} · ${a.pessoas} pessoa(s) acompanhada(s)`)
-        .addTo(grupo)
+      c.setRadius(450 + 650 * i)
+      c.setStyle({ color: v ? cor(i) : '#94a3b8', fillColor: cor(i), fillOpacity: v ? 0.3 + 0.4 * i : 0.5 })
+      c.bindTooltip(`<b>${a.microarea}</b><br>${plural(v, 'pessoa', 'pessoas')} com ${nomeCategoria.toLowerCase()} · ${plural(a.pessoas, 'pessoa acompanhada', 'pessoas acompanhadas')}`)
+      grupo.addLayer(c)
     }
-  }, [visiveis, categoria, maximo, nomeCategoria])
+  }, [dados, ocultas, categoria, maximo, nomeCategoria])
 
   const alternar = (m: string) => setOcultas((o) => {
     const n = new Set(o)
