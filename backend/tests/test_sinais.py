@@ -131,3 +131,23 @@ def test_nao_esta_bem_e_nem_caiu():
     ficha = FichaIA(mobilidade="", sintomas=[], adesao_medicacao="", necessidade_relatada="", proximo_acompanhamento="", resumo="", campos_ausentes=[])
     alertas = detectar_sinais("Ela não está bem e nem caiu.", ficha, PACIENTES["p2"])
     assert not any("queda" in a.motivo for a in alertas)
+
+
+def _motivos(relato):
+    from ia import estruturar_local
+    from schemas import Paciente
+    p = Paciente(id="x", nome_ficticio="X", idade=60, grupo="geral", condicoes=[], microarea="Mangabeira")
+    return {a.motivo for a in detectar_sinais(relato, estruturar_local(relato), p)}
+
+
+def test_nem_nega_so_a_palavra_seguinte():
+    assert "relato de queda" in _motivos("Não comeu nem bebeu e caiu ontem.")
+
+
+def test_insulina_acabou_de_chegar_nao_e_falta():
+    assert "relato de dificuldade com medicação" not in _motivos("A insulina acabou de chegar.")
+
+
+def test_isolada_por_gripe_nao_e_sofrimento():
+    assert "relato de sofrimento emocional" not in _motivos("Paciente está isolada por causa da gripe.")
+    assert "relato de sofrimento emocional" in _motivos("Anda isolada, não sai de casa.")
