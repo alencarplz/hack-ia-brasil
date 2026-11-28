@@ -395,7 +395,8 @@ def test_codigo_que_esperou_audio_nao_pega_relato_de_texto(client, wa):
     assert "Envie o código de novo" in wa[-1][1]["text"]["body"]
 
 
-def test_simulador_pede_paciente_e_grava_visita(client):
+def test_simulador_pede_paciente_e_grava_visita(client, monkeypatch):
+    monkeypatch.delenv("WHATSAPP_TOKEN", raising=False)
     microarea = client.get("/pacientes").json()[0]["microarea"]
     r = client.post("/whatsapp/simular", json={"texto": "Visita tranquila, está bem.", "microarea": microarea}).json()
     assert r["pacientes"] and "visita_id" not in r
@@ -404,3 +405,15 @@ def test_simulador_pede_paciente_e_grava_visita(client):
     assert client.get(f"/visitas/{r['visita_id']}").json()["canal"] == "whatsapp"
     assert "Visita registrada" in r["respostas"][0]
     assert client.get("/whatsapp/status").json()["configurado"] is False
+
+
+def test_idade_de_familiar_nao_vai_para_o_paciente():
+    from ia import extrair_paciente
+    assert extrair_paciente("Visitei Dona Maria e o neto de 8 anos estava lá").idade is None
+    assert extrair_paciente("Visitei Dona Maria, 72 anos, e o neto de 8 anos").idade == 72
+
+
+def test_tunel_so_libera_o_webhook(client):
+    h = {"cf-connecting-ip": "1.2.3.4"}
+    assert client.post("/whatsapp/simular", json={"texto": "x", "microarea": "y"}, headers=h).status_code == 403
+    assert client.get("/whatsapp/status", headers=h).status_code == 403

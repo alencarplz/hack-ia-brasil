@@ -83,8 +83,8 @@ app.include_router(whatsapp_router)
 
 @app.middleware("http")
 async def tunel_so_webhook_sem_login(request: Request, call_next):
-    """Pelo túnel do cloudflared (cabeçalho Cf-Connecting-Ip) e sem USUARIOS, só o webhook do WhatsApp fica aberto."""
-    if "cf-connecting-ip" in request.headers and not login_obrigatorio() and not request.url.path.startswith("/whatsapp/"):
+    """Pelo túnel do cloudflared (cabeçalho Cf-Connecting-Ip) e sem USUARIOS, só o webhook do WhatsApp fica aberto (o simulador exige a rede local)."""
+    if "cf-connecting-ip" in request.headers and not login_obrigatorio() and request.url.path != "/whatsapp/webhook":
         return JSONResponse({"detail": "Acesso pelo túnel exige login (defina USUARIOS no .env)"}, status_code=403)
     return await call_next(request)
 
