@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, formatarData } from '../api'
-import { Avatar, BadgePrioridade, BadgeStatus, BadgeTarefa, EditarVisita, IconeMic, IndicadorCard, SeletorMunicipio } from '../components'
+import { Avatar, BadgePrioridade, BadgeStatus, BadgeTarefa, EditarVisita, IconeMic, IndicadorCard, SeletorMunicipio, BotaoTelaCheia, LerMais } from '../components'
 import { useMunicipio } from '../municipio'
 import type { Alerta, ContextoMunicipal, Paciente, Prioridade, Status, Tarefa, Usuario, ValidacaoInput, VisitaRegistro } from '../types'
 import { CAMPO_LABEL, PRIORIDADE_LABEL, STATUS_LABEL } from '../types'
@@ -115,7 +115,8 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
 
       <div className="grade">
         <div className="coluna">
-          <div className="painel">
+          <div className="painel" data-tela-cheia>
+            <BotaoTelaCheia />
             <div className="titulo-acao">
               <h2>Relato original do ACS</h2>
               {visita.status === 'pendente' && !editando && <button onClick={() => setEditando(true)}>Editar registro</button>}
@@ -149,25 +150,27 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
               <p className="sub">Relato digitado pelo ACS{visita.ficha_por ? ` · ficha preenchida por ${visita.ficha_por}` : ''}</p>
             )}
             {visita.origem_relato === 'audio_e_texto' && visita.audio?.transcricao && (
-              <p className="sub"><b>Transcrição do áudio:</b> {visita.audio.transcricao}</p>
+              <LerMais linhas={2}><p className="sub"><b>Transcrição do áudio:</b> {visita.audio.transcricao}</p></LerMais>
             )}
-            <p className="relato">{destacar(visita.relato_original, visita.alertas.map((a) => a.trecho))}</p>
+            <LerMais><p className="relato">{destacar(visita.relato_original, visita.alertas.map((a) => a.trecho))}</p></LerMais>
           </div>
 
-          <div className="painel">
+          <div className="painel" data-tela-cheia>
+            <BotaoTelaCheia />
             <h2>Ficha estruturada</h2>
             <dl className="ficha">
               {Object.entries(CAMPO_LABEL).map(([campo, label]) => (
                 <div key={campo}>
                   <dt>{label}</dt>
-                  <dd><Valor v={ficha[campo as keyof typeof ficha]} /></dd>
+                  <dd><LerMais linhas={3}><Valor v={ficha[campo as keyof typeof ficha]} /></LerMais></dd>
                 </div>
               ))}
             </dl>
-            <p className="resumo-ia"><strong>Resumo:</strong> {ficha.resumo}</p>
+            <LerMais linhas={3}><p className="resumo-ia"><strong>Resumo:</strong> {ficha.resumo}</p></LerMais>
           </div>
 
-          <div className="painel">
+          <div className="painel" data-tela-cheia>
+            <BotaoTelaCheia />
             <h2>Comparação de visitas</h2>
             {visita.comparacao ? (
               <>
@@ -200,7 +203,8 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
         </div>
 
         <div className="coluna">
-          <div className="painel">
+          <div className="painel" data-tela-cheia>
+            <BotaoTelaCheia />
             <h2>Por que este alerta?</h2>
             {visita.alertas.length === 0 && <p className="sub">Nenhum sinal de atenção identificado pelas regras.</p>}
             <ul className="alertas">
@@ -215,7 +219,8 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
             </ul>
           </div>
 
-          <div className="painel">
+          <div className="painel" data-tela-cheia>
+            <BotaoTelaCheia />
             <h2>O que os dados do município mostram</h2>
             <SeletorMunicipio valor={municipio} onChange={setMunicipio} />
             {erroContexto && <p className="erro">{erroContexto}</p>}
@@ -231,7 +236,8 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
             ) : !erroContexto && <p className="sub">Nenhum achado desta visita tem indicador ligado no município.</p>}
           </div>
 
-          <div className="painel validacao">
+          <div className="painel validacao" data-tela-cheia>
+            <BotaoTelaCheia />
             <h2>Validação profissional</h2>
             <p className="sub">A prioridade acima é só uma sugestão. Quem decide é a equipe.</p>
             <label>Revisor(a)

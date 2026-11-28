@@ -11,6 +11,7 @@ import { definirDono, eDoDono, limparDadosLocais, sincronizar, useFilaOffline } 
 import { IconeCasa } from './components'
 
 const CHAVE_SESSAO = 'copiloto:sessao'
+const CHAVE_MENU = 'copiloto:menu-fechado'
 
 function Login({ onEntrar }: { onEntrar: () => void }) {
   const [login, setLogin] = useState('')
@@ -74,9 +75,20 @@ export default function App() {
     return () => window.clearInterval(id)
   }, [sessao, bloqueado])
 
+  const [menuFechado, setMenuFechado] = useState(() => localStorage.getItem(CHAVE_MENU) === '1')
+  const alternarMenu = () => setMenuFechado((f) => {
+    localStorage.setItem(CHAVE_MENU, f ? '0' : '1')
+    return !f
+  })
+
   return (
-    <div className="app">
+    <div className={`app${menuFechado ? ' menu-fechado' : ''}`}>
       <aside className="lateral">
+        <button type="button" className="btn-menu" onClick={alternarMenu} aria-expanded={!menuFechado} aria-label={menuFechado ? 'Abrir menu' : 'Fechar menu'} title={menuFechado ? 'Abrir menu' : 'Fechar menu'}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            {menuFechado ? <path d="M4 6h16M4 12h16M4 18h16" /> : <path d="M15 6l-6 6 6 6" />}
+          </svg>
+        </button>
         <div className="marca">
           <span className="logo"><IconeCasa /></span>
           <div>

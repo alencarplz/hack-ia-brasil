@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, formatarData } from '../api'
-import { BadgePrioridade, IndicadorCard, SeletorMunicipio } from '../components'
+import { BadgePrioridade, IndicadorCard, SeletorMunicipio, BotaoTelaCheia } from '../components'
 import { useMunicipio } from '../municipio'
 import type { ItemBuscaAtiva, MicroareaRadar, ResumoObservatorio } from '../types'
 
@@ -36,6 +36,8 @@ export default function Territorio() {
       <p className="sub">O que se repete entre casas e quem ficou sem acompanhamento. São sinais para a equipe avaliar, não diagnósticos.</p>
       {erro && <p className="erro">{erro}</p>}
 
+      <div className="area-tela-cheia" data-tela-cheia>
+        <BotaoTelaCheia />
       <h2 className="titulo-secao">Radar da microárea (últimos 14 dias)</h2>
       <div className="radar">
         {radar.map((r) => (
@@ -66,6 +68,9 @@ export default function Territorio() {
         ))}
       </div>
 
+      </div>
+      <div className="area-tela-cheia" data-tela-cheia>
+        <BotaoTelaCheia />
       <h2 className="titulo-secao">
         {obs ? `${obs.municipio}/${obs.uf}` : 'Município'} nos dados oficiais × o que o ACS registrou na última visita de cada pessoa
       </h2>
@@ -89,6 +94,9 @@ export default function Territorio() {
         </>
       )}
 
+      </div>
+      <div className="area-tela-cheia" data-tela-cheia>
+        <BotaoTelaCheia />
       <h2 className="titulo-secao">Busca ativa</h2>
       <table className="fila">
         <thead>
@@ -107,6 +115,7 @@ export default function Territorio() {
           {busca.length === 0 && !erro && <tr><td colSpan={5} className="vazio">Ninguém pendente de busca ativa.</td></tr>}
         </tbody>
       </table>
+      </div>
     </section>
   )
 }

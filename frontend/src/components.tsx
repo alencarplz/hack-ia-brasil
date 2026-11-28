@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { api } from './api'
 import type { Estado, IndicadorMunicipal, Municipio, MunicipioEscolhido, Paciente, Prioridade, Status, StatusTarefa, VisitaRegistro } from './types'
 import { CAMPO_LABEL, PRIORIDADE_LABEL, STATUS_LABEL, TAREFA_LABEL } from './types'
@@ -180,6 +180,13 @@ export function RegistroFormal({ visita, paciente }: { visita: VisitaRegistro; p
     localStorage.setItem(CHAVE_SECOES, JSON.stringify([...n]))
     return n
   })
+  const [abertas, setAbertas] = useState<Set<string>>(new Set())
+  const abrir = (t: string) => setAbertas((o) => {
+    const n = new Set(o)
+    if (n.has(t)) n.delete(t)
+    else n.add(t)
+    return n
+  })
   const f = visita.ficha
   const valor = (v: string) => (v === NAO_INFORMADO ? <em className="ausente">Não informado no relato</em> : v)
   const cabecalho: [string, string][] = [
@@ -192,26 +199,31 @@ export function RegistroFormal({ visita, paciente }: { visita: VisitaRegistro; p
     ...(visita.audio?.transcrito_por ? [['Transcrição', visita.audio.transcrito_por] as [string, string]] : []),
     ['Ficha preenchida por', visita.ficha_por ?? 'ACS'],
   ]
-  const secoes: [string, ReactNode][] = [
-    ['1. Queixas e sintomas referidos', f.sintomas.length ? <ul>{f.sintomas.map((s) => <li key={s}>{s}</li>)}</ul> : valor(NAO_INFORMADO)],
-    ['2. Uso de medicação', valor(f.adesao_medicacao)],
-    ['3. Mobilidade', valor(f.mobilidade)],
-    ['4. Necessidades relatadas', valor(f.necessidade_relatada)],
-    ['5. Próximo acompanhamento', valor(f.proximo_acompanhamento)],
+  const previaAlertas = visita.alertas.length === 1 ? '1 sinal de atenção' : `${visita.alertas.length} sinais de atenção`
+  const secoes: [string, ReactNode, string][] = [
+    ['1. Queixas e sintomas referidos', f.sintomas.length ? <ul>{f.sintomas.map((s) => <li key={s}>{s}</li>)}</ul> : valor(NAO_INFORMADO), f.sintomas.join('; ') || NAO_INFORMADO],
+    ['2. Uso de medicação', valor(f.adesao_medicacao), f.adesao_medicacao || NAO_INFORMADO],
+    ['3. Mobilidade', valor(f.mobilidade), f.mobilidade || NAO_INFORMADO],
+    ['4. Necessidades relatadas', valor(f.necessidade_relatada), f.necessidade_relatada || NAO_INFORMADO],
+    ['5. Próximo acompanhamento', valor(f.proximo_acompanhamento), f.proximo_acompanhamento || NAO_INFORMADO],
     ['6. Sinais de atenção identificados', visita.alertas.length ? (
       <ul className="colhido-alertas">
         {visita.alertas.map((a, i) => <li key={i}><BadgePrioridade p={a.categoria} /> {a.motivo}{a.trecho ? <> — <q>{a.trecho}</q></> : null}</li>)}
       </ul>
-    ) : 'Nenhum sinal de atenção identificado pelas regras.'],
-    ['7. Prioridade sugerida', PRIORIDADE_TEXTO[visita.prioridade] ?? visita.prioridade],
-    ['8. Síntese', f.resumo],
-    ['9. Relato integral', <p className="relato-integral">{visita.relato_original}</p>],
+    ) : 'Nenhum sinal de atenção identificado pelas regras.', visita.alertas.length ? previaAlertas : 'Nenhum sinal'],
+    ['7. Prioridade sugerida', PRIORIDADE_TEXTO[visita.prioridade] ?? visita.prioridade, PRIORIDADE_TEXTO[visita.prioridade] ?? visita.prioridade],
+    ['8. Síntese', f.resumo, f.resumo],
+    ['9. Relato integral', <p className="relato-integral">{visita.relato_original}</p>, visita.relato_original],
   ]
+  const visiveis = secoes.filter(([t]) => !ocultas.has(t))
   return (
-    <article className="registro-formal">
+    <article className="registro-formal" data-tela-cheia>
       <header>
         <h2>Registro de visita domiciliar</h2>
-        <button className="nao-imprimir" onClick={() => window.print()}>Imprimir</button>
+        <span className="registro-acoes">
+          <button className="nao-imprimir" onClick={() => window.print()}>Imprimir</button>
+          <BotaoTelaCheia />
+        </span>
       </header>
       <dl className="registro-cabecalho">
         {cabecalho.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{v}</dd></div>)}
@@ -225,9 +237,23 @@ export function RegistroFormal({ visita, paciente }: { visita: VisitaRegistro; p
           </label>
         ))}
       </fieldset>
-      {secoes.filter(([t]) => !ocultas.has(t)).map(([t, c]) => (
-        <section key={t}><h3>{t}</h3><div>{c}</div></section>
-      ))}
+      <div className="secoes-acoes nao-imprimir">
+        <button type="button" onClick={() => setAbertas(new Set(visiveis.map(([t]) => t)))}>Abrir tudo</button>
+        <button type="button" onClick={() => setAbertas(new Set())}>Fechar tudo</button>
+      </div>
+      {visiveis.map(([t, c, previa]) => {
+        const aberta = abertas.has(t)
+        return (
+          <section key={t} className={`secao-registro${aberta ? ' aberta' : ''}`}>
+            <button type="button" className="secao-cab" aria-expanded={aberta} onClick={() => abrir(t)}>
+              <h3>{t}</h3>
+              {!aberta && <span className="previa">{previa}</span>}
+              <span className="ler-mais">{aberta ? 'Ler menos' : 'Ler mais'}</span>
+            </button>
+            <div className="secao-corpo" hidden={!aberta}>{c}</div>
+          </section>
+        )
+      })}
       <footer>
         Situação: {visita.status === 'pendente' ? 'aguardando validação da UBS' : visita.status}
         {visita.editada_em && ` · editado por ${visita.editada_por ?? 'ACS'} em ${new Date(visita.editada_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`}.
@@ -270,6 +296,51 @@ export function SeletorMunicipio({ valor, onChange }: { valor: MunicipioEscolhid
         </select>
       </label>
       {erro && <p className="erro">{erro}</p>}
+    </div>
+  )
+}
+
+export function BotaoTelaCheia() {
+  const ref = useRef<HTMLButtonElement>(null)
+  const [cheia, setCheia] = useState(false)
+  useEffect(() => {
+    const mudou = () => setCheia(!!document.fullscreenElement?.contains(ref.current))
+    document.addEventListener('fullscreenchange', mudou)
+    return () => document.removeEventListener('fullscreenchange', mudou)
+  }, [])
+  if (!document.fullscreenEnabled) return null
+  const alternar = () => {
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else void ref.current?.closest<HTMLElement>('[data-tela-cheia]')?.requestFullscreen()
+  }
+  const rotulo = cheia ? 'Sair da tela cheia' : 'Tela cheia'
+  return (
+    <button ref={ref} type="button" className="btn-tela-cheia nao-imprimir" onClick={alternar} aria-label={rotulo} title={rotulo}>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {cheia
+          ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+          : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}
+      </svg>
+    </button>
+  )
+}
+
+export function LerMais({ children, linhas = 4 }: { children: ReactNode; linhas?: number }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [aberto, setAberto] = useState(false)
+  const [corta, setCorta] = useState(false)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (el && !aberto) setCorta(el.scrollHeight > el.clientHeight + 1)
+  }, [children, aberto])
+  return (
+    <div className="ler-mais-bloco">
+      <div ref={ref} className={aberto ? undefined : 'recolhido'} style={{ '--linhas': linhas } as CSSProperties}>{children}</div>
+      {(corta || aberto) && (
+        <button type="button" className="ler-mais" aria-expanded={aberto} onClick={() => setAberto((a) => !a)}>
+          {aberto ? 'Ler menos' : 'Ler mais'}
+        </button>
+      )}
     </div>
   )
 }

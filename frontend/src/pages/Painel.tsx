@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
-import { Avatar, BadgePrioridade, BadgeStatus, tempoDesde } from '../components'
+import { Avatar, BadgePrioridade, BadgeStatus, tempoDesde, BotaoTelaCheia } from '../components'
 import type { Prioridade, Status, Usuario, VisitaFila } from '../types'
 import { PRIORIDADE_LABEL, STATUS_LABEL } from '../types'
 
@@ -45,7 +45,8 @@ export default function Painel({ usuario }: { usuario: Usuario | null }) {
 
       {erro && <p className="erro">Não foi possível carregar a fila: {erro}</p>}
 
-      <div className="painel lista-casos">
+      <div className="painel lista-casos" data-tela-cheia>
+        <BotaoTelaCheia />
         <div className="lista-topo">
           <h2>Casos para revisar</h2>
           <div className="filtros">
