@@ -219,10 +219,16 @@ def _pacientes_da_microarea(microarea: str) -> list[Paciente]:
 
 def _registrar(acs: AcsWhatsApp, paciente_id: str, lista: Optional[str] = None) -> None:
     relato = conversas.retirar(acs.numero, lista)
+    esperou = False
     limite = time.monotonic() + ESPERA_TRANSCRICAO_S
     while relato is None and conversas.transcrevendo(acs.numero) and time.monotonic() < limite:
+        esperou = True
         time.sleep(0.5)  # código digitado enquanto o áudio anterior ainda é transcrito
         relato = conversas.retirar(acs.numero, lista)
+    if esperou and isinstance(relato, dict) and "audio" not in relato:
+        conversas.devolver(acs.numero, relato)
+        enviar_texto(acs.numero, "Chegou outro relato antes do áudio terminar. Envie o código de novo para o relato certo.")
+        return
     if relato is None:
         enviar_texto(acs.numero, SEM_RELATO)
         return

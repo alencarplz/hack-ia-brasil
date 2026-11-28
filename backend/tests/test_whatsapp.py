@@ -363,7 +363,7 @@ def test_codigo_espera_transcricao_em_andamento(client, wa):
 
     def termina():
         t.sleep(0.3)
-        whatsapp.conversas.guardar(NUMERO, {"texto": "Relato sem nome, com febre."})
+        whatsapp.conversas.guardar(NUMERO, {"texto": "Relato sem nome, com febre.", "audio": {}})
         whatsapp.conversas.transcricao(NUMERO, iniciou=False)
 
     threading.Thread(target=termina).start()
@@ -376,3 +376,20 @@ def test_sem_doenca_nega_mas_sem_remedio_nao():
 
     assert extrair_paciente("Seu Zé, 70 anos, sem diabetes e sem hipertensão.").condicoes == []
     assert extrair_paciente("Seu Zé, 70 anos, está sem insulina.").condicoes == ["diabetes"]
+
+
+def test_codigo_que_esperou_audio_nao_pega_relato_de_texto(client, wa):
+    import threading
+    import time as t
+
+    whatsapp.conversas.transcricao(NUMERO, iniciou=True)
+
+    def termina():
+        t.sleep(0.3)
+        whatsapp.conversas.guardar(NUMERO, {"texto": "Relato digitado, com febre."})
+        whatsapp.conversas.transcricao(NUMERO, iniciou=False)
+
+    threading.Thread(target=termina).start()
+    _post(client, _texto("m1", "P4"))
+    assert client.get("/pacientes/p4/visitas").json() == [] or "febre" not in client.get("/pacientes/p4/visitas").json()[0]["relato_original"]
+    assert "Envie o código de novo" in wa[-1][1]["text"]["body"]
