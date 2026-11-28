@@ -109,3 +109,7 @@ def test_negacao_anterior_nao_apaga_padrao_negativo():
 def test_nao_e_grave_e_nao_esta_tossindo():
     assert "ACS relata caso grave/urgente" not in _alertas("Não é grave, só um resfriado.")
     assert "relato de tosse" not in _alertas("Não está tossindo.")
+
+
+def test_sangue_no_catarro():
+    assert "relato de tosse com sangue" in _alertas("Tem tosse e sangue no catarro.")
