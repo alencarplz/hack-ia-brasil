@@ -25,3 +25,8 @@ def test_anonimizar_cns_com_espacos():
 def test_anonimizar_endereco_preserva_queixa():
     texto = anonimizar("Mora na Rua das Flores 12 e tem tontura ao levantar.")
     assert "Flores" not in texto and "tontura ao levantar" in texto
+
+
+def test_anonimizar_endereco_numerico():
+    texto = anonimizar("Mora na Rua 25 de Março, 12, com febre.")
+    assert "Março" not in texto and "12" not in texto and "febre" in texto
