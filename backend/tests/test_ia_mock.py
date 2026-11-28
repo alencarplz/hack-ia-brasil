@@ -200,3 +200,8 @@ def test_nega_ter_material_e_peso_com_altura():
 def test_idade_da_filha_nao_vai_para_a_mae():
     from ia import extrair_paciente
     assert extrair_paciente("Visitei Dona Lúcia, mãe de menina de 12 anos, está bem").idade is None
+
+
+def test_idade_depois_de_mae_de_dois_filhos_e_da_paciente():
+    from ia import extrair_paciente
+    assert extrair_paciente("Visitei Dona Lúcia, mãe de dois filhos, 45 anos, está bem").idade == 45

@@ -554,7 +554,7 @@ def extrair_paciente(texto: str) -> DadosPaciente:
     nome = citados[0] if len({c[3] for c in citados}) == 1 else None
     perto_do_nome = re.split(r"[.!?;]", texto[nome[1]:])[0][:60] if nome else ""
     perto_do_nome = re.split(_FAMILIAR, perto_do_nome)[0]  # "Dona Maria e o neto de 8 anos": 8 é do neto
-    perto_do_nome = re.split(_RESPONSAVEL_DE, perto_do_nome)[0]  # "Dona Lúcia, mãe de menina de 12 anos"
+    perto_do_nome = re.sub(rf"{_RESPONSAVEL_DE}[^,;]*", "", perto_do_nome)  # "mãe de menina de 12 anos": 12 é da filha
     idade = next((
         int(m.group(2)) for m in re.finditer(r"(?i:\b(h[aá]|faz|desde|por|durante)\s+)?\b(\d{1,3})\s*anos\b", perto_do_nome)
         if not m.group(1) and int(m.group(2)) <= 120
