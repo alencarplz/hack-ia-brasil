@@ -1,0 +1,45 @@
+{
+  "pacientes": [
+    {"id": "p1", "nome_ficticio": "Dona Maria (fictícia)", "idade": 78, "grupo": "idoso_acamado", "condicoes": ["hipertensão", "acamada"], "microarea": "MA-03"},
+    {"id": "p2", "nome_ficticio": "Seu João (fictício)", "idade": 62, "grupo": "cronico", "condicoes": ["hipertensão", "diabetes tipo 2"], "microarea": "MA-01"},
+    {"id": "p3", "nome_ficticio": "Ana (fictícia)", "idade": 27, "grupo": "gestante", "condicoes": ["gestação 24 semanas"], "microarea": "MA-02"}
+  ],
+  "visitas": [
+    {
+      "id": "v-p1-1", "paciente_id": "p1", "data": "2026-11-14T09:30:00",
+      "relato_original": "Visitei a senhora acamada. Está bem, sem queixas. Família diz que está tomando os remédios certinho.",
+      "ficha": {"mobilidade": "acamada (relato)", "sintomas": [], "adesao_medicacao": "regular (relato da família)", "necessidade_relatada": "não informado", "proximo_acompanhamento": "não informado", "resumo": "Pessoa acamada sem queixas, medicação referida como regular. Pendente de revisão profissional.", "campos_ausentes": ["necessidade_relatada", "proximo_acompanhamento"]},
+      "alertas": [{"categoria": "acompanhamento", "motivo": "pessoa acamada", "trecho": "Visitei a senhora acamada.", "origem": "regra"}],
+      "prioridade": "acompanhamento", "comparacao": null, "status": "revisado",
+      "historico_revisao": [{"data": "2026-11-14T15:00:00", "revisor": "Enf. Carla (fictícia)", "status": "revisado", "prioridade_final": "acompanhamento", "conduta": "Manter visitas mensais.", "observacao": ""}]
+    },
+    {
+      "id": "v-p1-2", "paciente_id": "p1", "data": "2026-11-28T08:40:00",
+      "relato_original": "Visitei uma senhora acamada. Está com tontura desde ontem, disse que esqueceu alguns remédios e a família relata dificuldade para conseguir o curativo.",
+      "ficha": {"mobilidade": "acamada (relato)", "sintomas": ["tontura desde ontem"], "adesao_medicacao": "relato de esquecimento", "necessidade_relatada": "dificuldade de acesso a curativo", "proximo_acompanhamento": "não informado", "resumo": "Pessoa acamada com tontura desde ontem, relato de esquecimento de remédios e dificuldade para conseguir curativo. Pendente de revisão profissional.", "campos_ausentes": ["proximo_acompanhamento"]},
+      "alertas": [
+        {"categoria": "revisao_prioritaria", "motivo": "sinal de atenção relatado: tontura", "trecho": "Está com tontura desde ontem, disse que esqueceu alguns remédios e a família relata dificuldade para conseguir o curativo.", "origem": "regra"},
+        {"categoria": "atencao", "motivo": "relato de dificuldade com medicação", "trecho": "Está com tontura desde ontem, disse que esqueceu alguns remédios e a família relata dificuldade para conseguir o curativo.", "origem": "regra"},
+        {"categoria": "atencao", "motivo": "pessoa acamada + dificuldade com insumo", "trecho": "a família relata dificuldade para conseguir o curativo", "origem": "regra"},
+        {"categoria": "revisao_prioritaria", "motivo": "novo sintoma + mudança relatada na adesão", "trecho": "tontura desde ontem", "origem": "comparacao"}
+      ],
+      "prioridade": "revisao_prioritaria",
+      "comparacao": {"visita_anterior_id": "v-p1-1", "antes": {"sintomas": [], "adesao_medicacao": "regular (relato da família)", "mobilidade": "acamada (relato)", "necessidade_relatada": "não informado"}, "agora": {"sintomas": ["tontura desde ontem"], "adesao_medicacao": "relato de esquecimento", "mobilidade": "acamada (relato)", "necessidade_relatada": "dificuldade de acesso a curativo"}, "diferencas": ["Novo sintoma: tontura desde ontem", "Mudança na adesão: 'regular (relato da família)' -> 'relato de esquecimento'", "Nova necessidade: dificuldade de acesso a curativo"]},
+      "status": "pendente", "historico_revisao": []
+    },
+    {
+      "id": "v-p2-1", "paciente_id": "p2", "data": "2026-11-27T14:10:00",
+      "relato_original": "Seu João diz que a pressão está controlada, mas acabou o remédio da diabetes e não tinha no posto. Está sem tomar há 3 dias.",
+      "ficha": {"mobilidade": "não informado", "sintomas": [], "adesao_medicacao": "sem medicação para diabetes há 3 dias (falta no posto)", "necessidade_relatada": "acesso a medicamento para diabetes", "proximo_acompanhamento": "não informado", "resumo": "Relata pressão controlada, mas está sem o remédio da diabetes há 3 dias por falta no posto. Pendente de revisão profissional.", "campos_ausentes": ["mobilidade", "proximo_acompanhamento"]},
+      "alertas": [{"categoria": "atencao", "motivo": "relato de falta de medicação", "trecho": "Seu João diz que a pressão está controlada, mas acabou o remédio da diabetes e não tinha no posto.", "origem": "regra"}],
+      "prioridade": "atencao", "comparacao": null, "status": "pendente", "historico_revisao": []
+    },
+    {
+      "id": "v-p3-1", "paciente_id": "p3", "data": "2026-11-26T10:00:00",
+      "relato_original": "Visitei a Ana, gestante de 24 semanas. Está bem, pré-natal em dia, próxima consulta marcada para semana que vem.",
+      "ficha": {"mobilidade": "não informado", "sintomas": [], "adesao_medicacao": "não informado", "necessidade_relatada": "não informado", "proximo_acompanhamento": "consulta de pré-natal na próxima semana", "resumo": "Gestante de 24 semanas sem queixas, pré-natal em dia. Pendente de revisão profissional.", "campos_ausentes": ["mobilidade", "adesao_medicacao", "necessidade_relatada"]},
+      "alertas": [],
+      "prioridade": "acompanhamento", "comparacao": null, "status": "pendente", "historico_revisao": []
+    }
+  ]
+}
