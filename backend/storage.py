@@ -34,7 +34,9 @@ def load_db() -> dict:
         try:
             raw = fernet.decrypt(raw)
         except InvalidToken as e:
-            raise RuntimeError(f"{path} não pôde ser decifrado com DB_KEY") from e
+            if not raw.lstrip().startswith(b"{"):
+                raise RuntimeError(f"{path} não pôde ser decifrado com DB_KEY") from e
+            # banco gravado antes de DB_KEY existir; é cifrado na próxima gravação
     return json.loads(raw)
 
 

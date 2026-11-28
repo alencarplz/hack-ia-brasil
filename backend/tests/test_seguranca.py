@@ -70,3 +70,25 @@ def test_banco_criptografado(tmp_path, monkeypatch):
     storage.save_db(db)
     assert b"Maria" not in (tmp_path / "db.json").read_bytes()
     assert storage.load_db() == db
+
+
+def test_revisao_correcoes_anonimizacao():
+    from ia import anonimizar
+
+    assert anonimizar("Dona Maria\nCaiu ontem") == "[NOME REMOVIDO]\nCaiu ontem"
+    assert "7" not in anonimizar("mora na rua 7, 30")
+    assert anonimizar("mora na av. 12 desde março") == "mora na [ENDEREÇO REMOVIDO] desde março"
+
+
+def test_db_key_ativada_depois_le_banco_em_texto(tmp_path, monkeypatch):
+    from cryptography.fernet import Fernet
+
+    import storage
+
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "db.json"))
+    monkeypatch.delenv("DB_KEY", raising=False)
+    storage.save_db({"pacientes": [], "visitas": [{"id": "x"}]})
+    monkeypatch.setenv("DB_KEY", Fernet.generate_key().decode())
+    assert storage.load_db()["visitas"] == [{"id": "x"}]
+    storage.save_db(storage.load_db())
+    assert not (tmp_path / "db.json").read_bytes().startswith(b"{")
