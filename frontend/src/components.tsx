@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { api } from './api'
-import type { DecisaoSugerida, Estado, IndicadorMunicipal, Municipio, MunicipioEscolhido, Paciente, Prioridade, Status, StatusTarefa, VisitaRegistro } from './types'
+import type { Alerta, DecisaoSugerida, Estado, IndicadorMunicipal, Municipio, MunicipioEscolhido, Paciente, Prioridade, Status, StatusTarefa, VisitaRegistro } from './types'
 import { CAMPO_LABEL, PRIORIDADE_LABEL, STATUS_LABEL, TAREFA_LABEL } from './types'
 
 export function BadgePrioridade({ p }: { p: Prioridade }) {
@@ -427,6 +427,7 @@ const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, 
 
 type Explicacao = { chave: RegExp; porque: string; verificar: string }
 const EXPLICACOES: Explicacao[] = [
+  { chave: /gestante com sinal/, porque: 'Na gestação, dor de cabeça forte, inchaço, sangramento, perda de líquido ou o bebê mexer menos podem indicar complicação e pedem avaliação rápida da equipe.', verificar: 'Pressão, idade gestacional, data do último pré-natal, sangramento ou perda de líquido.' },
   { chave: /febre|graus/, porque: 'Febre indica que o corpo está reagindo a algo. Com manchas na pele, dor atrás dos olhos ou nas juntas, a equipe costuma considerar dengue, zika ou chikungunya.', verificar: 'Temperatura, há quantos dias, se bebe líquidos, outros casos na casa ou na rua.' },
   { chave: /dor de cabeca/, porque: 'Em gestantes ou pessoas com pressão alta, dor de cabeça forte merece avaliação rápida da equipe.', verificar: 'Pressão arterial, visão turva, inchaço, há quanto tempo dói.' },
   { chave: /inchac|incha/, porque: 'Inchaço nas pernas pode acompanhar pressão alta, problemas de circulação ou, na gestação, um sinal que a equipe precisa olhar.', verificar: 'Pressão arterial, se piora ao fim do dia, falta de ar.' },
@@ -445,50 +446,108 @@ const EXPLICACOES: Explicacao[] = [
   { chave: /\bdor/, porque: 'Dor atrapalha o sono e a mobilidade. Quando persiste, pode levar ao uso de remédio por conta própria.', verificar: 'Onde dói, há quanto tempo, de 0 a 10, o que já tomou.' },
 ]
 
-function trechoDoSintoma(sintoma: string, relato: string): string {
-  const palavras = semAcento(sintoma).replace(/\(.*\)/, '').match(/[a-z]{4,}/g) ?? []
-  const frases = relato.split(/(?<=[.!?;])\s+/)
-  return frases.find((f) => palavras.some((p) => semAcento(f).includes(p))) ?? ''
+const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+const RADICAIS_IGNORADOS = new Set(['rela', 'sina', 'aten', 'nece', 'soci', 'pess', 'difi', 'come'])
+const radicais = (t: string) => (semAcento(t).replace(/\(.*\)/, '').match(/[a-z]{3,}/g) ?? []).map((w) => w.slice(0, 4)).filter((w) => !RADICAIS_IGNORADOS.has(w))
+const DESDE = /(?<![\p{L}])(desde (?:ontem|hoje|anteontem|[^\s,.;]+(?: (?!e\b|mas\b|com\b)[^\s,.;]+)?)|h[aá](?: mais de)? \d+ [^\s,.;]+|h[aá](?: mais de)? (?!muito\b)[^\s,.;]+ (?:dias?|semanas?|m[eê]s(?:es)?|anos?)|faz \S+ (?:dias?|semanas?|m[eê]s(?:es)?|anos?)|anteontem|ontem|hoje|semana passada)/iu
+
+/** Frase do relato que menciona o texto e, dentro dela, só a parte ("dor forte desde ontem", "inchaço nas pernas") que fala dele. */
+function trechoDe(texto: string, relato: string): { frase: string; parte: string } {
+  const r = radicais(texto)
+  const cita = (f: string) => r.some((p) => semAcento(f).includes(p))
+  const frase = relato.split(/(?<=[.!?;])\s+/).find(cita) ?? ''
+  const parte = frase.split(/,|;| e (?=\p{L})| mas /u).find(cita)?.trim() ?? frase
+  return { frase, parte }
+}
+
+function analisar(texto: string, relato: string) {
+  const { frase, parte } = trechoDe(texto, relato)
+  const desde = (texto.match(DESDE) ?? parte.match(DESDE))?.[0]
+  const base = semAcento(`${texto} ${parte}`)
+  const intensidade = /forte|muit|intens|insuport|nao consegue/.test(base) ? 'Forte' : /leve|pouc|as vezes/.test(base) ? 'Leve' : 'Não informada'
+  const exp = EXPLICACOES.find((e) => e.chave.test(semAcento(texto))) ?? EXPLICACOES.find((e) => e.chave.test(base))
+  return { frase, parte, desde: desde ? maiuscula(desde) : 'Não informado', intensidade, exp }
+}
+
+/** Cartão comum de "Por que este alerta?" e do "Relatório dos sintomas". */
+function CartaoExplicado({ titulo, prioridade, dados, porque, dica, verificar, trecho, rodape }: {
+  titulo: string
+  prioridade?: Prioridade
+  dados: [string, string][]
+  porque?: string
+  dica?: string
+  verificar?: string
+  trecho?: string
+  rodape?: string
+}) {
+  return (
+    <li className={`sintoma-card${prioridade ? ` p-${prioridade}` : ''}`}>
+      <div className="sintoma-cabeca">
+        <strong>{maiuscula(titulo)}</strong>
+        {prioridade && <BadgePrioridade p={prioridade} />}
+      </div>
+      <dl className="sintoma-dados">
+        {dados.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+      </dl>
+      {porque && <p className="sintoma-porque"><strong>Por que merece atenção:</strong> {porque}</p>}
+      {dica && <p className="sintoma-porque">{dica}</p>}
+      {(verificar || trecho || rodape) && (
+        <details className="sintoma-mais">
+          <summary>Ver detalhes</summary>
+          {verificar && <p><strong>O que a equipe pode verificar:</strong> {verificar}</p>}
+          {trecho && <p className="sintoma-trecho">“{trecho}”</p>}
+          {rodape && <p className="sub">{rodape}</p>}
+        </details>
+      )}
+    </li>
+  )
+}
+
+const ORIGEM_ALERTA: Record<Alerta['origem'], string> = { regra: 'Regra fixa', comparacao: 'Comparação com a visita anterior', social: 'Necessidade social' }
+
+export function CartaoAlerta({ alerta, relato }: { alerta: Alerta; relato: string }) {
+  const { desde, exp } = analisar(alerta.motivo, alerta.trecho || relato)
+  return (
+    <CartaoExplicado
+      titulo={alerta.motivo}
+      prioridade={alerta.categoria}
+      dados={[['Origem', ORIGEM_ALERTA[alerta.origem] ?? alerta.origem], ['Desde quando', desde]]}
+      porque={exp?.porque}
+      dica={alerta.origem === 'social' ? 'Sugestão: a equipe pode avaliar acionar o CRAS / assistência social.' : undefined}
+      verificar={exp?.verificar}
+      trecho={alerta.trecho ?? undefined}
+    />
+  )
 }
 
 export function RelatorioSintomas({ visita }: { visita: VisitaRegistro }) {
   const sintomas = visita.ficha.sintomas
   if (!sintomas.length) return null
-  const itens = sintomas.map((s) => {
-    const trecho = trechoDoSintoma(s, visita.relato_original)
-    const base = semAcento(`${s} ${trecho}`)
-    const desde = `${s} ${trecho}`.match(/(?<![\p{L}])(desde(?: [^\s,.;]+){1,2}|h[aá](?: mais de)? [^\s,.;]+ [^\s,.;]+|faz [^\s,.;]+ [^\s,.;]+|anteontem|ontem|hoje|semana passada)/iu)?.[0]
-    const intensidade = /forte|muit|intens|insuport|nao consegue/.test(base) ? 'Forte' : /leve|pouc|as vezes/.test(base) ? 'Leve' : 'Não informada'
-    const alerta = visita.alertas.find((a) => a.trecho && trecho && (trecho.includes(a.trecho) || a.trecho.includes(trecho)))
-    const exp = EXPLICACOES.find((e) => e.chave.test(semAcento(s))) ?? EXPLICACOES.find((e) => e.chave.test(base))
-    return { s, trecho, desde, intensidade, alerta, exp }
-  })
   return (
     <div className="relatorio-sintomas">
       <div className="relatorio-topo">
         <h2>Relatório dos sintomas</h2>
         <span className="sub">{sintomas.length} {sintomas.length === 1 ? 'sintoma relatado' : 'sintomas relatados'}</span>
       </div>
-      <ul>
-        {itens.map(({ s, trecho, desde, intensidade, alerta, exp }) => (
-          <li key={s} className={`sintoma-card${alerta ? ` p-${alerta.categoria}` : ''}`}>
-            <div className="sintoma-cabeca">
-              <strong>{(([t]) => t.charAt(0).toUpperCase() + t.slice(1))([s.replace(/\s*\(.*\)$/, '')])}</strong>
-              {alerta && <BadgePrioridade p={alerta.categoria} />}
-            </div>
-            <dl className="sintoma-dados">
-              <div><dt>Desde quando</dt><dd>{desde ? desde.charAt(0).toUpperCase() + desde.slice(1) : 'Não informado'}</dd></div>
-              <div><dt>Intensidade</dt><dd>{intensidade}</dd></div>
-            </dl>
-            {exp && <p className="sintoma-porque"><strong>Por que merece atenção:</strong> {exp.porque}</p>}
-            <details className="sintoma-mais">
-              <summary>Ver detalhes</summary>
-              {exp && <p><strong>O que a equipe pode verificar:</strong> {exp.verificar}</p>}
-              {trecho && <p className="sintoma-trecho">“{trecho}”</p>}
-              {alerta && <p className="sub">Regra acionada: {alerta.motivo}.</p>}
-            </details>
-          </li>
-        ))}
+      <ul className="lista-explicada">
+        {sintomas.map((s) => {
+          const { frase, parte, desde, intensidade, exp } = analisar(s, visita.relato_original)
+          const r = radicais(s)
+          const alerta = visita.alertas.find((a) => a.trecho && frase && (frase.includes(a.trecho) || a.trecho.includes(frase))
+            && radicais(a.motivo).some((p) => semAcento(parte).includes(p)) && r.length > 0)
+          return (
+            <CartaoExplicado
+              key={s}
+              titulo={s.replace(/\s*\(.*\)$/, '')}
+              prioridade={alerta?.categoria}
+              dados={[['Desde quando', desde], ['Intensidade', intensidade]]}
+              porque={exp?.porque}
+              verificar={exp?.verificar}
+              trecho={frase || undefined}
+              rodape={alerta ? `Regra acionada: ${alerta.motivo}.` : undefined}
+            />
+          )
+        })}
       </ul>
       <p className="aviso-ia">Explicações gerais para apoiar a equipe. A IA sugere, a equipe valida. Não é diagnóstico.</p>
     </div>

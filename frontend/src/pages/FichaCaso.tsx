@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, formatarData } from '../api'
-import { Avatar, BadgePrioridade, BadgeStatus, BadgeTarefa, DecisoesSugeridas, EditarVisita, IconeMic, IndicadorCard, SeletorMunicipio, LerMais, ListaResumida, RelatorioSintomas } from '../components'
+import { Avatar, BadgePrioridade, BadgeStatus, BadgeTarefa, CartaoAlerta, DecisoesSugeridas, EditarVisita, IconeMic, IndicadorCard, SeletorMunicipio, LerMais, ListaResumida, RelatorioSintomas } from '../components'
 import { useMunicipio } from '../municipio'
-import type { Alerta, ContextoMunicipal, Paciente, Prioridade, Status, Tarefa, Usuario, ValidacaoInput, VisitaRegistro } from '../types'
+import type { ContextoMunicipal, Paciente, Prioridade, Status, Tarefa, Usuario, ValidacaoInput, VisitaRegistro } from '../types'
 import { CAMPO_LABEL, PRIORIDADE_LABEL, STATUS_LABEL } from '../types'
 
 function destacar(texto: string, trechos: string[]): ReactNode {
@@ -20,12 +20,6 @@ const duracao = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60
 function Valor({ v }: { v: unknown }) {
   const texto = Array.isArray(v) ? (v.length ? v.join(', ') : 'não informado') : String(v ?? 'não informado')
   return texto === 'não informado' ? <em className="ausente">não informado</em> : <>{texto}</>
-}
-
-const ORIGEM_LABEL: Record<Alerta['origem'], string> = {
-  regra: 'regra',
-  comparacao: 'comparação com visita anterior',
-  social: 'necessidade social',
 }
 
 export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
@@ -221,14 +215,9 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
           <div className="painel">
             <h2>Por que este alerta?</h2>
             {visita.alertas.length === 0 && <p className="sub">Nenhum sinal de atenção identificado pelas regras.</p>}
-            <ListaResumida className="alertas" max={3} itens={visita.alertas} item={(a, i) => (
-                <li key={i} className={`alerta p-${a.categoria}`}>
-                  <div><BadgePrioridade p={a.categoria} /> <span className="origem">{ORIGEM_LABEL[a.origem]}</span></div>
-                  <strong>{a.motivo}</strong>
-                  {a.origem === 'social' && <span className="dica-social">Sugestão: a equipe pode avaliar acionar o CRAS / assistência social.</span>}
-                  <LerMais linhas={2}><blockquote>“{a.trecho}”</blockquote></LerMais>
-                </li>
-              )} />
+            <ListaResumida className="lista-explicada" max={3} itens={visita.alertas} item={(a, i) => (
+              <CartaoAlerta key={i} alerta={a} relato={visita.relato_original} />
+            )} />
           </div>
 
           <div className="painel">
