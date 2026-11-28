@@ -228,7 +228,7 @@ export default function Registrar() {
       <div className="paciente-card">
         {pacienteSel && <Avatar nome={pacienteSel.nome_ficticio} />}
         <label>
-          Paciente (fictício)
+          Paciente
           <select value={pacienteId} onChange={(e) => setPacienteId(e.target.value)}>
             {pacientes.map((p) => (
               <option key={p.id} value={p.id}>{p.nome_ficticio} · {p.idade} anos · {p.microarea}</option>
