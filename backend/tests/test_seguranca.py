@@ -5,19 +5,6 @@ import main
 import seguranca
 
 
-@pytest.fixture
-def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("DB_PATH", str(tmp_path / "db.json"))
-    monkeypatch.setenv("IA_MOCK", "1")
-    monkeypatch.setenv("COOKIE_SECURE", "0")
-    monkeypatch.setenv("AUDITORIA_PATH", str(tmp_path / "acessos.jsonl"))
-    monkeypatch.delenv("USUARIOS", raising=False)
-    seguranca.sessoes._dados.clear()
-    main.app.dependency_overrides[seguranca.limite_visitas] = lambda: None
-    yield TestClient(main.app)
-    main.app.dependency_overrides.clear()
-
-
 def test_modo_demo_aberto(client):
     assert client.get("/fila-ubs").status_code == 200
 

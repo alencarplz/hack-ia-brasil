@@ -9,6 +9,9 @@ REGRAS: list[dict] = [
     {"categoria": "revisao_prioritaria", "motivo": "relato de falta de ar", "padroes": [r"falta de ar", r"cansaco forte", r"dificuldade (para|de) respirar"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de sangramento", "padroes": [r"sangr"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de febre alta", "padroes": [r"febre alta"]},
+    {"categoria": "atencao", "motivo": "relato de febre", "padroes": [r"\bfebre\b"]},
+    {"categoria": "atencao", "motivo": "relato de diarreia/vômito", "padroes": [r"diarreia", r"vomit"]},
+    {"categoria": "atencao", "motivo": "relato de manchas na pele", "padroes": [r"\bmanchas? (vermelhas? )?(na pele|no corpo|pelo corpo)", r"\bmanchas vermelhas\b"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de confusão/desorientação", "padroes": [r"confus", r"desorientad"]},
     {"categoria": "atencao", "motivo": "relato de dificuldade com medicação", "padroes": [r"esque(ceu|cendo|ce)", r"parou de tomar", r"nao (esta|ta) tomando", r"sem tomar", r"acabou o remedio", r"sem (o |a )?(medicacao|remedio)", r"nao tinha no posto"]},
     {"categoria": "atencao", "motivo": "necessidade de insumo/curativo", "padroes": [r"curativo", r"ferida", r"insumo", r"fralda"]},
@@ -19,8 +22,17 @@ REGRAS: list[dict] = [
     {"categoria": "acompanhamento", "motivo": "pessoa mora sozinha", "padroes": [r"mora (so|sozinh)", r"vive sozinh"]},
 ]
 
+# Determinantes sociais: não são clínicos; sugerem que a equipe avalie acionar a rede (CRAS/assistência social).
+REGRAS_SOCIAIS: list[dict] = [
+    {"motivo": "necessidade social: insegurança alimentar", "padroes": [r"falta(ndo)? (de )?comida", r"sem comida", r"passando fome", r"nao tem (o )?que comer", r"\bfome\b"]},
+    {"motivo": "necessidade social: cuidador sem apoio", "padroes": [r"cuida sozinh", r"sem ninguem (para|pra) ajudar", r"cuidador(a)?\b.{0,20}cansad", r"sobrecarregad"]},
+    {"motivo": "necessidade social: dificuldade de transporte", "padroes": [r"(sem|nao tem) dinheiro (para|pra) (o |a )?(onibus|passagem|transporte)", r"sem transporte", r"nao tem como ir"]},
+    {"motivo": "necessidade social: condição de moradia", "padroes": [r"sem agua", r"sem luz", r"casa (alagou|alagada)", r"despej"]},
+]
+
 NEGACAO = re.compile(r"\b(nega|negou|negando|sem|nao (tem|teve|sente|sentiu|apresenta|relata))\b[^,;]{0,30}$")
 NEGACAO_NECESSIDADE = re.compile(r"\b(nega|negou|negando|nao (precisa|precisou|necessita|relata|relatou))\b[^,;]{0,30}$|\bnao $")
+NEGACAO_SOCIAL = re.compile(r"\b(nega|negou|nao)( \w+){0,2}\s*$")
 MOTIVOS_NECESSIDADE = {"relato de dificuldade com medicação", "necessidade de insumo/curativo", "dificuldade de acesso ao serviço"}
 
 SINAIS_GESTANTE = [r"dor de cabeca forte", r"inchac", r"perda de liquido", r"sangr", r"nao sente o bebe mexer"]
@@ -59,6 +71,11 @@ def detectar_sinais(relato: str, ficha: FichaIA, paciente: Paciente) -> list[Ale
         trecho = _primeiro_trecho(frases, regra["padroes"], negacao)
         if trecho:
             alertas.append(Alerta(categoria=regra["categoria"], motivo=regra["motivo"], trecho=trecho, origem="regra"))
+
+    for regra in REGRAS_SOCIAIS:
+        trecho = _primeiro_trecho(frases, regra["padroes"], NEGACAO_SOCIAL)
+        if trecho:
+            alertas.append(Alerta(categoria="atencao", motivo=regra["motivo"], trecho=trecho, origem="social"))
 
     motivos = {a.motivo for a in alertas}
     if paciente.grupo == "gestante":

@@ -5,6 +5,7 @@ import type { Sessao } from './types'
 import Painel from './pages/Painel'
 import Registrar from './pages/Registrar'
 import FichaCaso from './pages/FichaCaso'
+import Territorio from './pages/Territorio'
 
 function Login({ onEntrar }: { onEntrar: () => void }) {
   const [login, setLogin] = useState('')
@@ -57,6 +58,7 @@ export default function App() {
         {!bloqueado && (
           <nav>
             <NavLink to="/" end>Painel UBS</NavLink>
+            <NavLink to="/territorio">Território</NavLink>
             <NavLink to="/registrar">Registrar visita</NavLink>
           </nav>
         )}
@@ -77,6 +79,7 @@ export default function App() {
         ) : (
           <Routes>
             <Route path="/" element={<Painel />} />
+            <Route path="/territorio" element={<Territorio />} />
             <Route path="/registrar" element={<Registrar />} />
             <Route path="/visitas/:id" element={<FichaCaso usuario={sessao.usuario} />} />
           </Routes>

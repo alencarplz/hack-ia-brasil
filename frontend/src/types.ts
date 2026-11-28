@@ -24,7 +24,7 @@ export interface Alerta {
   categoria: Prioridade
   motivo: string
   trecho: string
-  origem: 'regra' | 'comparacao'
+  origem: 'regra' | 'comparacao' | 'social'
 }
 
 export interface Comparacao {
@@ -66,6 +66,57 @@ export interface ValidacaoInput {
   prioridade_final: Prioridade
   conduta: string
   observacao: string
+  tarefas_acs?: string[]
+}
+
+export type StatusTarefa = 'aberta' | 'feita' | 'nao_feita'
+
+export interface Tarefa {
+  id: string
+  paciente_id: string
+  visita_id: string
+  descricao: string
+  criada_em: string
+  criada_por: string
+  status: StatusTarefa
+  concluida_em: string | null
+  concluida_por: string | null
+  observacao: string
+}
+
+export const TAREFA_LABEL: Record<StatusTarefa, string> = {
+  aberta: 'Aberta',
+  feita: 'Feita',
+  nao_feita: 'Não feita',
+}
+
+export interface SinalColetivo {
+  motivo: string
+  casas: number
+  pacientes: string[]
+  desde: string
+  ate: string
+}
+
+export interface MicroareaRadar {
+  microarea: string
+  pacientes: number
+  visitas_janela: number
+  prioritarios: number
+  pendentes: number
+  motivos: Record<string, number>
+  sinais_coletivos: SinalColetivo[]
+}
+
+export interface ItemBuscaAtiva {
+  paciente_id: string
+  nome_ficticio: string
+  microarea: string
+  grupo: string
+  dias_sem_visita: number | null
+  ultima_visita_id: string | null
+  gravidade: Prioridade
+  motivos: string[]
 }
 
 export const PRIORIDADE_LABEL: Record<Prioridade, string> = {

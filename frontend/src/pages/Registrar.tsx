@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api } from '../api'
-import type { Paciente } from '../types'
+import { api, formatarData } from '../api'
+import type { Paciente, Tarefa } from '../types'
 
 const MAX_SEGUNDOS = 60
 
@@ -14,6 +14,8 @@ export default function Registrar() {
   const [segundos, setSegundos] = useState(0)
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState('')
+  const [tarefas, setTarefas] = useState<Tarefa[]>([])
+  const [obs, setObs] = useState<Record<string, string>>({})
   const recorder = useRef<MediaRecorder | null>(null)
   const timer = useRef<number | undefined>(undefined)
   const navigate = useNavigate()
@@ -28,6 +30,26 @@ export default function Registrar() {
       if (recorder.current?.state === 'recording') recorder.current.stop()
     }
   }, [])
+
+  useEffect(() => {
+    setTarefas([])
+    if (!pacienteId) return
+    let atual = true
+    api.tarefas(pacienteId)
+      .then((ts) => atual && setTarefas(ts.filter((t) => t.status !== 'feita')))
+      .catch(() => {})
+    return () => { atual = false }
+  }, [pacienteId])
+
+  const concluir = async (t: Tarefa, status: 'feita' | 'nao_feita') => {
+    try {
+      const nova = await api.concluirTarefa(t.id, status, obs[t.id] ?? '')
+      setObs(({ [t.id]: _, ...resto }) => resto)
+      setTarefas((ts) => (status === 'feita' ? ts.filter((x) => x.id !== t.id) : ts.map((x) => (x.id === t.id ? nova : x))))
+    } catch (e) {
+      setErro((e as Error).message)
+    }
+  }
 
   const parar = () => {
     recorder.current?.stop()
@@ -93,6 +115,28 @@ export default function Registrar() {
           ))}
         </select>
       </label>
+
+      {tarefas.length > 0 && (
+        <div className="pedidos-ubs">
+          <h2>Pedidos da UBS para esta visita</h2>
+          <ul className="tarefas">
+            {tarefas.map((t) => (
+              <li key={t.id}>
+                <strong>{t.descricao}</strong>
+                <div className="sub">
+                  {t.criada_por}, {formatarData(t.criada_em)}
+                  {t.status === 'nao_feita' && ` · não foi possível${t.observacao ? `: ${t.observacao}` : ''}`}
+                </div>
+                <div className="tarefa-acoes">
+                  <input placeholder="Observação (opcional)" value={obs[t.id] ?? ''} onChange={(e) => setObs({ ...obs, [t.id]: e.target.value })} />
+                  <button className="btn-feita" onClick={() => concluir(t, 'feita')}>Feito</button>
+                  {t.status === 'aberta' && <button className="btn-nao-feita" onClick={() => concluir(t, 'nao_feita')}>Não foi possível</button>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="gravador">
         {!gravando ? (
