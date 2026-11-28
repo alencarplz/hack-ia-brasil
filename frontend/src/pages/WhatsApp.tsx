@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
-import type { Paciente, RespostaWhatsApp } from '../types'
+import type { Paciente, Prioridade, RespostaWhatsApp } from '../types'
+import { BadgePrioridade } from '../components'
 
-type Mensagem = { de: 'acs' | 'bot'; texto: string; pacientes?: RespostaWhatsApp['pacientes']; visitaId?: string }
+type Mensagem = { de: 'acs' | 'bot'; texto: string; pacientes?: RespostaWhatsApp['pacientes']; visitaId?: string; prioridade?: Prioridade }
 
 const AJUDA = 'Olá! Envie o relato da visita. Em seguida eu pergunto de qual paciente é. Para desistir, envie cancelar.'
 const hora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
@@ -33,7 +34,7 @@ export default function WhatsApp() {
     try {
       const r = await api.simularWhatsApp({ texto: relato, microarea, paciente_id })
       setPendente(r.pacientes?.length ? relato : '')
-      r.respostas.forEach((t, i) => falar({ de: 'bot', texto: t, pacientes: i === r.respostas.length - 1 ? r.pacientes : undefined, visitaId: r.visita_id }))
+      r.respostas.forEach((t, i) => falar({ de: 'bot', texto: t, pacientes: i === r.respostas.length - 1 ? r.pacientes : undefined, visitaId: r.visita_id, prioridade: r.prioridade }))
     } catch (e) {
       falar({ de: 'bot', texto: `Não consegui registrar agora (${(e as Error).message}). Tente de novo.` })
     } finally {
@@ -92,10 +93,17 @@ export default function WhatsApp() {
                     ))}
                   </ul>
                 )}
-                {m.visitaId && <Link to={`/visitas/${m.visitaId}`} className="bolha-link">Ver a ficha na UBS →</Link>}
-                <time>{m.hora}</time>
+                {m.visitaId && (
+                  <Link to={`/visitas/${m.visitaId}`} className="cartao-chegou">
+                    <span className="chegou-check" aria-hidden>✓</span>
+                    <span><strong>Chegou na fila da UBS</strong><small>Abrir a ficha →</small></span>
+                    {m.prioridade && <BadgePrioridade p={m.prioridade} />}
+                  </Link>
+                )}
+                <time>{m.hora}{m.de === 'acs' && <span className={`tique ${enviando && i === mensagens.length - 1 ? '' : 'lido'}`} aria-label={enviando && i === mensagens.length - 1 ? 'enviada' : 'lida'}>{enviando && i === mensagens.length - 1 ? '✓' : '✓✓'}</span>}</time>
               </div>
             ))}
+            {enviando && <div className="bolha bot digitando" aria-label="digitando"><i /><i /><i /></div>}
             <div ref={fim} />
           </div>
           <form className="telefone-entrada" onSubmit={aoEnviar}>
@@ -108,9 +116,19 @@ export default function WhatsApp() {
           <div className="painel">
             <h2>Microárea do ACS</h2>
             <p className="sub">No WhatsApp real, a microárea vem do número cadastrado do ACS.</p>
-            <select value={microarea} onChange={(e) => setMicroarea(e.target.value)} aria-label="Microárea">
-              {microareas.map((m) => <option key={m}>{m}</option>)}
-            </select>
+            <div className="chips" role="radiogroup" aria-label="Microárea">
+              {microareas.map((m) => (
+                <button key={m} type="button" role="radio" aria-checked={m === microarea} className={`chip ${m === microarea ? 'ativo' : ''}`} onClick={() => setMicroarea(m)}>{m}</button>
+              ))}
+            </div>
+          </div>
+          <div className="painel">
+            <h2>Experimente</h2>
+            <div className="chips">
+              {['Visitei Dona Maria, 72 anos. Pressão 16 por 10, esqueceu o remédio da pressão.', 'Paciente caiu ontem no banheiro, está com dor no quadril e não consegue andar.', 'Família passando fome, falta dinheiro para o ônibus até a UBS.'].map((t) => (
+                <button key={t} type="button" className="chip exemplo" onClick={() => setTexto(t)}>{t}</button>
+              ))}
+            </div>
           </div>
           <div className="painel">
             <h2>Como funciona</h2>

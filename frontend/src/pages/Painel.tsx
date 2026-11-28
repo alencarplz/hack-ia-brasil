@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
-import { Avatar, BadgePrioridade, BadgeStatus, tempoDesde } from '../components'
+import { Avatar, BadgePrioridade, BadgeStatus, Contador, tempoDesde } from '../components'
 import type { Prioridade, Status, Usuario, VisitaFila } from '../types'
 import { PRIORIDADE_LABEL, STATUS_LABEL } from '../types'
 
@@ -11,18 +11,43 @@ export default function Painel({ usuario }: { usuario: Usuario | null }) {
   const [prioridade, setPrioridade] = useState<Prioridade | ''>('')
   const [status, setStatus] = useState<Status | ''>('')
   const [erro, setErro] = useState('')
+  const [carregado, setCarregado] = useState(false)
+  const [novas, setNovas] = useState<string[]>([])
+  const [aviso, setAviso] = useState<VisitaFila | null>(null)
+  const conhecidas = useRef<Set<string> | null>(null)
+  const [rodada, setRodada] = useState(0)
   const navigate = useNavigate()
 
   useEffect(() => {
-    api.fila({}).then(setTodos).catch((e) => setErro(e.message))
+    const buscar = () => api.fila({}).then((vs) => {
+      const antes = conhecidas.current
+      const chegaram = antes ? vs.filter((v) => !antes.has(v.id)) : []
+      conhecidas.current = new Set(vs.map((v) => v.id))
+      setTodos(vs)
+      if (chegaram.length) {
+        setNovas(chegaram.map((v) => v.id))
+        setAviso(chegaram[0])
+        setRodada((r) => r + 1)
+      }
+    }).catch((e) => setErro(e.message))
+    buscar()
+    const id = setInterval(buscar, 10000)
+    return () => clearInterval(id)
   }, [])
 
   useEffect(() => {
-    api.fila({ prioridade, status }).then(setFila).catch((e) => setErro(e.message))
-  }, [prioridade, status])
+    if (!aviso) return
+    const id = setTimeout(() => setAviso(null), 6000)
+    return () => clearTimeout(id)
+  }, [aviso])
+
+  useEffect(() => {
+    api.fila({ prioridade, status }).then((vs) => { setFila(vs); setCarregado(true) }).catch((e) => setErro(e.message))
+  }, [prioridade, status, rodada])
 
   const pendentes = todos.filter((v) => v.status === 'pendente')
   const prioritarios = pendentes.filter((v) => v.prioridade === 'revisao_prioritaria').length
+  const viaWhats = todos.filter((v) => v.canal === 'whatsapp').length
   const destaque = pendentes.find((v) => v.prioridade !== 'acompanhamento')
   const primeiroNome = usuario?.nome.replace(/^(enf|dr|dra)\.?\s+/i, '').split(' ')[0]
   const hoje = new Date().toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -43,11 +68,27 @@ export default function Painel({ usuario }: { usuario: Usuario | null }) {
         </div>
       </div>
 
-      <div className="resumo">
-        <div className="card-resumo"><span>{todos.length}</span>Visitas na fila</div>
-        <div className="card-resumo"><span>{pendentes.length}</span>Aguardando revisão</div>
-        <div className="card-resumo risco"><span>{prioritarios}</span>Revisão prioritária</div>
+      <div className="hero-painel">
+        <div className="hero-texto">
+          <span className="ao-vivo"><i aria-hidden />Ao vivo</span>
+          <h2>Fila da UBS</h2>
+          <p>Visitas do app e do WhatsApp chegam aqui, já ordenadas por prioridade.</p>
+        </div>
+        <div className="hero-numeros">
+          <div><Contador valor={todos.length} /><small>Visitas na fila</small></div>
+          <div><Contador valor={pendentes.length} /><small>Aguardando revisão</small></div>
+          <div className="risco"><Contador valor={prioritarios} /><small>Revisão prioritária</small></div>
+          <div className="whats"><Contador valor={viaWhats} /><small>Pelo WhatsApp</small></div>
+        </div>
       </div>
+
+      {aviso && (
+        <button className="toast-visita" role="status" onClick={() => navigate(`/visitas/${aviso.id}`)}>
+          <span className="toast-ponto" aria-hidden />
+          <span><strong>Nova visita na fila</strong>{aviso.nome_ficticio}{aviso.canal === 'whatsapp' ? ' · pelo WhatsApp' : ''}</span>
+          <BadgePrioridade p={aviso.prioridade} />
+        </button>
+      )}
 
       {erro && <p className="erro">Não foi possível carregar a fila: {erro}</p>}
 
@@ -70,8 +111,11 @@ export default function Painel({ usuario }: { usuario: Usuario | null }) {
           </div>
         </div>
         <ul className="casos">
-          {fila.map((v) => (
-            <li key={v.id} className={`caso p-${v.prioridade}`} onClick={() => navigate(`/visitas/${v.id}`)}>
+          {!carregado && [0, 1, 2, 3].map((i) => (
+            <li key={`esq-${i}`} className="caso esqueleto" aria-hidden><span className="esq-avatar" /><span className="esq-linhas"><i /><i /></span></li>
+          ))}
+          {fila.map((v, i) => (
+            <li key={v.id} className={`caso p-${v.prioridade}${novas.includes(v.id) ? ' nova' : ''}`} style={{ '--i': Math.min(i, 10) } as React.CSSProperties} onClick={() => navigate(`/visitas/${v.id}`)}>
               <Avatar nome={v.nome_ficticio} p={v.prioridade} />
               <div className="caso-info">
                 <div className="caso-nome">
@@ -87,7 +131,7 @@ export default function Painel({ usuario }: { usuario: Usuario | null }) {
               <button className="btn-escuro">Ver detalhes →</button>
             </li>
           ))}
-          {fila.length === 0 && !erro && <li className="vazio">Nenhum caso com esses filtros.</li>}
+          {carregado && fila.length === 0 && !erro && <li className="vazio">Nenhum caso com esses filtros.</li>}
         </ul>
       </div>
 

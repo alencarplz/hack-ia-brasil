@@ -440,4 +440,5 @@ def simular_conversa(body: SimulacaoWhatsApp, usuario: Optional[Usuario] = Depen
         "respostas": [f"{prefixo} {paciente.id.upper()}. Visita registrada (#{visita.id.removeprefix('v-')}). "
                       "A equipe da UBS vai revisar. Você já pode apagar esta conversa."],
         "visita_id": visita.id,
+        "prioridade": visita.prioridade,
     }

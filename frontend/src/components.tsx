@@ -382,3 +382,25 @@ export function ListaResumida<T>({ itens, max = 2, className, item, mais = 'Ver 
     </>
   )
 }
+
+const reduzMovimento = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+export function Contador({ valor }: { valor: number }) {
+  const [mostrado, setMostrado] = useState(reduzMovimento() ? valor : 0)
+  const atual = useRef(mostrado)
+  useEffect(() => {
+    if (reduzMovimento()) { atual.current = valor; setMostrado(valor); return }
+    const inicio = atual.current
+    const t0 = performance.now()
+    let id = 0
+    const passo = (t: number) => {
+      const k = Math.min(1, (t - t0) / 700)
+      atual.current = Math.round(inicio + (valor - inicio) * (1 - Math.pow(1 - k, 3)))
+      setMostrado(atual.current)
+      if (k < 1) id = requestAnimationFrame(passo)
+    }
+    id = requestAnimationFrame(passo)
+    return () => cancelAnimationFrame(id)
+  }, [valor])
+  return <span className="contador-num">{mostrado}</span>
+}

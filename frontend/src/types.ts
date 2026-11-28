@@ -286,4 +286,5 @@ export interface RespostaWhatsApp {
   respostas: string[]
   pacientes?: { id: string; titulo: string; descricao: string }[]
   visita_id?: string
+  prioridade?: Prioridade
 }
