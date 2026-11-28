@@ -173,6 +173,18 @@ export const MICROAREAS = [
   'Alto do Mateus',
   'Oitizeiro',
   'Jaguaribe',
+  'Manaíra',
+  'Tambaú',
+  'Bessa',
+  'Altiplano',
+  'Castelo Branco',
+  'Água Fria',
+  'Ernesto Geisel',
+  'Gramame',
+  'Centro',
+  'Roger',
+  'Bairro das Indústrias',
+  'Costa e Silva',
 ] as const
 
 export interface VisitaEdicao {

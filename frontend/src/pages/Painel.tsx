@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
-import { Avatar, BadgePrioridade, BadgeStatus, Contador, tempoDesde } from '../components'
+import { Avatar, BadgePrioridade, BadgeStatus, Contador, Logo, tempoDesde } from '../components'
 import type { Prioridade, Status, Usuario, VisitaFila } from '../types'
 import { PRIORIDADE_LABEL, STATUS_LABEL } from '../types'
+
+const GRUPOS: { p: Prioridade; titulo: string; dica: string }[] = [
+  { p: 'revisao_prioritaria', titulo: 'Revisão prioritária', dica: 'Olhar hoje' },
+  { p: 'atencao', titulo: 'Atenção', dica: 'Olhar nesta semana' },
+  { p: 'acompanhamento', titulo: 'Acompanhamento', dica: 'Rotina' },
+]
 
 export default function Painel({ usuario }: { usuario: Usuario | null }) {
   const [todos, setTodos] = useState<VisitaFila[]>([])
@@ -17,6 +23,8 @@ export default function Painel({ usuario }: { usuario: Usuario | null }) {
   const conhecidas = useRef<Set<string> | null>(null)
   const [rodada, setRodada] = useState(0)
   const navigate = useNavigate()
+  const [microareas, setMicroareas] = useState<Record<string, string>>({})
+  useEffect(() => { api.pacientes().then((ps) => setMicroareas(Object.fromEntries(ps.map((p) => [p.id, p.microarea])))).catch(() => {}) }, [])
 
   useEffect(() => {
     const buscar = () => api.fila({}).then((vs) => {
@@ -110,29 +118,56 @@ export default function Painel({ usuario }: { usuario: Usuario | null }) {
             </select>
           </div>
         </div>
-        <ul className="casos">
-          {!carregado && [0, 1, 2, 3].map((i) => (
-            <li key={`esq-${i}`} className="caso esqueleto" aria-hidden><span className="esq-avatar" /><span className="esq-linhas"><i /><i /></span></li>
-          ))}
-          {fila.map((v, i) => (
-            <li key={v.id} className={`caso p-${v.prioridade}${novas.includes(v.id) ? ' nova' : ''}`} style={{ '--i': Math.min(i, 10) } as React.CSSProperties} onClick={() => navigate(`/visitas/${v.id}`)}>
-              <Avatar nome={v.nome_ficticio} p={v.prioridade} />
-              <div className="caso-info">
-                <div className="caso-nome">
-                  <strong>{v.nome_ficticio}</strong>
-                  <BadgePrioridade p={v.prioridade} />
-                  {v.status !== 'pendente' && <BadgeStatus s={v.status} />}
-                  {v.audio && <span className="tag-audio">Áudio</span>}
-                  {v.canal === 'whatsapp' && <span className="tag-audio tag-whats">WhatsApp</span>}
-                </div>
-                <span className="sub">{v.alertas.slice(0, 2).map((a) => a.motivo).join(' • ') || 'Sem sinais de atenção'}</span>
-              </div>
-              <span className="sub quando">{tempoDesde(v.data)}</span>
-              <button className="btn-escuro">Ver detalhes →</button>
-            </li>
-          ))}
-          {carregado && fila.length === 0 && !erro && <li className="vazio">Nenhum caso com esses filtros.</li>}
-        </ul>
+        {!carregado && (
+          <div className="grade-casos" aria-hidden>
+            {[0, 1, 2].map((i) => <div key={i} className="cartao-caso esqueleto"><span className="esq-avatar" /><span className="esq-linhas"><i /><i /></span></div>)}
+          </div>
+        )}
+        {carregado && GRUPOS.map(({ p, titulo, dica }) => {
+          const doGrupo = fila.filter((v) => v.prioridade === p)
+          if (!doGrupo.length) return null
+          return (
+            <div key={p} className={`grupo-casos g-${p}`}>
+              <h3><span className="grupo-ponto" aria-hidden />{titulo} <span className="grupo-n">{doGrupo.length}</span><small>{dica}</small></h3>
+              <ul className="grade-casos">
+                {doGrupo.map((v, i) => (
+                  <li key={v.id} className={`cartao-caso p-${v.prioridade}${novas.includes(v.id) ? ' nova' : ''}`} style={{ '--i': Math.min(i, 10) } as React.CSSProperties}>
+                    <button type="button" className="cartao-caso-btn" onClick={() => navigate(`/visitas/${v.id}`)}>
+                      <span className="cartao-caso-topo">
+                        <Avatar nome={v.nome_ficticio} p={v.prioridade} />
+                        <span className="cartao-caso-nome">
+                          <strong>{v.nome_ficticio}</strong>
+                          <small>{microareas[v.paciente_id] ?? ''}{microareas[v.paciente_id] ? ' · ' : ''}{tempoDesde(v.data)}</small>
+                        </span>
+                      </span>
+                      <span className="cartao-caso-sinais">
+                        {v.alertas.length ? v.alertas.slice(0, 2).map((a) => <span key={a.motivo} className="chip-sinal">{a.motivo}</span>) : <span className="sub">Sem sinais de atenção</span>}
+                        {v.alertas.length > 2 && <span className="chip-sinal mais">+{v.alertas.length - 2}</span>}
+                      </span>
+                      <span className="cartao-caso-rodape">
+                        <span className="cartao-tags">
+                          <BadgePrioridade p={v.prioridade} />
+                          {v.status !== 'pendente' && <BadgeStatus s={v.status} />}
+                          {v.audio && <span className="tag-audio">Áudio</span>}
+                          {v.canal === 'whatsapp' && <span className="tag-audio tag-whats">WhatsApp</span>}
+                        </span>
+                        <span className="cartao-ver">Ver detalhes →</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )
+        })}
+        {carregado && fila.length === 0 && !erro && (
+          <div className="vazio-fila">
+            <Logo size={44} />
+            <strong>{todos.length ? 'Nenhum caso com esses filtros.' : 'A fila está vazia.'}</strong>
+            <span className="sub">{todos.length ? 'Troque os filtros para ver outros casos.' : 'As visitas do app e do WhatsApp aparecem aqui assim que chegam.'}</span>
+            {!todos.length && <button className="btn-primario compacto" onClick={() => navigate('/registrar')}>+ Registrar visita</button>}
+          </div>
+        )}
       </div>
 
       {destaque && (

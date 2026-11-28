@@ -404,3 +404,93 @@ export function Contador({ valor }: { valor: number }) {
   }, [valor])
   return <span className="contador-num">{mostrado}</span>
 }
+
+export function Logo({ size = 40 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden className="logo-svg">
+      <defs>
+        <linearGradient id="logo-grad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#3b6cff" />
+          <stop offset="1" stopColor="#16b380" />
+        </linearGradient>
+      </defs>
+      <rect width="40" height="40" rx="11" fill="url(#logo-grad)" />
+      <path d="M9 19.5 20 10l11 9.5V30a1.5 1.5 0 0 1-1.5 1.5h-19A1.5 1.5 0 0 1 9 30z" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinejoin="round" />
+      <path d="M17 31.5V22.5h6v9" fill="#fff" fillOpacity=".25" stroke="#fff" strokeWidth="2.2" strokeLinejoin="round" />
+      <path d="M23 22.5 27 24v9" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinejoin="round" />
+      <circle cx="21.6" cy="27.2" r="1" fill="#fff" />
+    </svg>
+  )
+}
+
+const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+type Explicacao = { chave: RegExp; porque: string; verificar: string }
+const EXPLICACOES: Explicacao[] = [
+  { chave: /febre|graus/, porque: 'Febre indica que o corpo está reagindo a algo. Com manchas na pele, dor atrás dos olhos ou nas juntas, a equipe costuma considerar dengue, zika ou chikungunya.', verificar: 'Temperatura, há quantos dias, se bebe líquidos, outros casos na casa ou na rua.' },
+  { chave: /dor de cabeca/, porque: 'Em gestantes ou pessoas com pressão alta, dor de cabeça forte merece avaliação rápida da equipe.', verificar: 'Pressão arterial, visão turva, inchaço, há quanto tempo dói.' },
+  { chave: /inchac|incha/, porque: 'Inchaço nas pernas pode acompanhar pressão alta, problemas de circulação ou, na gestação, um sinal que a equipe precisa olhar.', verificar: 'Pressão arterial, se piora ao fim do dia, falta de ar.' },
+  { chave: /tosse/, porque: 'Tosse que dura mais de 3 semanas está na lista de sinais que a equipe investiga, inclusive para tuberculose.', verificar: 'Há quanto tempo, catarro ou sangue, febre à tarde, suor à noite, perda de peso.' },
+  { chave: /falta de ar|respir/, porque: 'Falta de ar pode indicar problema no coração ou no pulmão e costuma pedir avaliação no mesmo dia.', verificar: 'Se acontece em repouso, se piora deitado, lábios arroxeados.' },
+  { chave: /dor no peito|peito/, porque: 'Dor no peito ao esforço é um sinal que a equipe trata como prioridade.', verificar: 'Quando começou, se irradia para o braço ou a mandíbula, suor frio.' },
+  { chave: /queda|caiu|tombo/, porque: 'Em idosos, uma queda pode causar fraturas e costuma se repetir. Medo de cair também reduz a mobilidade.', verificar: 'Dor ao andar, local da queda, tapetes e iluminação, remédios que dão tontura.' },
+  { chave: /tontura|desmai/, porque: 'Tontura ou desmaio aumentam o risco de queda e podem ter relação com pressão ou glicemia.', verificar: 'Pressão arterial, glicemia, se toma remédio para pressão.' },
+  { chave: /ferida|curativo/, porque: 'Ferida que não cicatriza, sobretudo em diabéticos ou acamados, pode infeccionar.', verificar: 'Tamanho, secreção, cheiro, vermelhidão, material de curativo em casa.' },
+  { chave: /manchas/, porque: 'Manchas vermelhas pelo corpo, com febre, podem ser sinal de arbovirose ou de doença exantemática.', verificar: 'Se coçam, onde começaram, vacinação em dia, febre.' },
+  { chave: /confus|desorient/, porque: 'Confusão nova em idoso pode ter várias causas, como infecção, desidratação ou remédios.', verificar: 'Desde quando, se está comendo e bebendo, se mudou algum remédio.' },
+  { chave: /visao|sede/, porque: 'Visão embaçada e muita sede podem acompanhar glicemia alta.', verificar: 'Glicemia, uso da insulina ou dos comprimidos, quantas vezes urina.' },
+  { chave: /bebe|mexe/, porque: 'Na gestação, o bebê mexer menos é um sinal que a equipe precisa avaliar no mesmo dia.', verificar: 'Desde quando, idade gestacional, sangramento ou perda de líquido.' },
+  { chave: /trist|chor|ansied|desanim/, porque: 'Tristeza que dura semanas atrapalha o autocuidado e pode precisar de apoio da equipe de saúde mental.', verificar: 'Há quanto tempo, sono, apetite, se tem com quem contar.' },
+  { chave: /dor atras dos olhos/, porque: 'Dor atrás dos olhos, sobretudo com febre e manchas, é um dos sinais que a equipe associa a dengue.', verificar: 'Febre, manchas, sangramento de gengiva ou nariz, se bebe líquidos.' },
+  { chave: /\bdor/, porque: 'Dor atrapalha o sono e a mobilidade. Quando persiste, pode levar ao uso de remédio por conta própria.', verificar: 'Onde dói, há quanto tempo, de 0 a 10, o que já tomou.' },
+]
+
+function trechoDoSintoma(sintoma: string, relato: string): string {
+  const palavras = semAcento(sintoma).replace(/\(.*\)/, '').match(/[a-z]{4,}/g) ?? []
+  const frases = relato.split(/(?<=[.!?;])\s+/)
+  return frases.find((f) => palavras.some((p) => semAcento(f).includes(p))) ?? ''
+}
+
+export function RelatorioSintomas({ visita }: { visita: VisitaRegistro }) {
+  const sintomas = visita.ficha.sintomas
+  if (!sintomas.length) return null
+  const itens = sintomas.map((s) => {
+    const trecho = trechoDoSintoma(s, visita.relato_original)
+    const base = semAcento(`${s} ${trecho}`)
+    const desde = `${s} ${trecho}`.match(/(?<![\p{L}])(desde(?: [^\s,.;]+){1,2}|h[aá](?: mais de)? [^\s,.;]+ [^\s,.;]+|faz [^\s,.;]+ [^\s,.;]+|anteontem|ontem|hoje|semana passada)/iu)?.[0]
+    const intensidade = /forte|muit|intens|insuport|nao consegue/.test(base) ? 'Forte' : /leve|pouc|as vezes/.test(base) ? 'Leve' : 'Não informada'
+    const alerta = visita.alertas.find((a) => a.trecho && trecho && (trecho.includes(a.trecho) || a.trecho.includes(trecho)))
+    const exp = EXPLICACOES.find((e) => e.chave.test(semAcento(s))) ?? EXPLICACOES.find((e) => e.chave.test(base))
+    return { s, trecho, desde, intensidade, alerta, exp }
+  })
+  return (
+    <div className="relatorio-sintomas">
+      <div className="relatorio-topo">
+        <h2>Relatório dos sintomas</h2>
+        <span className="sub">{sintomas.length} {sintomas.length === 1 ? 'sintoma relatado' : 'sintomas relatados'}</span>
+      </div>
+      <ul>
+        {itens.map(({ s, trecho, desde, intensidade, alerta, exp }) => (
+          <li key={s} className={`sintoma-card${alerta ? ` p-${alerta.categoria}` : ''}`}>
+            <div className="sintoma-cabeca">
+              <strong>{(([t]) => t.charAt(0).toUpperCase() + t.slice(1))([s.replace(/\s*\(.*\)$/, '')])}</strong>
+              {alerta && <BadgePrioridade p={alerta.categoria} />}
+            </div>
+            <dl className="sintoma-dados">
+              <div><dt>Desde quando</dt><dd>{desde ? desde.charAt(0).toUpperCase() + desde.slice(1) : 'Não informado'}</dd></div>
+              <div><dt>Intensidade</dt><dd>{intensidade}</dd></div>
+            </dl>
+            {exp && <p className="sintoma-porque"><strong>Por que merece atenção:</strong> {exp.porque}</p>}
+            <details className="sintoma-mais">
+              <summary>Ver detalhes</summary>
+              {exp && <p><strong>O que a equipe pode verificar:</strong> {exp.verificar}</p>}
+              {trecho && <p className="sintoma-trecho">“{trecho}”</p>}
+              {alerta && <p className="sub">Regra acionada: {alerta.motivo}.</p>}
+            </details>
+          </li>
+        ))}
+      </ul>
+      <p className="aviso-ia">Explicações gerais para apoiar a equipe. A IA sugere, a equipe valida. Não é diagnóstico.</p>
+    </div>
+  )
+}

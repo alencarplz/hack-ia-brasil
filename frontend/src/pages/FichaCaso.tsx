@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, formatarData } from '../api'
-import { Avatar, BadgePrioridade, BadgeStatus, BadgeTarefa, DecisoesSugeridas, EditarVisita, IconeMic, IndicadorCard, SeletorMunicipio, LerMais, ListaResumida } from '../components'
+import { Avatar, BadgePrioridade, BadgeStatus, BadgeTarefa, DecisoesSugeridas, EditarVisita, IconeMic, IndicadorCard, SeletorMunicipio, LerMais, ListaResumida, RelatorioSintomas } from '../components'
 import { useMunicipio } from '../municipio'
 import type { Alerta, ContextoMunicipal, Paciente, Prioridade, Status, Tarefa, Usuario, ValidacaoInput, VisitaRegistro } from '../types'
 import { CAMPO_LABEL, PRIORIDADE_LABEL, STATUS_LABEL } from '../types'
@@ -173,6 +173,8 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
             </dl>
             <LerMais linhas={3}><p className="resumo-ia"><strong>Resumo:</strong> {ficha.resumo}</p></LerMais>
           </div>
+
+          {ficha.sintomas.length > 0 && <div className="painel"><RelatorioSintomas visita={visita} /></div>}
 
           <div className="painel">
             <DecisoesSugeridas

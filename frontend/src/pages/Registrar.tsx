@@ -4,7 +4,7 @@ import { api, formatarData } from '../api'
 import { CACHE_PACIENTES, descartar, donoAtual, eDoDono, enviarVisita, falhaTemporaria, guardar, novoIdLocal, sincronizar, useFilaOffline, type EnvioPendente } from '../filaOffline'
 import type { Paciente, PacienteNovo, Tarefa, VisitaRegistro } from '../types'
 import { MICROAREAS } from '../types'
-import { Avatar, BadgePrioridade, DecisoesSugeridas, EditarVisita, IconeMic, RegistroFormal } from '../components'
+import { Avatar, BadgePrioridade, DecisoesSugeridas, EditarVisita, IconeMic, RegistroFormal, RelatorioSintomas } from '../components'
 
 const MAX_SEGUNDOS = 60
 const MAX_ARQUIVO_MB = 10
@@ -295,6 +295,7 @@ export default function Registrar() {
           ) : (
             <>
               <RegistroFormal visita={resultado} paciente={pacientes.find((p) => p.id === resultado.paciente_id)} />
+              <RelatorioSintomas visita={resultado} />
               <DecisoesSugeridas decisoes={resultado.decisoes_sugeridas ?? []} />
               <p className="sub">Confira e corrija antes da UBS revisar.</p>
               <div className="editar-acoes">

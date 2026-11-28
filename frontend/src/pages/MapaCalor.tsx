@@ -22,6 +22,7 @@ export default function MapaCalorPagina() {
   const [erro, setErro] = useState('')
   const [categoria, setCategoria] = useState(TODAS)
   const [ocultas, setOcultas] = useState<Set<string>>(new Set())
+  const [busca, setBusca] = useState('')
   const elemento = useRef<HTMLDivElement>(null)
   const mapa = useRef<L.Map | null>(null)
   const camada = useRef<L.LayerGroup | null>(null)
@@ -95,8 +96,9 @@ export default function MapaCalorPagina() {
           </select>
         </label>
         <fieldset className="caixas">
-          <legend>Bairros no mapa</legend>
-          {dados?.microareas.map((a) => (
+          <legend>Bairros no mapa ({(dados?.microareas.length ?? 0) - ocultas.size} de {dados?.microareas.length ?? 0})</legend>
+          <input type="search" className="busca-bairro" placeholder="Buscar bairro" aria-label="Buscar bairro" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          {dados?.microareas.filter((a) => a.microarea.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(busca.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())).map((a) => (
             <label key={a.microarea} className="caixa">
               <input type="checkbox" checked={!ocultas.has(a.microarea)} onChange={() => alternar(a.microarea)} />
               {a.microarea}

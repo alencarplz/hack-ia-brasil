@@ -1,150 +1,138 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
-import type { Paciente, Prioridade, RespostaWhatsApp } from '../types'
-import { BadgePrioridade } from '../components'
+import type { Paciente, Prioridade, Status, VisitaFila } from '../types'
+import { PRIORIDADE_LABEL, STATUS_LABEL } from '../types'
+import { Avatar, BadgePrioridade, BadgeStatus, Contador, tempoDesde } from '../components'
 
-type Mensagem = { de: 'acs' | 'bot'; texto: string; pacientes?: RespostaWhatsApp['pacientes']; visitaId?: string; prioridade?: Prioridade }
+type StatusMeta = { configurado: boolean; token_valido: boolean; acs_autorizados: number }
 
-const AJUDA = 'Olá! Envie o relato da visita. Em seguida eu pergunto de qual paciente é. Para desistir, envie cancelar.'
-const hora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 export default function WhatsApp() {
+  const [visitas, setVisitas] = useState<VisitaFila[]>([])
   const [pacientes, setPacientes] = useState<Paciente[]>([])
+  const [meta, setMeta] = useState<StatusMeta | null>(null)
+  const [carregado, setCarregado] = useState(false)
+  const [erro, setErro] = useState('')
   const [microarea, setMicroarea] = useState('')
-  const [status, setStatus] = useState<{ configurado: boolean; token_valido: boolean; acs_autorizados: number } | null>(null)
-  const [mensagens, setMensagens] = useState<(Mensagem & { hora: string })[]>([{ de: 'bot', texto: AJUDA, hora: hora() }])
-  const [texto, setTexto] = useState('')
-  const [pendente, setPendente] = useState('')
-  const [enviando, setEnviando] = useState(false)
-  const fim = useRef<HTMLDivElement>(null)
+  const [prioridade, setPrioridade] = useState<Prioridade | ''>('')
+  const [status, setStatus] = useState<Status | ''>('')
+  const [busca, setBusca] = useState('')
+  const navigate = useNavigate()
 
   useEffect(() => {
-    api.pacientes().then((ps) => { setPacientes(ps); setMicroarea((m) => m || ps[0]?.microarea || '') }).catch(() => {})
-    api.whatsappStatus().then(setStatus).catch(() => {})
+    api.pacientes().then(setPacientes).catch(() => {})
+    api.whatsappStatus().then(setMeta).catch(() => {})
+    const buscar = () => api.fila({}).then((vs) => { setVisitas(vs.filter((v) => v.canal === 'whatsapp')); setCarregado(true) }).catch((e) => setErro(e.message))
+    buscar()
+    const id = setInterval(buscar, 10000)
+    return () => clearInterval(id)
   }, [])
-  useEffect(() => { fim.current?.scrollIntoView({ block: 'end' }) }, [mensagens])
 
-  const ultimaLista = mensagens.map((m) => !!m.pacientes?.length).lastIndexOf(true)
-  const microareas = [...new Set(pacientes.map((p) => p.microarea))].sort()
-  const falar = (m: Mensagem) => setMensagens((ms) => [...ms, { ...m, hora: hora() }])
+  const areaDe = useMemo(() => Object.fromEntries(pacientes.map((p) => [p.id, p.microarea])), [pacientes])
+  const microareas = useMemo(() => [...new Set(visitas.map((v) => areaDe[v.paciente_id]).filter(Boolean))].sort(), [visitas, areaDe])
+  const hoje = new Date().toISOString().slice(0, 10)
+  const filtradas = visitas
+    .filter((v) => (!microarea || areaDe[v.paciente_id] === microarea) && (!prioridade || v.prioridade === prioridade) && (!status || v.status === status))
+    .filter((v) => !busca || semAcento(`${v.nome_ficticio} ${v.relato_original}`).includes(semAcento(busca)))
+    .sort((a, b) => b.data.localeCompare(a.data))
+  const filtrando = !!(microarea || prioridade || status || busca)
 
-  const enviar = async (relato: string, paciente_id?: string) => {
-    setEnviando(true)
-    try {
-      const r = await api.simularWhatsApp({ texto: relato, microarea, paciente_id })
-      setPendente(r.pacientes?.length ? relato : '')
-      r.respostas.forEach((t, i) => falar({ de: 'bot', texto: t, pacientes: i === r.respostas.length - 1 ? r.pacientes : undefined, visitaId: r.visita_id, prioridade: r.prioridade }))
-    } catch (e) {
-      falar({ de: 'bot', texto: `Não consegui registrar agora (${(e as Error).message}). Tente de novo.` })
-    } finally {
-      setEnviando(false)
-    }
-  }
-
-  const aoEnviar = (e: React.FormEvent) => {
-    e.preventDefault()
-    const t = texto.trim()
-    if (!t || enviando) return
-    setTexto('')
-    falar({ de: 'acs', texto: t })
-    if (/^cancelar$/i.test(t)) {
-      setPendente('')
-      falar({ de: 'bot', texto: pendente ? 'Relato descartado.' : 'Não há relato aguardando.' })
-      return
-    }
-    enviar(t)
-  }
-
-  const escolher = (id: string, titulo: string) => {
-    if (!pendente || enviando) return
-    falar({ de: 'acs', texto: titulo })
-    enviar(pendente, id)
-  }
+  const conectado = meta?.configurado && meta.token_valido
+  const situacao = !meta ? 'Verificando conexão…' : conectado ? 'Conectado à Meta' : meta.configurado ? 'Token da Meta expirado' : 'Número da Meta não configurado'
 
   return (
-    <section>
-      <header className="cabecalho-pagina">
+    <section className="whats-pagina">
+      <div className="saudacao">
         <div>
           <h1>WhatsApp do ACS</h1>
-          <p className="sub">O ACS manda o relato pelo WhatsApp, escolhe o paciente e a visita entra na fila da UBS.</p>
+          <p className="sub">Relatos que os ACS mandam por WhatsApp, em texto ou áudio, viram visitas na fila da UBS.</p>
         </div>
-        <span className={`selo-canal ${status?.token_valido ? 'on' : ''}`}>
-          {!status?.configurado
-            ? 'Simulação: número da Meta não configurado'
-            : !status.token_valido
-              ? 'Simulação: token da Meta expirado'
-              : `Conectado à Meta · ${status.acs_autorizados} ACS`}
-        </span>
-      </header>
+        <span className={`selo-meta ${conectado ? 'on' : 'off'}`}><i aria-hidden />{situacao}</span>
+      </div>
 
-      <div className="whats-grade">
-        <div className="telefone" aria-label="Conversa simulada do WhatsApp">
-          <div className="telefone-topo">
-            <span className="telefone-avatar" aria-hidden>PA</span>
-            <div><strong>PortaAporta</strong><small>{enviando ? 'digitando…' : 'online'}</small></div>
+      <div className="whats-numeros">
+        <div><Contador valor={visitas.length} /><small>Recebidas pelo WhatsApp</small></div>
+        <div><Contador valor={visitas.filter((v) => v.data.startsWith(hoje)).length} /><small>Chegaram hoje</small></div>
+        <div><Contador valor={visitas.filter((v) => v.status === 'pendente').length} /><small>Aguardando revisão</small></div>
+        <div className="risco"><Contador valor={visitas.filter((v) => v.prioridade === 'revisao_prioritaria').length} /><small>Revisão prioritária</small></div>
+        <div><Contador valor={meta?.acs_autorizados ?? 0} /><small>ACS autorizados</small></div>
+      </div>
+
+      {meta && !conectado && (
+        <details className="painel whats-conectar">
+          <summary>Como ligar o WhatsApp real</summary>
+          <ol>
+            <li>Gerar um token permanente no painel da Meta (usuário do sistema).</li>
+            <li>Cadastrar os números dos ACS com a microárea de cada um.</li>
+            <li>Apontar o webhook da Meta para o endereço público do copiloto.</li>
+          </ol>
+        </details>
+      )}
+
+      <div className="painel">
+        <div className="lista-topo">
+          <h2>Visitas recebidas {filtrando && <span className="sub">({filtradas.length} de {visitas.length})</span>}</h2>
+          <div className="filtros">
+            <input type="search" aria-label="Buscar paciente ou relato" placeholder="Buscar paciente ou relato" value={busca} onChange={(e) => setBusca(e.target.value)} />
+            <select aria-label="Microárea" value={microarea} onChange={(e) => setMicroarea(e.target.value)}>
+              <option value="">Todas as microáreas</option>
+              {microareas.map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+            <select aria-label="Prioridade" value={prioridade} onChange={(e) => setPrioridade(e.target.value as Prioridade | '')}>
+              <option value="">Todas as prioridades</option>
+              {Object.entries(PRIORIDADE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as Status | '')}>
+              <option value="">Todos os status</option>
+              {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            {filtrando && <button type="button" className="btn-secundario compacto" onClick={() => { setMicroarea(''); setPrioridade(''); setStatus(''); setBusca('') }}>Limpar filtros</button>}
           </div>
-          <div className="telefone-conversa" aria-live="polite">
-            {mensagens.map((m, i) => (
-              <div key={i} className={`bolha ${m.de}`}>
-                <p>{m.texto}</p>
-                {m.pacientes && pendente && i === ultimaLista && (
-                  <ul className="bolha-lista">
-                    {m.pacientes.map((p) => (
-                      <li key={p.id}><button type="button" onClick={() => escolher(p.id, p.titulo)} disabled={enviando}>
-                        <strong>{p.titulo}</strong><small>{p.descricao}</small>
-                      </button></li>
-                    ))}
-                  </ul>
-                )}
-                {m.visitaId && (
-                  <Link to={`/visitas/${m.visitaId}`} className="cartao-chegou">
-                    <span className="chegou-check" aria-hidden>✓</span>
-                    <span><strong>Chegou na fila da UBS</strong><small>Abrir a ficha →</small></span>
-                    {m.prioridade && <BadgePrioridade p={m.prioridade} />}
-                  </Link>
-                )}
-                <time>{m.hora}{m.de === 'acs' && <span className={`tique ${enviando && i === mensagens.length - 1 ? '' : 'lido'}`} aria-label={enviando && i === mensagens.length - 1 ? 'enviada' : 'lida'}>{enviando && i === mensagens.length - 1 ? '✓' : '✓✓'}</span>}</time>
-              </div>
+        </div>
+
+        {erro && <p className="erro">Não foi possível carregar: {erro}</p>}
+        {!carregado && !erro && <div className="grade-casos" aria-hidden>{[0, 1, 2].map((i) => <div key={i} className="cartao-caso esqueleto"><span className="esq-avatar" /><span className="esq-linhas"><i /><i /></span></div>)}</div>}
+
+        {carregado && filtradas.length > 0 && (
+          <ul className="grade-casos">
+            {filtradas.map((v, i) => (
+              <li key={v.id} className={`cartao-caso p-${v.prioridade}`} style={{ '--i': Math.min(i, 10) } as React.CSSProperties}>
+                <button type="button" className="cartao-caso-btn" onClick={() => navigate(`/visitas/${v.id}`)}>
+                  <span className="cartao-caso-topo">
+                    <Avatar nome={v.nome_ficticio} p={v.prioridade} />
+                    <span className="cartao-caso-nome">
+                      <strong>{v.nome_ficticio}</strong>
+                      <small>{areaDe[v.paciente_id] ?? ''}{areaDe[v.paciente_id] ? ' · ' : ''}{tempoDesde(v.data)}</small>
+                    </span>
+                  </span>
+                  <span className="cartao-caso-relato">{v.relato_original}</span>
+                  <span className="cartao-caso-sinais">
+                    {v.alertas.length ? v.alertas.slice(0, 2).map((a) => <span key={a.motivo} className="chip-sinal">{a.motivo}</span>) : <span className="sub">Sem sinais de atenção</span>}
+                    {v.alertas.length > 2 && <span className="chip-sinal mais">+{v.alertas.length - 2}</span>}
+                  </span>
+                  <span className="cartao-caso-rodape">
+                    <span className="cartao-tags">
+                      <BadgePrioridade p={v.prioridade} />
+                      <span className="tag-audio tag-whats">{v.audio ? 'Áudio' : 'Texto'} pelo WhatsApp</span>
+                      {v.status !== 'pendente' && <BadgeStatus s={v.status} />}
+                    </span>
+                    <span className="cartao-ver">Abrir ficha →</span>
+                  </span>
+                </button>
+              </li>
             ))}
-            {enviando && <div className="bolha bot digitando" aria-label="digitando"><i /><i /><i /></div>}
-            <div ref={fim} />
-          </div>
-          <form className="telefone-entrada" onSubmit={aoEnviar}>
-            <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Relato da visita…" aria-label="Mensagem" maxLength={5000} />
-            <button type="submit" className="btn-enviar" disabled={!texto.trim() || enviando} aria-label="Enviar">➤</button>
-          </form>
-        </div>
+          </ul>
+        )}
 
-        <div className="coluna">
-          <div className="painel">
-            <h2>Microárea do ACS</h2>
-            <p className="sub">No WhatsApp real, a microárea vem do número cadastrado do ACS.</p>
-            <div className="chips" role="radiogroup" aria-label="Microárea">
-              {microareas.map((m) => (
-                <button key={m} type="button" role="radio" aria-checked={m === microarea} className={`chip ${m === microarea ? 'ativo' : ''}`} onClick={() => setMicroarea(m)}>{m}</button>
-              ))}
-            </div>
+        {carregado && filtradas.length === 0 && !erro && (
+          <div className="vazio-fila">
+            <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19.2L4 20z" /></svg>
+            <strong>{visitas.length ? 'Nenhuma visita com esses filtros.' : 'Nenhuma visita recebida pelo WhatsApp ainda.'}</strong>
+            <span className="sub">{visitas.length ? 'Troque ou limpe os filtros.' : 'Quando um ACS mandar um relato, ele aparece aqui e na fila da UBS.'}</span>
           </div>
-          <div className="painel">
-            <h2>Experimente</h2>
-            <div className="chips">
-              {['Visitei Dona Maria, 72 anos. Pressão 16 por 10, esqueceu o remédio da pressão.', 'Paciente caiu ontem no banheiro, está com dor no quadril e não consegue andar.', 'Família passando fome, falta dinheiro para o ônibus até a UBS.'].map((t) => (
-                <button key={t} type="button" className="chip exemplo" onClick={() => setTexto(t)}>{t}</button>
-              ))}
-            </div>
-          </div>
-          <div className="painel">
-            <h2>Como funciona</h2>
-            <ol className="passos-whats">
-              <li><strong>O ACS envia</strong> um áudio ou texto com o relato.</li>
-              <li><strong>O copiloto acha o paciente</strong> pelo nome e idade citados, ou mostra a lista da microárea.</li>
-              <li><strong>A visita entra na fila da UBS</strong> com ficha, alertas e próximos passos.</li>
-              <li><strong>Nenhum dado de saúde volta</strong> para a conversa: só o código da visita.</li>
-            </ol>
-            {!status?.configurado && <p className="sub">Para o número real, configure as chaves WHATSAPP_* do backend (veja o README).</p>}
-          </div>
-        </div>
+        )}
       </div>
     </section>
   )
