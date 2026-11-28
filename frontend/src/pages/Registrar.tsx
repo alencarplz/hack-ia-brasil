@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api, formatarData } from '../api'
 import { CACHE_PACIENTES, descartar, donoAtual, eDoDono, enviarVisita, falhaTemporaria, guardar, novoIdLocal, sincronizar, useFilaOffline, type EnvioPendente } from '../filaOffline'
 import type { Paciente, Tarefa } from '../types'
+import { Avatar, IconeMic } from '../components'
 
 const MAX_SEGUNDOS = 60
 const MAX_RELATO = 5000
@@ -23,6 +24,7 @@ export default function Registrar() {
   const recorder = useRef<MediaRecorder | null>(null)
   const timer = useRef<number | undefined>(undefined)
   const navigate = useNavigate()
+  const pacienteSel = pacientes.find((p) => p.id === pacienteId)
 
   useEffect(() => {
     const usar = (ps: Paciente[]) => {
@@ -164,15 +166,18 @@ export default function Registrar() {
 
   return (
     <section className="registrar">
-      <h1>Registrar visita</h1>
-      <label>
-        Paciente (fictício)
-        <select value={pacienteId} onChange={(e) => setPacienteId(e.target.value)}>
-          {pacientes.map((p) => (
-            <option key={p.id} value={p.id}>{p.nome_ficticio} · {p.idade} anos · {p.microarea}</option>
-          ))}
-        </select>
-      </label>
+      <h1>Nova visita</h1>
+      <div className="paciente-card">
+        {pacienteSel && <Avatar nome={pacienteSel.nome_ficticio} />}
+        <label>
+          Paciente (fictício)
+          <select value={pacienteId} onChange={(e) => setPacienteId(e.target.value)}>
+            {pacientes.map((p) => (
+              <option key={p.id} value={p.id}>{p.nome_ficticio} · {p.idade} anos · {p.microarea}</option>
+            ))}
+          </select>
+        </label>
+      </div>
 
       {tarefas.length > 0 && (
         <div className="pedidos-ubs">
@@ -198,10 +203,16 @@ export default function Registrar() {
 
       <div className="gravador">
         {!gravando ? (
-          <button className="btn-gravar" onClick={gravar} disabled={enviando}>● Gravar relato</button>
+          <button className="btn-mic" onClick={gravar} disabled={enviando} aria-label="Gravar relato"><IconeMic /></button>
         ) : (
-          <button className="btn-parar" onClick={parar}>■ Parar ({segundos}s / {MAX_SEGUNDOS}s)</button>
+          <button className="btn-mic gravando" onClick={parar} aria-label="Parar gravação"><span className="quadrado" /></button>
         )}
+        <strong className="gravador-titulo">
+          {gravando ? `Gravando… ${segundos}s / ${MAX_SEGUNDOS}s` : audio ? 'Relato gravado' : 'Toque e conte como foi a visita'}
+        </strong>
+        <span className="sub">
+          {gravando ? 'Toque de novo para parar.' : `Até ${MAX_SEGUNDOS} segundos. Fale livremente sobre o paciente, sintomas e observações.`}
+        </span>
         {audio && !gravando && <audio controls src={URL.createObjectURL(audio)} />}
       </div>
 
