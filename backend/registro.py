@@ -54,8 +54,13 @@ def registrar_visita(
 _FORA_DO_NOME = {"seu", "sr", "senhor", "dona", "sra", "senhora", "ficticio", "ficticia", "de", "da", "do", "dos", "das"}
 
 
-def _partes_nome(nome: str) -> set[str]:
-    return {p for p in re.findall(r"[a-z]+", normalizar(nome)) if len(p) > 1 and p not in _FORA_DO_NOME}
+def _partes_nome(nome: str) -> list[str]:
+    return [p for p in re.findall(r"[a-z]+", normalizar(nome)) if len(p) > 1 and p not in _FORA_DO_NOME]
+
+
+def _mesmo_nome(citado: list[str], cadastrado: list[str]) -> bool:
+    resto = iter(cadastrado)
+    return all(p in resto for p in citado)
 
 
 def paciente_do_relato(dados: DadosPaciente, microarea: str) -> tuple[Optional[Paciente], bool]:
@@ -67,7 +72,7 @@ def paciente_do_relato(dados: DadosPaciente, microarea: str) -> tuple[Optional[P
         db = load_db()
         iguais = [
             Paciente(**p) for p in db["pacientes"]
-            if p["microarea"] == microarea and alvo <= _partes_nome(p["nome_ficticio"])
+            if p["microarea"] == microarea and _mesmo_nome(alvo, _partes_nome(p["nome_ficticio"]))
         ]
         if iguais:
             return (iguais[0], False) if len(iguais) == 1 else (None, False)

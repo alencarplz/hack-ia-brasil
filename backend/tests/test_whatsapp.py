@@ -248,3 +248,11 @@ def test_extrair_paciente_ignora_parente():
     from ia import extrair_paciente
 
     assert extrair_paciente("Visitei a filha da dona Lúcia, que está com febre.").nome is None
+
+
+def test_nome_em_outra_ordem_nao_e_o_mesmo_paciente():
+    from registro import _mesmo_nome
+
+    assert _mesmo_nome(["maria"], ["maria", "clara"])
+    assert _mesmo_nome(["maria", "clara"], ["maria", "clara", "souza"])
+    assert not _mesmo_nome(["clara", "maria"], ["maria", "clara"])
