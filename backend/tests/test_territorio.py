@@ -248,7 +248,7 @@ def test_falta_de_remedio_da_diabetes_nao_vira_sinal_da_hipertensao():
     db = json.loads((Path(__file__).parent.parent / "data" / "db.json").read_text(encoding="utf-8"))
     joao = Paciente(**next(p for p in db["pacientes"] if p["id"] == "p2"))
     visita = VisitaRegistro(**next(v for v in db["visitas"] if v["id"] == "v-p2-1"))
-    ids = {c.indicador.id for c in contexto_visita(joao, visita.alertas)}
+    ids = {c.indicador.id for c in contexto_visita(joao, visita.alertas, visita.relato_original)}
     assert {"icsap", "internacao_diabetes"} <= ids and "mortalidade_circulatorio" not in ids
 
 
@@ -279,3 +279,13 @@ def test_cadastra_paciente_novo_e_registra_visita(client):
     v = client.post("/visitas", data={"paciente_id": p["id"], "relato_texto": "Dona Rosa Lima mora na Rua das Flores, 12 e está sem insulina."}).json()
     assert "Rosa" not in v["relato_original"] and "Flores" not in v["relato_original"]
     assert client.post("/pacientes", json={"nome": "X", "idade": 200, "microarea": "MA-02"}).status_code == 422
+
+
+def test_falta_de_remedio_de_cada_condicao_conta_no_relato_inteiro(client):
+    for relato in (
+        "Parou de tomar a losartana, mas segue com o remédio da insulina.",
+        "Acabou o remédio da diabetes. Também está sem o remédio da pressão há uma semana.",
+    ):
+        r = client.post("/visitas", data={"paciente_id": "p2", "relato_texto": relato}).json()
+        ids = {c["indicador"]["id"] for c in client.get(f"/visitas/{r['id']}/contexto-municipal").json()}
+        assert "mortalidade_circulatorio" in ids, relato

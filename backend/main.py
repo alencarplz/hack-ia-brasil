@@ -339,7 +339,7 @@ def contexto_municipal(visita_id: str, usuario: Optional[Usuario] = Depends(qual
     visita = VisitaRegistro(**db["visitas"][_index_visita(db, visita_id)])
     paciente = next((Paciente(**p) for p in db["pacientes"] if p["id"] == visita.paciente_id), None)
     auditar(usuario, "ver_contexto_municipal", visita_id)
-    return contexto_visita(paciente, visita.alertas) if paciente else []
+    return contexto_visita(paciente, visita.alertas, visita.relato_original) if paciente else []
 
 
 @app.get("/observatorio")

@@ -25,24 +25,27 @@ TERMOS_CONDICAO = {
     "hipertens": ("pressão", "hipertens", "losartana", "captopril", "enalapril"),
 }
 
-def _sinais(alertas: list[Alerta], condicao: str) -> list[str]:
-    """Motivos de descompensação que valem para a condição; falta de remédio só conta se o trecho não aponta outra condição."""
+REMEDIO = r"rem[ée]dio|medica|insulina|comprimido|metformina|losartana|captopril|enalapril|glibenclamida|hidroclorotiazida"
+
+
+def _sinais(alertas: list[Alerta], condicao: str, relato: str) -> list[str]:
+    """Motivos de descompensação que valem para a condição; falta de remédio só não conta quando o relato liga o remédio só a outra condição."""
+    texto = relato.lower() or " ".join(a.trecho.lower() for a in alertas)
+    oracoes = [o for o in re.split(r"[,;.!?\n]|\bmas\b", texto) if re.search(REMEDIO, o)]
+    citadas = {c for c, termos in TERMOS_CONDICAO.items() for o in oracoes if any(t in o for t in termos)}
     sinais = set()
     for a in alertas:
         if a.motivo not in MOTIVOS_DESCOMPENSACAO and "medicação" not in a.motivo:
             continue
-        if "medicação" in a.motivo:
-            oracoes = [o for o in re.split(r",|;|\bmas\b", a.trecho.lower()) if re.search(r"rem[ée]dio|medica|insulina|comprimido", o)]
-            citadas = {c for c, termos in TERMOS_CONDICAO.items() for o in oracoes if any(t in o for t in termos)}
-            if citadas and condicao not in citadas:
-                continue
+        if "medicação" in a.motivo and citadas and condicao not in citadas:
+            continue
         sinais.add(a.motivo)
     return sorted(sinais)
 
-def _achados(paciente: Paciente, alertas: list[Alerta]) -> list[tuple[str, str]]:
+def _achados(paciente: Paciente, alertas: list[Alerta], relato: str = "") -> list[tuple[str, str]]:
     motivos = {a.motivo for a in alertas}
-    diabetes = _sinais(alertas, "diabet") if _tem(paciente, "diabet") else []
-    hipertensao = _sinais(alertas, "hipertens") if _tem(paciente, "hipertens") else []
+    diabetes = _sinais(alertas, "diabet", relato) if _tem(paciente, "diabet") else []
+    hipertensao = _sinais(alertas, "hipertens", relato) if _tem(paciente, "hipertens") else []
     descompensa = sorted(set(diabetes) | set(hipertensao))
     pares: list[tuple[str, str]] = []
     if descompensa:
@@ -60,8 +63,8 @@ def _achados(paciente: Paciente, alertas: list[Alerta]) -> list[tuple[str, str]]
     return pares
 
 
-def contexto_visita(paciente: Paciente, alertas: list[Alerta]) -> list[ContextoMunicipal]:
-    return [ContextoMunicipal(indicador=INDICADORES[i], por_que=p, municipio=MUNICIPIO) for i, p in _achados(paciente, alertas)]
+def contexto_visita(paciente: Paciente, alertas: list[Alerta], relato: str = "") -> list[ContextoMunicipal]:
+    return [ContextoMunicipal(indicador=INDICADORES[i], por_que=p, municipio=MUNICIPIO) for i, p in _achados(paciente, alertas, relato)]
 
 
 def resumo_territorio(pacientes: list[Paciente], visitas: list[VisitaRegistro]) -> dict:
@@ -71,7 +74,7 @@ def resumo_territorio(pacientes: list[Paciente], visitas: list[VisitaRegistro]) 
     contagem: dict[str, list[str]] = {}
     for p in pacientes:
         v = ultima.get(p.id)
-        for indicador, _ in _achados(p, v.alertas if v else []):
+        for indicador, _ in _achados(p, v.alertas, v.relato_original) if v else []:
             contagem.setdefault(indicador, []).append(p.nome_ficticio)
     return {
         "municipio": MUNICIPIO,
