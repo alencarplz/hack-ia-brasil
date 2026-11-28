@@ -15,7 +15,7 @@ REGRAS: list[dict] = [
     {"categoria": "atencao", "motivo": "relato de diarreia/vômito", "padroes": [r"diarreia", r"vomit"]},
     {"categoria": "atencao", "motivo": "relato de manchas na pele", "padroes": [r"\bmanchas? (vermelhas? )?(na pele|no corpo|pelo corpo)", r"\bmanchas vermelhas\b"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de confusão/desorientação", "padroes": [r"confus", r"desorientad"]},
-    {"categoria": "atencao", "motivo": "relato de dificuldade com medicação", "padroes": [r"esque(ceu|cendo|ce)", r"parou de tomar", r"nao (esta|ta) tomando", r"sem tomar", r"acabou (o |a )?(remedio|insulina|medicacao)", r"parou (o |a )?(remedio|insulina|medicacao)", r"(remedio|insulina) acabou(?! de )", r"sem (o |a )?(medicacao|remedio)", r"nao tinha no posto"]},
+    {"categoria": "atencao", "motivo": "relato de dificuldade com medicação", "padroes": [r"esque(ceu|cendo|ce)", r"parou de tomar", r"nao (esta|ta) tomando", r"sem tomar", r"acabou (o |a )?(remedio|insulina|medicacao)", r"parou (o |a )?(remedio|insulina|medicacao)", r"(remedio|insulina) acabou(?! de (?!novo\b))", r"sem (o |a )?(medicacao|remedio)", r"nao tinha no posto"]},
     {"categoria": "atencao", "motivo": "relato de sofrimento emocional", "padroes": [r"\btriste", r"\bchora", r"depress", r"\bisolad\w*\b(?! (por|pel[oa]|devido|com)\b)", r"ansios"]},
     {"categoria": "atencao", "motivo": "necessidade de insumo/curativo", "padroes": [r"curativo", r"ferida", r"insumo", r"fralda"]},
     {"categoria": "atencao", "motivo": "dificuldade de acesso ao serviço", "padroes": [r"nao conseguiu (marcar )?consulta", r"faltou (a|na) consulta", r"perdeu a consulta"]},
@@ -35,7 +35,7 @@ REGRAS_SOCIAIS: list[dict] = [
 ]
 
 # Na dúvida, "e/mas/porém com" encerra a negação: um alerta a mais é mais seguro que um sintoma perdido.
-NEGACAO = re.compile(r"\bnem (?:(?:teve|tem|sentiu|sente|apresenta|houve) )?$|\b(nega|negou|negando|sem|nao (tem|teve|sente|sentiu|apresenta|relata|e|esta|ta|ha|houve))\b(?: \w+(?:ar|er|ir)\b(?:(?!\b(e|mas|porem) com\b)[^,;]){0,30}|(?:(?!\b(e|so|mas|porem|apenas) com\b)[^,;]){0,30})$")
+NEGACAO = re.compile(r"\bnem (?:(?:teve|tem|sentiu|sente|apresenta|houve|esta|ta)(?: com)? )?$|\b(nega|negou|negando|sem|nao (tem|teve|sente|sentiu|apresenta|relata|e|esta|ta|ha|houve))\b(?: \w+(?:ar|er|ir)\b(?:(?!\b(e|mas|porem) com\b)[^,;]){0,30}|(?:(?!\b(e|so|mas|porem|apenas) com\b)[^,;]){0,30})$")
 NEGACAO_NECESSIDADE = re.compile(r"\b(nega|negou|negando|nao (precisa|precisou|necessita|relata|relatou))\b[^,;]{0,30}$|\bnao $")
 NEGACAO_SOCIAL = re.compile(r"\b(nega|negou|nao|nunca|jamais)( \w+){0,2}\s*$")
 MOTIVOS_NECESSIDADE = {"relato de dificuldade com medicação", "necessidade de insumo/curativo", "dificuldade de acesso ao serviço"}

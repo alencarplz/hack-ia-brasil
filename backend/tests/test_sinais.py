@@ -151,3 +151,8 @@ def test_insulina_acabou_de_chegar_nao_e_falta():
 def test_isolada_por_gripe_nao_e_sofrimento():
     assert "relato de sofrimento emocional" not in _motivos("Paciente está isolada por causa da gripe.")
     assert "relato de sofrimento emocional" in _motivos("Anda isolada, não sai de casa.")
+
+
+def test_nem_esta_com_nega_e_remedio_acabou_de_novo_e_falta():
+    assert "relato de falta de ar" not in _motivos("Paciente está bem, nem está com falta de ar.")
+    assert "relato de dificuldade com medicação" in _motivos("O remédio acabou de novo.")
