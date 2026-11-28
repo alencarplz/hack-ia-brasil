@@ -1,0 +1,131 @@
+import hashlib
+import hmac
+import json
+
+import pytest
+
+import registro
+import whatsapp
+from schemas import FichaIA
+
+SEGREDO = "segredo-teste"
+NUMERO = "5561999990001"
+
+
+@pytest.fixture
+def wa(client, monkeypatch):
+    monkeypatch.setenv("WHATSAPP_APP_SECRET", SEGREDO)
+    monkeypatch.setenv("WHATSAPP_VERIFY_TOKEN", "verifica")
+    monkeypatch.setenv("WHATSAPP_ACS", f"{NUMERO}|MA-02|Carlos ACS")
+    whatsapp.conversas.limpar()
+    enviados: list[tuple[str, dict]] = []
+    monkeypatch.setattr(whatsapp, "_enviar", lambda numero, conteudo: enviados.append((numero, conteudo)))
+    return enviados
+
+
+def _post(client, msg: dict, segredo: str = SEGREDO):
+    corpo = json.dumps({"object": "whatsapp_business_account", "entry": [
+        {"changes": [{"field": "messages", "value": {"messages": [msg]}}]}
+    ]}).encode()
+    assinatura = "sha256=" + hmac.new(segredo.encode(), corpo, hashlib.sha256).hexdigest()
+    return client.post("/whatsapp/webhook", content=corpo,
+                       headers={"Content-Type": "application/json", "X-Hub-Signature-256": assinatura})
+
+
+def _texto(msg_id: str, texto: str, de: str = "556199990001") -> dict:
+    return {"id": msg_id, "from": de, "type": "text", "text": {"body": texto}}
+
+
+def _escolha(msg_id: str, paciente_id: str) -> dict:
+    return {"id": msg_id, "from": "556199990001", "type": "interactive",
+            "interactive": {"type": "list_reply", "list_reply": {"id": paciente_id, "title": paciente_id.upper()}}}
+
+
+def test_verificacao_do_webhook(client, wa):
+    ok = client.get("/whatsapp/webhook", params={"hub.mode": "subscribe", "hub.verify_token": "verifica", "hub.challenge": "42"})
+    assert ok.status_code == 200 and ok.text == "42"
+    ruim = client.get("/whatsapp/webhook", params={"hub.mode": "subscribe", "hub.verify_token": "x", "hub.challenge": "42"})
+    assert ruim.status_code == 403
+
+
+def test_assinatura_obrigatoria(client, wa, monkeypatch):
+    assert _post(client, _texto("m1", "oi"), segredo="outro").status_code == 401
+    monkeypatch.delenv("WHATSAPP_APP_SECRET")
+    assert _post(client, _texto("m1", "oi")).status_code == 503
+    assert wa == []
+
+
+def test_fluxo_texto_lista_e_registro(client, wa):
+    relato = "Visitei a Dona Lúcia, está com febre desde ontem e esqueceu o remédio da pressão."
+    assert _post(client, _texto("m1", relato)).status_code == 200
+    numero, lista = wa[-1]
+    assert numero == NUMERO
+    linhas = lista["interactive"]["action"]["sections"][0]["rows"]
+    assert {linha["id"] for linha in linhas} == {"p3", "p4", "p5", "p6"}
+    assert all("fictíc" not in json.dumps(linha) for linha in linhas)
+
+    assert _post(client, _escolha("m2", "p5")).status_code == 200
+    confirmacao = wa[-1][1]["text"]["body"]
+    assert confirmacao.startswith("Visita registrada (#") and "febre" not in confirmacao
+
+    visitas = client.get("/pacientes/p5/visitas").json()
+    assert visitas[0]["canal"] == "whatsapp" and "febre" in visitas[0]["relato_original"]
+    assert "Lúcia" not in visitas[0]["relato_original"]
+    assert any(v["id"] == visitas[0]["id"] for v in client.get("/fila-ubs").json())
+
+
+def test_codigo_digitado_e_paciente_de_outra_microarea(client, wa):
+    _post(client, _texto("m1", "Pré-natal em dia, sem queixas."))
+    _post(client, _texto("m2", "p1"))
+    assert "não encontrado" in wa[-1][1]["text"]["body"]
+    _post(client, _texto("m3", "P3"))
+    assert wa[-1][1]["text"]["body"].startswith("Visita registrada")
+    assert client.get("/pacientes/p3/visitas").json()[0]["canal"] == "whatsapp"
+
+
+def test_numero_nao_cadastrado_e_duplicada(client, wa):
+    antes = len(client.get("/pacientes/p5/visitas").json())
+    _post(client, _texto("m1", "Relato qualquer", de="5511988887777"))
+    assert wa == []
+    _post(client, _texto("m2", "Relato"))
+    _post(client, _escolha("m3", "p5"))
+    _post(client, _escolha("m3", "p5"))
+    assert len(client.get("/pacientes/p5/visitas").json()) == antes + 1
+
+
+def test_cancelar_e_escolha_sem_relato(client, wa):
+    _post(client, _texto("m1", "Relato"))
+    _post(client, _texto("m2", "Cancelar"))
+    _post(client, _escolha("m3", "p5"))
+    assert "Não há relato aguardando" in wa[-1][1]["text"]["body"]
+
+
+def test_audio_baixado_e_transcrito(client, wa, monkeypatch):
+    baixados = []
+
+    def baixar(media_id):
+        baixados.append(media_id)
+        return b"ogg", "audio/ogg"
+
+    def estruturar(texto, audio, mime, nomes):
+        assert (texto, audio, mime) == (None, b"ogg", "audio/ogg")
+        return "Paciente com tontura.", FichaIA(
+            mobilidade="não informado", sintomas=["tontura"], adesao_medicacao="não informado",
+            necessidade_relatada="não informado", proximo_acompanhamento="não informado",
+            resumo="Tontura. Pendente de revisão profissional.", campos_ausentes=[])
+
+    monkeypatch.setattr(whatsapp, "baixar_midia", baixar)
+    monkeypatch.setattr(registro, "estruturar_relato", estruturar)
+    _post(client, {"id": "m1", "from": "556199990001", "type": "audio", "audio": {"id": "midia-1", "mime_type": "audio/ogg; codecs=opus"}})
+    _post(client, _escolha("m2", "p4"))
+    assert baixados == ["midia-1"]
+    visita = client.get("/pacientes/p4/visitas").json()[0]
+    assert visita["canal"] == "whatsapp" and visita["relato_original"] == "Paciente com tontura."
+
+
+def test_normalizar_numero_e_config(monkeypatch):
+    assert whatsapp.normalizar_numero("+55 (61) 9999-0001") == "5561999990001"
+    assert whatsapp.normalizar_numero("556133330001") == "556133330001"
+    monkeypatch.setenv("WHATSAPP_ACS", "5561999990001")
+    with pytest.raises(RuntimeError):
+        whatsapp.acs_cadastrados()

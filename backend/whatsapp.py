@@ -1,0 +1,300 @@
+"""Canal WhatsApp (Cloud API da Meta): o ACS manda áudio ou texto, escolhe o paciente numa lista e a visita
+entra na fila da UBS pelo mesmo fluxo do app. Nada de dado de saúde volta para a conversa."""
+
+import hashlib
+import hmac
+import json
+import logging
+import os
+import re
+import threading
+import time
+from collections import OrderedDict
+from typing import Iterator, Optional
+
+import httpx
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
+from fastapi.responses import PlainTextResponse
+from pydantic import BaseModel
+
+from ia import AudioInvalido, transcricao_local
+from registro import registrar_visita
+from schemas import Paciente
+from seguranca import LimiteRequisicoes, Usuario, auditar
+from sinais import normalizar
+from storage import load_db
+
+log = logging.getLogger(__name__)
+router = APIRouter(prefix="/whatsapp", tags=["whatsapp"])
+
+MAX_AUDIO_BYTES = 10 * 1024 * 1024
+MAX_RELATO_CHARS = 5000
+PENDENTE_TTL_S = 30 * 60
+MAX_LINHAS_LISTA = 10
+GRUPO_LABEL = {
+    "idoso_acamado": "idoso(a) acamado(a)",
+    "cronico": "doença crônica",
+    "gestante": "gestante",
+    "vulnerabilidade_social": "vulnerabilidade social",
+}
+AJUDA = (
+    "Olá! Envie um áudio ou um texto com o relato da visita. Em seguida eu pergunto de qual paciente é. "
+    "Para desistir de um relato, envie *cancelar*."
+)
+
+
+class AcsWhatsApp(BaseModel):
+    numero: str
+    microarea: str
+    nome: str
+
+
+def normalizar_numero(numero: str) -> str:
+    """Só dígitos; celular brasileiro sem o 9 (como o WhatsApp às vezes entrega) ganha o 9 depois do DDD."""
+    digitos = re.sub(r"\D", "", numero)
+    if digitos.startswith("55") and len(digitos) == 12 and digitos[4] in "6789":
+        digitos = digitos[:4] + "9" + digitos[4:]
+    return digitos
+
+
+def acs_cadastrados() -> dict[str, AcsWhatsApp]:
+    """WHATSAPP_ACS = 'numero|microarea|nome;...' (nome opcional)."""
+    acs: dict[str, AcsWhatsApp] = {}
+    for item in filter(None, (i.strip() for i in os.getenv("WHATSAPP_ACS", "").split(";"))):
+        partes = [p.strip() for p in item.split("|")]
+        if len(partes) not in (2, 3) or not partes[0] or not partes[1]:
+            raise RuntimeError("WHATSAPP_ACS mal formatado: use numero|microarea|nome separados por ';'")
+        numero = normalizar_numero(partes[0])
+        nome = partes[2] if len(partes) == 3 and partes[2] else f"ACS {partes[1]}"
+        acs[numero] = AcsWhatsApp(numero=numero, microarea=partes[1], nome=nome)
+    return acs
+
+
+def assinatura_valida(corpo: bytes, cabecalho: str) -> bool:
+    segredo = os.getenv("WHATSAPP_APP_SECRET", "")
+    if not segredo or not cabecalho.startswith("sha256="):
+        return False
+    esperado = hmac.new(segredo.encode(), corpo, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(esperado, cabecalho.removeprefix("sha256="))
+
+
+class _Conversas:
+    """Relato aguardando a escolha do paciente (em memória, expira em 30 min) e ids já processados."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._pendentes: dict[str, tuple[float, dict]] = {}
+        self._vistos: OrderedDict[str, None] = OrderedDict()
+
+    def nova(self, msg_id: str) -> bool:
+        with self._lock:
+            if not msg_id or msg_id in self._vistos:
+                return False
+            self._vistos[msg_id] = None
+            while len(self._vistos) > 1000:
+                self._vistos.popitem(last=False)
+            return True
+
+    def guardar(self, numero: str, relato: dict) -> None:
+        with self._lock:
+            self._pendentes[numero] = (time.monotonic() + PENDENTE_TTL_S, relato)
+
+    def retirar(self, numero: str) -> Optional[dict]:
+        with self._lock:
+            expira, relato = self._pendentes.pop(numero, (0.0, None))
+        return relato if expira > time.monotonic() else None
+
+    def tem_pendente(self, numero: str) -> bool:
+        with self._lock:
+            expira, _ = self._pendentes.get(numero, (0.0, None))
+        return expira > time.monotonic()
+
+    def limpar(self) -> None:
+        with self._lock:
+            self._pendentes.clear()
+            self._vistos.clear()
+
+
+conversas = _Conversas()
+limite_whatsapp = LimiteRequisicoes(int(os.getenv("LIMITE_VISITAS_POR_MINUTO", "10")), 60)
+
+
+def _graph(caminho: str) -> str:
+    return f"https://graph.facebook.com/{os.getenv('WHATSAPP_API_VERSION', 'v21.0')}/{caminho}"
+
+
+def _auth() -> dict[str, str]:
+    return {"Authorization": f"Bearer {os.getenv('WHATSAPP_TOKEN', '')}"}
+
+
+def _enviar(numero: str, conteudo: dict) -> None:
+    numero_id = os.getenv("WHATSAPP_PHONE_NUMBER_ID")
+    if not numero_id or not os.getenv("WHATSAPP_TOKEN"):
+        log.warning("WHATSAPP_TOKEN/WHATSAPP_PHONE_NUMBER_ID ausentes: resposta não enviada")
+        return
+    corpo = {"messaging_product": "whatsapp", "recipient_type": "individual", "to": numero, **conteudo}
+    r = httpx.post(_graph(f"{numero_id}/messages"), headers=_auth(), json=corpo, timeout=15)
+    if r.is_error:
+        log.warning("WhatsApp recusou o envio (%s): %s", r.status_code, r.text[:300])
+
+
+def enviar_texto(numero: str, texto: str) -> None:
+    _enviar(numero, {"type": "text", "text": {"body": texto}})
+
+
+def enviar_lista_pacientes(acs: AcsWhatsApp, pacientes: list[Paciente]) -> None:
+    linhas = [
+        {
+            "id": p.id,
+            "title": f"{p.id.upper()} · {p.microarea}"[:24],
+            "description": f"{GRUPO_LABEL.get(p.grupo, p.grupo)}, {p.idade} anos"[:72],
+        }
+        for p in pacientes[:MAX_LINHAS_LISTA]
+    ]
+    texto = "Relato recebido. De qual paciente é?"
+    if len(pacientes) > MAX_LINHAS_LISTA:
+        texto += " Se não estiver na lista, responda com o código (ex.: P12)."
+    _enviar(acs.numero, {
+        "type": "interactive",
+        "interactive": {
+            "type": "list",
+            "body": {"text": texto},
+            "action": {"button": "Escolher paciente", "sections": [{"title": acs.microarea[:24], "rows": linhas}]},
+        },
+    })
+
+
+def baixar_midia(media_id: str) -> tuple[bytes, str]:
+    info = httpx.get(_graph(media_id), headers=_auth(), timeout=15)
+    info.raise_for_status()
+    dados = info.json()
+    if int(dados.get("file_size") or 0) > MAX_AUDIO_BYTES:
+        raise AudioInvalido(413, "Áudio maior que 10 MB")
+    conteudo = bytearray()
+    with httpx.stream("GET", dados["url"], headers=_auth(), timeout=30) as r:
+        r.raise_for_status()
+        for parte in r.iter_bytes():
+            conteudo += parte
+            if len(conteudo) > MAX_AUDIO_BYTES:
+                raise AudioInvalido(413, "Áudio maior que 10 MB")
+    return bytes(conteudo), (dados.get("mime_type") or "audio/ogg").split(";")[0].strip().lower()
+
+
+def _pacientes_da_microarea(microarea: str) -> list[Paciente]:
+    pacientes = [Paciente(**p) for p in load_db()["pacientes"] if p["microarea"] == microarea]
+    return sorted(pacientes, key=lambda p: (len(p.id), p.id))
+
+
+def _registrar(acs: AcsWhatsApp, paciente_id: str) -> None:
+    relato = conversas.retirar(acs.numero)
+    if relato is None:
+        enviar_texto(acs.numero, "Não há relato aguardando. Envie primeiro o áudio ou o texto da visita.")
+        return
+    paciente = next((p for p in _pacientes_da_microarea(acs.microarea) if p.id == paciente_id.lower()), None)
+    if paciente is None:
+        conversas.guardar(acs.numero, relato)
+        enviar_texto(acs.numero, "Paciente não encontrado na sua microárea. Escolha na lista ou envie o código.")
+        return
+    try:
+        limite_whatsapp.registrar(f"wa:{acs.numero}")
+    except HTTPException:
+        conversas.guardar(acs.numero, relato)
+        enviar_texto(acs.numero, "Muitos registros em pouco tempo. Aguarde um minuto e escolha o paciente de novo.")
+        return
+
+    audio, mime = None, None
+    try:
+        if "media_id" in relato:
+            if not transcricao_local() and os.getenv("ENVIAR_AUDIO_IA", "1") == "0":
+                enviar_texto(acs.numero, "O envio de áudio está desativado. Mande o relato por texto.")
+                return
+            audio, mime = baixar_midia(relato["media_id"])
+        visita = registrar_visita(paciente, relato.get("texto"), audio, mime, canal="whatsapp")
+    except AudioInvalido as e:
+        enviar_texto(acs.numero, f"Não consegui usar o áudio ({e.detalhe}). Envie de novo ou mande por texto.")
+        return
+    auditar(Usuario(nome=f"{acs.nome} (WhatsApp)", papel="acs"), "registrar_visita", visita.id)
+    enviar_texto(
+        acs.numero,
+        f"Visita registrada (#{visita.id.removeprefix('v-')}). A equipe da UBS vai revisar. "
+        "Você já pode apagar esta conversa.",
+    )
+
+
+def processar_mensagem(msg: dict) -> None:
+    if not conversas.nova(msg.get("id", "")):
+        return
+    acs = acs_cadastrados().get(normalizar_numero(msg.get("from", "")))
+    if acs is None:
+        log.info("Mensagem de número não cadastrado em WHATSAPP_ACS ignorada")
+        return
+    try:
+        tipo = msg.get("type")
+        if tipo == "interactive" and msg.get("interactive", {}).get("type") == "list_reply":
+            _registrar(acs, msg["interactive"]["list_reply"]["id"])
+            return
+        if tipo == "audio":
+            relato = {"media_id": msg["audio"]["id"]}
+        elif tipo == "text":
+            texto = msg["text"]["body"].strip()
+            if normalizar(texto).strip(" .!") in {"cancelar", "cancela"}:
+                conversas.retirar(acs.numero)
+                enviar_texto(acs.numero, "Relato descartado.")
+                return
+            if re.fullmatch(r"[pP]\d+", texto) and conversas.tem_pendente(acs.numero):
+                _registrar(acs, texto)
+                return
+            if normalizar(texto).strip(" .!") in {"oi", "ola", "ajuda", "menu"}:
+                enviar_texto(acs.numero, AJUDA)
+                return
+            if len(texto) > MAX_RELATO_CHARS:
+                enviar_texto(acs.numero, f"Relato maior que {MAX_RELATO_CHARS} caracteres. Divida em partes.")
+                return
+            relato = {"texto": texto}
+        else:
+            enviar_texto(acs.numero, AJUDA)
+            return
+        pacientes = _pacientes_da_microarea(acs.microarea)
+        if not pacientes:
+            enviar_texto(acs.numero, f"Nenhum paciente cadastrado na microárea {acs.microarea}.")
+            return
+        conversas.guardar(acs.numero, relato)
+        enviar_lista_pacientes(acs, pacientes)
+    except Exception:
+        log.exception("Falha ao processar mensagem do WhatsApp")
+        try:
+            enviar_texto(acs.numero, "Não consegui registrar agora. Tente de novo em instantes.")
+        except Exception:
+            log.exception("Falha ao avisar o ACS")
+
+
+def _mensagens(dados: dict) -> Iterator[dict]:
+    for entrada in dados.get("entry", []):
+        for mudanca in entrada.get("changes", []):
+            if mudanca.get("field") == "messages":
+                yield from mudanca.get("value", {}).get("messages", [])
+
+
+@router.get("/webhook", response_class=PlainTextResponse)
+def verificar_webhook(request: Request):
+    q = request.query_params
+    token = os.getenv("WHATSAPP_VERIFY_TOKEN", "")
+    if token and q.get("hub.mode") == "subscribe" and hmac.compare_digest(q.get("hub.verify_token", ""), token):
+        return q.get("hub.challenge", "")
+    raise HTTPException(403, "Token de verificação inválido")
+
+
+@router.post("/webhook")
+async def receber_webhook(request: Request, tarefas: BackgroundTasks):
+    if not os.getenv("WHATSAPP_APP_SECRET"):
+        raise HTTPException(503, "WhatsApp não configurado (WHATSAPP_APP_SECRET)")
+    corpo = await request.body()
+    if not assinatura_valida(corpo, request.headers.get("X-Hub-Signature-256", "")):
+        raise HTTPException(401, "Assinatura inválida")
+    try:
+        dados = json.loads(corpo)
+    except ValueError as e:
+        raise HTTPException(400, "JSON inválido") from e
+    for msg in _mensagens(dados):
+        tarefas.add_task(processar_mensagem, msg)
+    return {"ok": True}

@@ -54,6 +54,7 @@ export interface VisitaRegistro {
   comparacao: Comparacao | null
   status: Status
   historico_revisao: RevisaoLog[]
+  canal?: 'app' | 'whatsapp'
 }
 
 export interface VisitaFila extends VisitaRegistro {

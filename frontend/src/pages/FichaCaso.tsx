@@ -82,6 +82,7 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
           <p className="sub">
             {paciente && `${paciente.idade} anos · ${paciente.condicoes.join(', ')} · ${paciente.microarea} · `}
             Visita em {formatarData(visita.data)}
+            {visita.canal === 'whatsapp' && ' · recebida pelo WhatsApp'}
           </p>
         </div>
         <div className="badges">

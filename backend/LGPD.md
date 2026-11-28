@@ -8,5 +8,6 @@
 - **Auditoria:** login, logout, leitura da fila, das fichas e do histórico, registro e validação ficam em `data/acessos.local.jsonl` (fora do git, permissão 600), sem conteúdo clínico.
 - **Banco:** `data/db.json` é só a carga inicial. As gravações vão para `data/db.local.json` (fora do git, permissão 600), criptografado com Fernet quando `DB_KEY` está definido.
 - Limite de registros por usuário (ou IP sem login), tamanho máximo do relato e lista de formatos de áudio aceitos.
+- **WhatsApp:** só números listados em `WHATSAPP_ACS` são atendidos, cada um restrito à própria microárea, e toda requisição precisa da assinatura `X-Hub-Signature-256` (App Secret). A lista de pacientes mostra código, grupo e idade, sem nome, e a confirmação não repete dado de saúde. O áudio é baixado da Meta, transcrito e descartado; o relato pendente fica só em memória por 30 min. O conteúdo passa pelos servidores da Meta, por isso a demo usa só dados fictícios; recomenda-se ao ACS ativar mensagens temporárias e apagar a conversa.
 - A IA não diagnostica nem prescreve. Prioridade, prazo e conduta são sempre validados por um profissional, e a decisão fica no `historico_revisao`.
 - Uso real ainda exigiria revisão clínica, avaliação de privacidade/LGPD, login institucional (gov.br/e-SUS), sessões persistentes entre processos e política de retenção.
