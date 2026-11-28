@@ -179,4 +179,4 @@ def test_medidas_com_em_continuam_valendo():
 
 
 def test_nega_ter_fraldas_e_falta():
-    assert estruturar_local("Nega ter fraldas em casa.").necessidade_relatada != "Não informado no relato"
+    assert "Fraldas" in estruturar_local("Nega ter fraldas em casa.").necessidade_relatada
