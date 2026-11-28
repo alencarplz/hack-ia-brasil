@@ -485,6 +485,10 @@ def test_mapa_calor_respeita_negacao_e_alertas():
 
     c = torre(visita("Não teve nenhuma queda. Nega ansiedade.", [], "acompanhamento"))
     assert c["quedas"] == 0 and c["saude_mental"] == 0
+    c = torre(visita("Sem febre e ontem de manhã caiu. Não teve febre mas relata ansiedade.", [], "acompanhamento"))
+    assert c["quedas"] == 1 and c["saude_mental"] == 1
+    assert torre(visita("Tem medo de levar um tombo.", [], "acompanhamento"))["quedas"] == 0
+    assert torre(visita("Nega tristeza e ansiedade.", [], "acompanhamento"))["saude_mental"] == 0
     ar = Alerta(categoria="revisao_prioritaria", motivo="relato de falta de ar", trecho="dificuldade para respirar", origem="regra")
     c = torre(visita("Teve dificuldade para respirar ontem.", [ar], "acompanhamento"))
     assert c["febre_respiratorio"] == 1 and c["alarme"] == 1

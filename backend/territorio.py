@@ -166,12 +166,15 @@ CATEGORIAS_CALOR = [
 ]
 
 
-_NEGA_NO_MAPA = r"\b(nao|nega|negou|sem|nenhum\w*|nunca)\b[^.;,]*$"
+# A negação vale até "mas/porém/porque" ou até um "e" que abre outra oração: "Nega tristeza e ansiedade" nega as duas,
+# "Sem febre e ontem caiu" não nega a queda.
+_NEGA_NO_MAPA = r"\b(nao|nega|negou|sem|nenhum\w*|nunca)\b(?:(?!\b(?:mas|porem|porque)\b|\be \S+ )[^.;,]){0,30}$"
+_SO_RISCO = r"\b(medo|risco|receio|evitar)\b[^.;,]{0,20}$"
 
 
-def _cita(padrao: str, texto: str) -> bool:
-    """Há menção afirmativa: 'Não teve nenhuma queda' e 'Nega ansiedade' não contam."""
-    return any(not re.search(_NEGA_NO_MAPA, texto[: m.start()]) for m in re.finditer(padrao, texto))
+def _cita(padrao: str, texto: str, fora: str = _NEGA_NO_MAPA) -> bool:
+    """Há menção afirmativa: 'Não teve nenhuma queda' e 'Nega ansiedade' não contam; 'Sem febre e ontem caiu' conta."""
+    return any(not re.search(fora, texto[: m.start()]) for m in re.finditer(padrao, texto))
 
 
 def mapa_calor(pacientes: list[Paciente], visitas: list[VisitaRegistro]) -> dict:
@@ -198,7 +201,7 @@ def mapa_calor(pacientes: list[Paciente], visitas: list[VisitaRegistro]) -> dict
             "gestacao": p.grupo == "gestante" or bool(re.search(r"gestant|gravid", cond)),
             "acamados": p.grupo == "idoso_acamado" or "acamad" in cond,
             "febre_respiratorio": bool(re.search(r"febre|tosse|falta de ar|respir", sintomas + " " + motivos)),
-            "quedas": "relato de queda" in motivos or _cita(r"\bqueda|\bcaiu|tombo", relato),
+            "quedas": "relato de queda" in motivos or _cita(r"\bqueda|\bcaiu|tombo", relato, f"{_NEGA_NO_MAPA}|{_SO_RISCO}"),
             "saude_mental": _cita(r"trist|depress|ansied|chora|desanim|se matar|suicid|isolad", relato),
             "social": bool(v and any(a.origem == "social" for a in v.alertas)),
         }
