@@ -30,3 +30,8 @@ def test_anonimizar_endereco_preserva_queixa():
 def test_anonimizar_endereco_numerico():
     texto = anonimizar("Mora na Rua 25 de Março, 12, com febre.")
     assert "Março" not in texto and "12" not in texto and "febre" in texto
+
+
+def test_anonimizar_endereco_esquina_e_sintoma():
+    assert anonimizar("Na Rua 25 de Março sentiu tontura.") == "Na [ENDEREÇO REMOVIDO] sentiu tontura."
+    assert anonimizar("Esquina da Rua 7 com a Av. Brasil, 30.") == "Esquina da [ENDEREÇO REMOVIDO] com a [ENDEREÇO REMOVIDO]."

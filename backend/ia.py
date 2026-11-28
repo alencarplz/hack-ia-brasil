@@ -31,14 +31,16 @@ Responda apenas com o JSON no schema fornecido.
 
 PROMPT_TRANSCRICAO = "Transcreva literalmente este áudio em português do Brasil. Responda apenas com a transcrição, sem comentários."
 
+_NOME_VIA = r"([A-ZÀ-Ý][^\W\d]*|\d+)"
+
 _PADROES_PII = [
     (r"\b\d{3}[\s.]?\d{4}[\s.]?\d{4}[\s.]?\d{4}\b", "[CNS REMOVIDO]"),
     (r"\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b", "[CPF REMOVIDO]"),
     (r"\b\d{5}-?\d{3}\b", "[CEP REMOVIDO]"),
     (r"(\(?\d{2}\)?\s?)?9?\d{4}-?\d{4}\b", "[TELEFONE REMOVIDO]"),
     (
-        r"\b(rua|r\.|avenida|av\.|travessa|tv\.)\s+(\d+\s+)?(d[aeo]s?\s+)?[^\W\d]+"
-        r"(\s+(?!(e|mas|com|que|onde|tem|teve|ela|ele|esta|segue)\b)[^\W\d]+){0,3}(,?\s*(n[º°o.]?\s*)?\d+)?",
+        r"\b(?i:rua|r\.|avenida|av\.|travessa|tv\.)\s+(d[aeo]s?\s+)?"
+        rf"{_NOME_VIA}((\s+d[aeo]s?)?\s+{_NOME_VIA})*(,?\s*(n[º°o.]?\s*)?\d+)?",
         "[ENDEREÇO REMOVIDO]",
     ),
 ]
@@ -46,7 +48,7 @@ _PADROES_PII = [
 
 def anonimizar(texto: str) -> str:
     for padrao, troca in _PADROES_PII:
-        texto = re.sub(padrao, troca, texto, flags=re.IGNORECASE)
+        texto = re.sub(padrao, troca, texto)
     return texto
 
 
