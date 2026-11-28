@@ -20,3 +20,8 @@ def test_mock_estrutura_dona_maria(monkeypatch):
 
 def test_anonimizar_cns_com_espacos():
     assert "0010" not in anonimizar("CNS 898 0010 0000 0003, acamada.")
+
+
+def test_anonimizar_endereco_preserva_queixa():
+    texto = anonimizar("Mora na Rua das Flores 12 e tem tontura ao levantar.")
+    assert "Flores" not in texto and "tontura ao levantar" in texto

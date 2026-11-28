@@ -36,7 +36,11 @@ _PADROES_PII = [
     (r"\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b", "[CPF REMOVIDO]"),
     (r"\b\d{5}-?\d{3}\b", "[CEP REMOVIDO]"),
     (r"(\(?\d{2}\)?\s?)?9?\d{4}-?\d{4}\b", "[TELEFONE REMOVIDO]"),
-    (r"\b(rua|r\.|avenida|av\.|travessa|tv\.)\s+[^,.;\n]+(,?\s*(n[º°o.]?\s*)?\d+)?", "[ENDEREÇO REMOVIDO]"),
+    (
+        r"\b(rua|r\.|avenida|av\.|travessa|tv\.)\s+(d[aeo]s?\s+)?[^\W\d]+"
+        r"(\s+(?!(e|mas|com|que|onde|tem|teve|ela|ele|esta|segue)\b)[^\W\d]+){0,3}(,?\s*(n[º°o.]?\s*)?\d+)?",
+        "[ENDEREÇO REMOVIDO]",
+    ),
 ]
 
 
