@@ -34,7 +34,7 @@ PROMPT_TRANSCRICAO = "Transcreva literalmente este áudio em português do Brasi
 
 _NOME_VIA = r"([A-ZÀ-Ý][^\W\d]*|\d+)"
 
-_NOME_PROPRIO = r"[A-ZÀ-Ý][^\W\d]*((\s+d[aeo]s?)?\s+[A-ZÀ-Ý][^\W\d]*)*"
+_NOME_PROPRIO = r"[A-ZÀ-Ý][^\W\d]*(([ \t]+d[aeo]s?)?[ \t]+[A-ZÀ-Ý][^\W\d]*)*"
 _HONORIFICOS = {"dona", "seu", "sr", "sra", "senhor", "senhora", "d", "da", "de", "do", "das", "dos"}
 
 _PADROES_PII = [
@@ -49,7 +49,7 @@ _PADROES_PII = [
         rf"((\s+d[aeo]s?)?\s+{_NOME_VIA})*(,?\s*(n[º°o.]?\s*)?\d+)?",
         "[ENDEREÇO REMOVIDO]",
     ),
-    (r"\b(Rua|R\.|Avenida|Av\.|Travessa|Tv\.)\s+\d+(,?\s*(n[º°o.]?\s*)?\d+)?\b", "[ENDEREÇO REMOVIDO]"),
+    (r"\b(?i:rua|r\.|avenida|av\.|travessa|tv\.)\s+\d+(,?\s*(n[º°o.]?\s*)?\d+)?\b", "[ENDEREÇO REMOVIDO]"),
     (
         r"\b(?i:rua|avenida|travessa)\s+[a-zà-ÿ]+(\s+[a-zà-ÿ]+){0,3}(,\s*(n[º°o.]?\s*)?|\s+n[º°o.]\s*)\d+",
         "[ENDEREÇO REMOVIDO]",
