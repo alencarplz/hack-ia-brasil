@@ -150,7 +150,7 @@ def test_cadastro_cria_conta_e_exige_login(client):
         r = client.post("/cadastro", json={"nome": "Ana ACS", "login": "ana.acs", "papel": "acs", "microarea": "Mangabeira", "senha": "senha-forte-1"})
         assert r.status_code == 201 and r.json()["microarea"] == "Mangabeira"
         assert client.get("/sessao").json()["usuario"]["login"] == "ana.acs"
-        assert client.post("/cadastro", json={"nome": "Outra", "login": "ana.acs", "papel": "ubs", "senha": "senha-forte-2"}).status_code == 409
+        assert client.post("/cadastro", json={"nome": "Outra", "login": "ana.acs", "papel": "acs", "microarea": "Torre", "senha": "senha-forte-2"}).status_code == 409
         assert client.post("/cadastro", json={"nome": "Sem bairro", "login": "sem.bairro", "papel": "acs", "senha": "senha-forte-2"}).status_code == 422
         client.post("/logout")
         assert client.get("/fila-ubs").status_code == 401
@@ -164,5 +164,13 @@ def test_cadastro_cria_conta_e_exige_login(client):
 
 def test_cadastro_com_codigo_da_unidade(client, monkeypatch):
     monkeypatch.setenv("CODIGO_CADASTRO", "ubs-123")
-    corpo = {"nome": "Enf. Bia", "login": "bia", "papel": "ubs", "senha": "senha-forte-1"}
+    corpo = {"nome": "Ana", "login": "ana2", "papel": "acs", "microarea": "Torre", "senha": "senha-forte-1"}
     assert client.post("/cadastro", json=corpo).status_code == 403
+
+
+def test_cadastro_ubs_exige_codigo_da_equipe(client, monkeypatch):
+    corpo = {"nome": "Enf. Bia", "login": "bia", "papel": "ubs", "senha": "senha-forte-1"}
+    monkeypatch.delenv("CODIGO_CADASTRO_UBS", raising=False)
+    assert client.post("/cadastro", json=corpo).status_code == 403
+    monkeypatch.setenv("CODIGO_CADASTRO_UBS", "equipe-9")
+    assert client.post("/cadastro", json={**corpo, "codigo": "errado"}).status_code == 403

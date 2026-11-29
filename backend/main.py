@@ -200,11 +200,16 @@ def listar_microareas():
 
 @app.post("/cadastro", response_model=Usuario, status_code=201)
 def cadastrar(body: CadastroInput, request: Request, response: Response):
-    """Cadastro do ACS ou da equipe da UBS. Com CODIGO_CADASTRO no .env, só entra quem souber o código da unidade."""
+    """Cadastro do ACS ou da equipe da UBS. A UBS sempre exige CODIGO_CADASTRO_UBS; o ACS exige CODIGO_CADASTRO quando definido."""
     limite_login.registrar(f"{request.client.host if request.client else '?'}:cadastro")
-    codigo = os.getenv("CODIGO_CADASTRO", "")
-    if codigo and not hmac.compare_digest(body.codigo or "", codigo):
-        raise HTTPException(403, "Código da unidade inválido")
+    if body.papel == "ubs":
+        codigo = os.getenv("CODIGO_CADASTRO_UBS", "")
+        if not codigo or not hmac.compare_digest(body.codigo or "", codigo):
+            raise HTTPException(403, "Cadastro da equipe UBS exige o código da equipe (CODIGO_CADASTRO_UBS)")
+    else:
+        codigo = os.getenv("CODIGO_CADASTRO", "")
+        if codigo and not hmac.compare_digest(body.codigo or "", codigo):
+            raise HTTPException(403, "Código da unidade inválido")
     if body.papel == "acs" and body.microarea not in COORDENADAS_MICROAREAS:
         raise HTTPException(422, "Escolha a microárea do ACS")
     usuario = Usuario(nome=body.nome.strip(), papel=body.papel, login=body.login.lower(),

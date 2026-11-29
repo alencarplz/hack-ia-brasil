@@ -27,6 +27,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("AUDITORIA_PATH", str(tmp_path / "acessos.jsonl"))
     monkeypatch.delenv("USUARIOS", raising=False)
     seguranca.sessoes._dados.clear()
+    seguranca.limite_login._hits.clear()
     main.app.dependency_overrides[seguranca.limite_visitas] = lambda: None
     yield TestClient(main.app)
     main.app.dependency_overrides.clear()

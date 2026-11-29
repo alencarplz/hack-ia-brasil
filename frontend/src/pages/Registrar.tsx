@@ -83,7 +83,8 @@ export default function Registrar() {
     const usar = (ps: Paciente[]) => {
       setPacientes(ps)
       const pedido = ps.find((p) => p.id === pacientePedido)
-      if (pedido || ps[0]) setPacienteId((pedido ?? ps[0]).id)
+      if (pedido) setPacienteId(pedido.id)
+      else if (!pacientePedido && ps[0]) setPacienteId(ps[0].id)
     }
     api.pacientes().then((ps) => {
       localStorage.setItem(CACHE_PACIENTES, JSON.stringify(ps.map(semEndereco)))

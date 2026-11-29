@@ -21,11 +21,11 @@ const POR_GRUPO: Record<string, PerguntaRoteiro[]> = {
   gestante: [
     { pergunta: 'Quando foi a última consulta de pré-natal?', inserir: 'Última consulta de pré-natal: ' },
     { pergunta: 'O bebê está mexendo como antes?', inserir: 'Sobre o bebê mexer: ' },
-    { pergunta: 'Teve sangramento, perda de líquido, inchaço ou dor de cabeça forte?', inserir: 'Sobre sangramento, inchaço ou dor de cabeça: ' },
+    { pergunta: 'Teve sangramento, perda de líquido, inchaço ou dor de cabeça forte?', inserir: 'Sinais de alerta da gestação (resposta): ' },
     { pergunta: 'Vacinas da gestação em dia?', inserir: 'Vacinas da gestação: ' },
   ],
   idoso_acamado: [
-    { pergunta: 'Teve alguma queda ou tontura?', inserir: 'Sobre quedas e tontura: ' },
+    { pergunta: 'Teve alguma queda ou tontura?', inserir: 'Equilíbrio ao andar (resposta): ' },
     { pergunta: 'Está comendo e bebendo água bem?', inserir: 'Alimentação e água: ' },
     { pergunta: 'Tem ferida ou vermelhidão na pele (costas, calcanhar)?', inserir: 'Pele e feridas: ' },
     { pergunta: 'Quem cuida? O cuidador está dando conta?', inserir: 'Sobre o cuidador: ' },
@@ -33,7 +33,7 @@ const POR_GRUPO: Record<string, PerguntaRoteiro[]> = {
   cronico: [
     { pergunta: 'Mediu a pressão ou a glicemia? Qual valor?', inserir: 'Pressão/glicemia medida: ' },
     { pergunta: 'Quando foi a última consulta na UBS?', inserir: 'Última consulta na UBS: ' },
-    { pergunta: 'Sentiu dor no peito, falta de ar ou visão embaçada?', inserir: 'Sobre dor no peito, falta de ar ou visão: ' },
+    { pergunta: 'Sentiu dor no peito, falta de ar ou visão embaçada?', inserir: 'Sinais de alerta do coração (resposta): ' },
     { pergunta: 'Como está a alimentação (sal, açúcar)?', inserir: 'Alimentação: ' },
   ],
   vulnerabilidade_social: [

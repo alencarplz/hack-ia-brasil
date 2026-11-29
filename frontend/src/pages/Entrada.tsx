@@ -80,7 +80,7 @@ export default function Entrada({ demo, onEntrar }: { demo: boolean; onEntrar: (
           </label>
         )}
         <label>Senha<input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete={aba === 'entrar' ? 'current-password' : 'new-password'} minLength={aba === 'cadastro' ? 8 : undefined} required /></label>
-        {aba === 'cadastro' && <label>Código da unidade <small>(se a UBS exigir)</small><input value={codigo} onChange={(e) => setCodigo(e.target.value)} autoComplete="off" /></label>}
+        {aba === 'cadastro' && <label>{papel === 'ubs' ? 'Código da equipe UBS' : 'Código da unidade'} <small>{papel === 'ubs' ? '(obrigatório)' : '(se a UBS exigir)'}</small><input value={codigo} onChange={(e) => setCodigo(e.target.value)} autoComplete="off" required={papel === 'ubs'} /></label>}
         {erro && <p className="erro" role="alert">{erro}</p>}
         <button type="submit" className="btn-primario" disabled={enviando}>{enviando ? 'Aguarde…' : aba === 'entrar' ? 'Entrar' : 'Criar cadastro e entrar'}</button>
         {demo && <button type="button" className="btn-demo" onClick={() => onEntrar(null)}>Entrar no modo demo, sem login</button>}

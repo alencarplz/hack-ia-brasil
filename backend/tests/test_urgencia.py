@@ -17,6 +17,8 @@ URGENCIAS = [
     "Febre alta há dois dias.",
     "Está confusa, não reconhece a filha.",
     "Caso grave, precisa de atenção urgente.",
+    "Está com dor muito forte no peito.",
+    "Paciente não acorda.",
 ]
 
 
@@ -72,3 +74,13 @@ def test_decisao_da_ubs_volta_para_o_acs(client):
     assert item["tipo"] == "pedido_ubs" and any("conferir a pressão" in m for m in item["motivos"])
     assert any(t["descricao"] == "Voltar amanhã e conferir a pressão" for t in client.get("/pacientes/p9/tarefas").json())
     assert client.get(f"/visitas/{v['id']}").json()["historico_revisao"][-1]["revisor"] == "Enf. Carla"
+
+
+@pytest.mark.parametrize("prefixo", [
+    "Sinais de alerta da gestação (resposta): nega tudo.",
+    "Equilíbrio ao andar (resposta): anda bem.",
+    "Sinais de alerta do coração (resposta): nada a relatar.",
+])
+def test_atalhos_do_roteiro_nao_geram_alerta(client, prefixo):
+    v = client.post("/visitas", data={"paciente_id": "p9", "relato_texto": prefixo}).json()
+    assert v["prioridade"] != "revisao_prioritaria"

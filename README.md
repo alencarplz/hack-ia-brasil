@@ -164,6 +164,7 @@ A demonstração local funciona sem chave e sem login. Use apenas dados fictíci
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | A chave ativa a estruturação com Gemini; o modelo padrão é `gemini-2.5-flash`. Sem chave ou com `IA_MOCK=1`, a ficha usa regras locais. |
 | `TRANSCRICAO`, `WHISPER_MODEL` | O padrão é transcrição local por Whisper; o modelo pode ser baixado no primeiro uso. `TRANSCRICAO=gemini` envia o áudio ao Gemini, salvo se `ENVIAR_AUDIO_IA=0`. |
 | `USUARIOS`, `DB_KEY` | Configuram, respectivamente, o login por perfil (`acs` ou `ubs`) e a criptografia do banco local. Veja [`backend/.env.example`](backend/.env.example). |
+| `CODIGO_CADASTRO_UBS` | Código que a equipe da UBS informa para criar o cadastro com perfil UBS. Sem ele definido, ninguém se cadastra como UBS pela tela. |
 | `CODIGO_CADASTRO` | Opcional. Quando definido, a tela "Criar cadastro" só aceita quem informar esse código da unidade. Sem nenhuma conta, o app abre em modo demo; o primeiro cadastro passa a exigir login para todos. |
 | `VITE_API_URL` | Opcional no frontend. O padrão é `/api`, encaminhado pelo Vite à porta 8000. Para chamadas diretas de outra origem, confira `CORS_ORIGINS` no backend. |
 

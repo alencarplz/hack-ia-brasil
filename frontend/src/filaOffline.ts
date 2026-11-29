@@ -63,6 +63,7 @@ export const eDoDono = (e: EnvioPendente) => (e.dono ?? null) === dono
 export function limparDadosLocais() {
   localStorage.removeItem(CACHE_PACIENTES)
   localStorage.removeItem(CHAVE_RECEBIDAS)
+  Object.keys(localStorage).filter((k) => k.startsWith('copiloto:meu-dia')).forEach((k) => localStorage.removeItem(k))
   avisar()
 }
 
