@@ -80,6 +80,12 @@ def envio(v: VisitaRegistro, nome: str, hoje: datetime) -> EnvioACS:
     )
 
 
+def _envios(visitas: list[VisitaRegistro], daqui: dict[str, Paciente], hoje: datetime, recentes: int = 10) -> list[EnvioACS]:
+    """As 10 mais recentes e, além delas, toda visita que ainda pede ação (urgente sem confirmação ou decisão não lida)."""
+    todos = [envio(v, daqui[v.paciente_id].nome_ficticio, hoje) for v in sorted(visitas, key=lambda v: v.data, reverse=True)]
+    return [e for n, e in enumerate(todos) if n < recentes or e.alerta_sem_confirmacao or e.etapa == "decidida"]
+
+
 class NumerosACS(BaseModel):
     pessoas: int
     visitas_mes: int
@@ -203,5 +209,5 @@ def meu_dia(
     return MeuDia(
         microarea=microarea, acs=acs or [], inicio=f"{INICIO_TURNO[0]:02d}:{INICIO_TURNO[1]:02d}",
         fim_previsto=fim_previsto, para_amanha=para_amanha, roteiro=itens, respostas=respostas[:10], numeros=numeros,
-        envios=[envio(v, daqui[v.paciente_id].nome_ficticio, hoje) for v in sorted(visitas, key=lambda v: v.data, reverse=True)[:10]],
+        envios=_envios(visitas, daqui, hoje),
     )

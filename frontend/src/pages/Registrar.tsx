@@ -219,6 +219,11 @@ export default function Registrar() {
       if (!criado) { setEnviando(false); return }
       alvo = criado
     }
+    if (!alvo?.id && !pacienteId) {
+      setAviso('Escolha o paciente antes de enviar.')
+      setEnviando(false)
+      return
+    }
     const envio: EnvioPendente = {
       id_local: corrigindo?.id_local ?? novoIdLocal(),
       paciente_id: alvo?.id ?? pacienteId,
@@ -334,6 +339,7 @@ export default function Registrar() {
           <label>
             Paciente
             <select value={pacienteId} onChange={(e) => setPacienteId(e.target.value)}>
+              {!pacienteId && <option value="" disabled>Escolha o paciente</option>}
               {pacientes.map((p) => (
                 <option key={p.id} value={p.id}>{p.nome_ficticio} · {p.idade} anos · {p.microarea}</option>
               ))}

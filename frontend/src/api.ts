@@ -71,7 +71,8 @@ export const api = {
   editarVisita: (id: string, body: VisitaEdicao) =>
     req<VisitaRegistro>(`/visitas/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   confirmarRecebimento: (id: string) => req<VisitaRegistro>(`/visitas/${id}/recebimento`, { method: 'POST' }),
-  ciente: (id: string) => req<VisitaRegistro>(`/visitas/${id}/ciente`, { method: 'POST' }),
+  ciente: (id: string, decididaEm?: string | null) =>
+    req<VisitaRegistro>(`/visitas/${id}/ciente${decididaEm ? `?decidida_em=${encodeURIComponent(decididaEm)}` : ''}`, { method: 'POST' }),
   validar: (id: string, body: ValidacaoInput) =>
     req<VisitaRegistro>(`/visitas/${id}/validacao`, {
       method: 'PATCH',

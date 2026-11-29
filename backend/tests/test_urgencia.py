@@ -124,3 +124,17 @@ def test_decisao_confirma_recebimento(client):
     decisao = {"revisor": "Enf. Carla", "status": "revisado", "prioridade_final": "atencao", "conduta": "Retorno amanhã."}
     r = client.patch(f"/visitas/{v['id']}/validacao", json=decisao).json()
     assert r["confirmada_ubs_por"] == "Enf. Carla"
+
+
+@pytest.mark.parametrize("relato", ["Dor lombar sem dor no peito.", "Paciente não acorda mais cedo como antes."])
+def test_negacoes_e_sono_nao_viram_urgencia(client, relato):
+    v = client.post("/visitas", data={"paciente_id": "p9", "relato_texto": relato}).json()
+    assert v["prioridade"] != "revisao_prioritaria"
+
+
+def test_ciente_exige_a_decisao_lida(client):
+    v = client.post("/visitas", data={"paciente_id": "p9", "relato_texto": "Desmaiou ontem."}).json()
+    decisao = {"revisor": "Enf. Carla", "status": "revisado", "prioridade_final": "atencao", "conduta": "Retorno amanhã."}
+    r = client.patch(f"/visitas/{v['id']}/validacao", json=decisao).json()
+    assert client.post(f"/visitas/{v['id']}/ciente", params={"decidida_em": "2000-01-01T00:00:00"}).status_code == 409
+    assert client.post(f"/visitas/{v['id']}/ciente", params={"decidida_em": r["historico_revisao"][-1]["data"]}).status_code == 200

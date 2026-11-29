@@ -38,7 +38,10 @@ export default function MeuDia({ usuario }: { usuario: Usuario | null }) {
         setErro((e as Error).message)
       }
     })
-    return () => { ativo = false }
+    const atualizar = window.setInterval(() => {
+      if (document.visibilityState === 'visible') api.meuDia(microarea).then((d) => { if (ativo) setDia(d) }).catch(() => {})
+    }, 60000)
+    return () => { ativo = false; window.clearInterval(atualizar) }
   }, [microarea])
 
   const trocar = (m: string) => {
@@ -122,7 +125,7 @@ export default function MeuDia({ usuario }: { usuario: Usuario | null }) {
 
             <div className="painel painel-envios">
               <h2>Minhas visitas enviadas</h2>
-              <Envios envios={dia.envios ?? []} onCiente={(id) => api.ciente(id).then(() => api.meuDia(microarea)).then(setDia).catch(() => {})} />
+              <Envios envios={dia.envios ?? []} podeConfirmar={usuario?.papel !== 'ubs'} onCiente={(e) => api.ciente(e.visita_id, e.decidida_em).catch(() => {}).then(() => api.meuDia(microarea)).then(setDia).catch(() => {})} />
             </div>
 
             <div className="painel">
@@ -174,7 +177,7 @@ const ETAPA_LABEL: Record<EnvioACS['etapa'], string> = {
 }
 
 /** Recibo de cada visita enviada: a UBS confirmou? decidiu? o ACS leu o retorno? */
-function Envios({ envios, onCiente }: { envios: EnvioACS[]; onCiente: (id: string) => void }) {
+function Envios({ envios, podeConfirmar, onCiente }: { envios: EnvioACS[]; podeConfirmar: boolean; onCiente: (e: EnvioACS) => void }) {
   if (!envios.length) return <p className="sub">Quando você enviar uma visita, o recibo da UBS aparece aqui.</p>
   return (
     <ul className="envios">
@@ -195,7 +198,7 @@ function Envios({ envios, onCiente }: { envios: EnvioACS[]; onCiente: (id: strin
             <p className="aviso-urgente">Caso prioritário sem confirmação há {duracao(e.minutos_sem_confirmacao ?? 0)}. Ligue para a UBS. Em emergência, ligue 192.</p>
           )}
           <div className="roteiro-acoes">
-            {e.etapa === 'decidida' && <button type="button" className="btn-primario compacto" onClick={() => onCiente(e.visita_id)}>Li o retorno (ciente)</button>}
+            {e.etapa === 'decidida' && podeConfirmar && <button type="button" className="btn-primario compacto" onClick={() => onCiente(e)}>Li o retorno (ciente)</button>}
             <Link to={`/visitas/${e.visita_id}`}>Ver ficha</Link>
           </div>
         </li>

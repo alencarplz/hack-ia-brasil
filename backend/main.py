@@ -545,14 +545,18 @@ def confirmar_recebimento(visita_id: str, usuario: Optional[Usuario] = Depends(e
 
 
 @app.post("/visitas/{visita_id}/ciente", response_model=VisitaRegistro)
-def acs_ciente(visita_id: str, usuario: Optional[Usuario] = Depends(qualquer_perfil)):
-    """O ACS confirma que leu a decisão da UBS; a UBS vê o retorno fechado."""
+def acs_ciente(visita_id: str, decidida_em: Optional[str] = None, usuario: Optional[Usuario] = Depends(qualquer_perfil)):
+    """O ACS confirma que leu a decisão da UBS (a de `decidida_em`); a UBS vê o retorno fechado."""
+    if usuario and usuario.papel != "acs":
+        raise HTTPException(403, "Só o ACS confirma a leitura do retorno")
     with db_lock:
         db = load_db()
         i = _index_visita(db, visita_id)
         visita = VisitaRegistro(**db["visitas"][i])
         if visita.status == "pendente" or not visita.historico_revisao:
             raise HTTPException(409, "A UBS ainda não decidiu esta visita")
+        if decidida_em and decidida_em != visita.historico_revisao[-1].data:
+            raise HTTPException(409, "A UBS registrou uma decisão nova: leia antes de confirmar")
         if not visita.ciente_acs_em:
             visita.ciente_acs_em, visita.ciente_acs_por = _agora(), usuario.nome if usuario else "ACS"
             db["visitas"][i] = visita.model_dump()
