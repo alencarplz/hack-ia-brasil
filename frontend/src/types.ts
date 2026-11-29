@@ -43,6 +43,22 @@ export interface RevisaoLog {
   prioridade_final: Prioridade
   conduta: string
   observacao: string
+  ciente_acs_em?: string | null
+}
+
+export interface EnvioACS {
+  visita_id: string
+  protocolo: string
+  nome_ficticio: string
+  data: string
+  prioridade: Prioridade
+  etapa: 'enviada' | 'recebida' | 'decidida' | 'ciente'
+  confirmada_ubs_em?: string | null
+  confirmada_ubs_por?: string | null
+  decidida_em?: string | null
+  ciente_acs_em?: string | null
+  minutos_sem_confirmacao?: number | null
+  alerta_sem_confirmacao: boolean
 }
 
 export interface VisitaRegistro {
@@ -65,6 +81,10 @@ export interface VisitaRegistro {
   editada_por?: string | null
   decisoes_sugeridas?: DecisaoSugerida[]
   canal?: 'app' | 'whatsapp'
+  confirmada_ubs_em?: string | null
+  confirmada_ubs_por?: string | null
+  ciente_acs_em?: string | null
+  ciente_acs_por?: string | null
 }
 
 export interface DecisaoSugerida {
@@ -165,6 +185,7 @@ export interface RespostaUBS {
 }
 
 export interface MeuDia {
+  envios?: EnvioACS[]
   acs?: string[]
   inicio?: string
   fim_previsto?: string | null

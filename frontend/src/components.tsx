@@ -587,3 +587,32 @@ export function RelatorioSintomas({ visita }: { visita: VisitaRegistro }) {
     </div>
   )
 }
+
+const ETAPAS_RECIBO = ['Enviada', 'Recebida pela UBS', 'Decidida', 'ACS ciente'] as const
+
+/** Recibo da visita: enviada → recebida pela UBS (com quem e quando) → decidida → ACS ciente. */
+export function ReciboVisita({ visita, compacto }: { visita: VisitaRegistro; compacto?: boolean }) {
+  const decidida = visita.status !== 'pendente' && visita.historico_revisao.length > 0
+  const passo = decidida && visita.ciente_acs_em ? 3 : decidida ? 2 : visita.confirmada_ubs_em ? 1 : 0
+  const detalhe = [
+    `Protocolo ${visita.id.replace('v-', '').toUpperCase().slice(0, 8)} · ${formatarHora(visita.recebida_em ?? visita.data)}`,
+    visita.confirmada_ubs_em ? `${visita.confirmada_ubs_por ?? 'Equipe UBS'} · ${formatarHora(visita.confirmada_ubs_em)}` : 'Aguardando a UBS confirmar',
+    decidida ? `${visita.historico_revisao[visita.historico_revisao.length - 1].revisor} · ${formatarHora(visita.historico_revisao[visita.historico_revisao.length - 1].data)}` : '',
+    visita.ciente_acs_em ? `${visita.ciente_acs_por ?? 'ACS'} · ${formatarHora(visita.ciente_acs_em)}` : '',
+  ]
+  return (
+    <ol className={`recibo${compacto ? ' compacto' : ''}`} aria-label="Recibo da visita">
+      {ETAPAS_RECIBO.map((e, i) => (
+        <li key={e} className={i <= passo ? 'feito' : i === passo + 1 ? 'proximo' : ''}>
+          <span className="recibo-ponto" aria-hidden="true">{i <= passo ? '✓' : ''}</span>
+          <span><b>{e}</b>{!compacto && detalhe[i] && <small>{detalhe[i]}</small>}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function formatarHora(iso: string): string {
+  const d = new Date(/(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : `${iso}${FUSO_EQUIPE}`)
+  return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+}

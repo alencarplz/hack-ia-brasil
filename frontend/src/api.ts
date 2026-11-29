@@ -70,6 +70,8 @@ export const api = {
   criarVisita: (form: FormData) => req<VisitaRegistro>('/visitas', { method: 'POST', body: form }),
   editarVisita: (id: string, body: VisitaEdicao) =>
     req<VisitaRegistro>(`/visitas/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  confirmarRecebimento: (id: string) => req<VisitaRegistro>(`/visitas/${id}/recebimento`, { method: 'POST' }),
+  ciente: (id: string) => req<VisitaRegistro>(`/visitas/${id}/ciente`, { method: 'POST' }),
   validar: (id: string, body: ValidacaoInput) =>
     req<VisitaRegistro>(`/visitas/${id}/validacao`, {
       method: 'PATCH',

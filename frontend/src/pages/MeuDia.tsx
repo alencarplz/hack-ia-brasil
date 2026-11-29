@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api, formatarData } from '../api'
 import { Avatar, BadgePrioridade, ListaResumida } from '../components'
 import { GRUPO_LABEL } from '../acs'
-import { MICROAREAS, STATUS_LABEL, type MeuDia as Dia, type Usuario } from '../types'
+import { MICROAREAS, STATUS_LABEL, type EnvioACS, type MeuDia as Dia, type Usuario } from '../types'
 
 const CHAVE_MICROAREA = 'copiloto:microarea-acs'
 const CHAVE_CACHE = 'copiloto:meu-dia'
@@ -120,6 +120,11 @@ export default function MeuDia({ usuario }: { usuario: Usuario | null }) {
               )}
             </div>
 
+            <div className="painel painel-envios">
+              <h2>Minhas visitas enviadas</h2>
+              <Envios envios={dia.envios ?? []} onCiente={(id) => api.ciente(id).then(() => api.meuDia(microarea)).then(setDia).catch(() => {})} />
+            </div>
+
             <div className="painel">
               <h2>Retorno da UBS</h2>
               {dia.respostas.length === 0 ? (
@@ -159,4 +164,49 @@ export function ResumoAgenda({ dia }: { dia: Dia }) {
       {!!dia.para_amanha && <span className="amanha">{dia.para_amanha} para amanhã</span>}
     </p>
   )
+}
+
+const ETAPA_LABEL: Record<EnvioACS['etapa'], string> = {
+  enviada: 'Enviada · aguardando a UBS',
+  recebida: 'Recebida pela UBS',
+  decidida: 'UBS decidiu',
+  ciente: 'Retorno lido',
+}
+
+/** Recibo de cada visita enviada: a UBS confirmou? decidiu? o ACS leu o retorno? */
+function Envios({ envios, onCiente }: { envios: EnvioACS[]; onCiente: (id: string) => void }) {
+  if (!envios.length) return <p className="sub">Quando você enviar uma visita, o recibo da UBS aparece aqui.</p>
+  return (
+    <ul className="envios">
+      {envios.map((e) => (
+        <li key={e.visita_id} className={`envio etapa-${e.etapa}${e.alerta_sem_confirmacao ? ' alerta' : ''}`}>
+          <div className="roteiro-topo">
+            <strong>{e.nome_ficticio}</strong>
+            <span className="selo-etapa">{ETAPA_LABEL[e.etapa]}</span>
+          </div>
+          <span className="sub">
+            Protocolo {e.protocolo} · {formatarData(e.data)}
+            {e.confirmada_ubs_por && ` · confirmada por ${e.confirmada_ubs_por}`}
+          </span>
+          <div className="trilha" aria-hidden="true">
+            {(['enviada', 'recebida', 'decidida', 'ciente'] as const).map((t, i, l) => <i key={t} className={l.indexOf(e.etapa) >= i ? 'ok' : ''} />)}
+          </div>
+          {e.alerta_sem_confirmacao && (
+            <p className="aviso-urgente">Caso prioritário sem confirmação há {duracao(e.minutos_sem_confirmacao ?? 0)}. Ligue para a UBS. Em emergência, ligue 192.</p>
+          )}
+          <div className="roteiro-acoes">
+            {e.etapa === 'decidida' && <button type="button" className="btn-primario compacto" onClick={() => onCiente(e.visita_id)}>Li o retorno (ciente)</button>}
+            <Link to={`/visitas/${e.visita_id}`}>Ver ficha</Link>
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function duracao(min: number): string {
+  if (min < 60) return `${min} min`
+  if (min < 1440) return `${Math.floor(min / 60)} h`
+  const dias = Math.floor(min / 1440)
+  return `${dias} ${dias === 1 ? 'dia' : 'dias'}`
 }

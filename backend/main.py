@@ -508,6 +508,9 @@ def validar_visita(visita_id: str, body: ValidacaoInput, usuario: Optional[Usuar
         visita.historico_revisao.append(RevisaoLog(data=_agora(), **body.model_dump(exclude={"tarefas_acs"})))
         visita.status = body.status
         visita.prioridade = body.prioridade_final
+        if not visita.confirmada_ubs_em:
+            visita.confirmada_ubs_em, visita.confirmada_ubs_por = _agora(), body.revisor
+        visita.ciente_acs_em = visita.ciente_acs_por = None
         db["visitas"][i] = visita.model_dump()
         for descricao in body.tarefas_acs:
             descricao = descricao.strip()
@@ -523,6 +526,38 @@ def validar_visita(visita_id: str, body: ValidacaoInput, usuario: Optional[Usuar
                 db.setdefault("tarefas", []).append(tarefa.model_dump())
         save_db(db)
     auditar(usuario, f"validar:{body.status}", visita_id)
+    return _com_decisoes(db, visita)
+
+
+@app.post("/visitas/{visita_id}/recebimento", response_model=VisitaRegistro)
+def confirmar_recebimento(visita_id: str, usuario: Optional[Usuario] = Depends(exigir("ubs"))):
+    """Recibo da UBS: um profissional confirma que viu a visita. O ACS acompanha em Meu dia."""
+    with db_lock:
+        db = load_db()
+        i = _index_visita(db, visita_id)
+        visita = VisitaRegistro(**db["visitas"][i])
+        if not visita.confirmada_ubs_em:
+            visita.confirmada_ubs_em, visita.confirmada_ubs_por = _agora(), usuario.nome if usuario else "Equipe UBS"
+            db["visitas"][i] = visita.model_dump()
+            save_db(db)
+    auditar(usuario, "confirmar_recebimento", visita_id)
+    return _com_decisoes(db, visita)
+
+
+@app.post("/visitas/{visita_id}/ciente", response_model=VisitaRegistro)
+def acs_ciente(visita_id: str, usuario: Optional[Usuario] = Depends(qualquer_perfil)):
+    """O ACS confirma que leu a decisão da UBS; a UBS vê o retorno fechado."""
+    with db_lock:
+        db = load_db()
+        i = _index_visita(db, visita_id)
+        visita = VisitaRegistro(**db["visitas"][i])
+        if visita.status == "pendente" or not visita.historico_revisao:
+            raise HTTPException(409, "A UBS ainda não decidiu esta visita")
+        if not visita.ciente_acs_em:
+            visita.ciente_acs_em, visita.ciente_acs_por = _agora(), usuario.nome if usuario else "ACS"
+            db["visitas"][i] = visita.model_dump()
+            save_db(db)
+    auditar(usuario, "acs_ciente", visita_id)
     return _com_decisoes(db, visita)
 
 

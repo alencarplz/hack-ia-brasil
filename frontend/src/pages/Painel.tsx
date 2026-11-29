@@ -148,6 +148,7 @@ export default function Painel({ usuario }: { usuario: Usuario | null }) {
                         <span className="cartao-tags">
                           <BadgePrioridade p={v.prioridade} />
                           {v.status !== 'pendente' && <BadgeStatus s={v.status} />}
+                          {v.status === 'pendente' && !v.confirmada_ubs_em && v.prioridade === 'revisao_prioritaria' && <span className="tag-sem-confirmacao">Sem confirmação</span>}
                           {v.audio && <span className="tag-audio">Áudio</span>}
                           {v.canal === 'whatsapp' && <span className="tag-audio tag-whats">WhatsApp</span>}
                         </span>

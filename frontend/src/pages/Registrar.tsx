@@ -6,7 +6,7 @@ import type { Paciente, PacienteNovo, Tarefa, VisitaRegistro } from '../types'
 import { MICROAREAS } from '../types'
 import { orientacoesFamilia, ORIENTACAO_EMERGENCIA, roteiroVisita, type PerguntaRoteiro } from '../acs'
 import { EquipeAgentes } from '../agentes'
-import { Avatar, BadgePrioridade, DecisoesSugeridas, EditarVisita, IconeMic, RegistroFormal, RelatorioSintomas } from '../components'
+import { Avatar, BadgePrioridade, DecisoesSugeridas, EditarVisita, IconeMic, ReciboVisita, RegistroFormal, RelatorioSintomas } from '../components'
 
 const MAX_SEGUNDOS = 60
 const MAX_ARQUIVO_MB = 10
@@ -284,7 +284,7 @@ export default function Registrar() {
     const nome = pacientes.find((p) => p.id === resultado.paciente_id)?.nome_ficticio ?? resultado.paciente_id
     return (
       <section className="registrar">
-        <h1>Visita recebida pela UBS</h1>
+        <h1>Visita enviada à UBS</h1>
         <div className="painel resumo-visita">
           <div className="resumo-visita-topo">
             <Avatar nome={nome} p={resultado.prioridade} />
@@ -301,6 +301,8 @@ export default function Registrar() {
             <EditarVisita visita={resultado} onSalvo={(v) => { setResultado(v); setEditando(false) }} onCancelar={() => setEditando(false)} />
           ) : (
             <>
+              <ReciboVisita visita={resultado} />
+              {resultado.prioridade === 'revisao_prioritaria' && <p className="aviso-urgente">Caso prioritário: acompanhe o recibo em "Meu dia". Se a UBS não confirmar em 15 min, ligue para a unidade. Em emergência, ligue 192.</p>}
               <EquipeAgentes modo="pronto" visita={resultado} />
               <RegistroFormal visita={resultado} paciente={pacientes.find((p) => p.id === resultado.paciente_id)} />
               <RelatorioSintomas visita={resultado} />

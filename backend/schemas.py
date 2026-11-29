@@ -161,6 +161,10 @@ class VisitaRegistro(BaseModel):
     editada_por: Optional[str] = None
     decisoes_sugeridas: list[DecisaoSugerida] = Field(default_factory=list)
     canal: Canal = "app"
+    confirmada_ubs_em: Optional[str] = None
+    confirmada_ubs_por: Optional[str] = None
+    ciente_acs_em: Optional[str] = None
+    ciente_acs_por: Optional[str] = None
 
 
 class VisitaEdicao(BaseModel):

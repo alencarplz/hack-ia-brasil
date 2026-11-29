@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, formatarData } from '../api'
-import { Avatar, BadgePrioridade, BadgeStatus, BadgeTarefa, CartaoAlerta, DecisoesSugeridas, EditarVisita, IconeMic, IndicadorCard, SeletorMunicipio, LerMais, ListaResumida, RelatorioSintomas } from '../components'
+import { Avatar, BadgePrioridade, BadgeStatus, ReciboVisita, BadgeTarefa, CartaoAlerta, DecisoesSugeridas, EditarVisita, IconeMic, IndicadorCard, SeletorMunicipio, LerMais, ListaResumida, RelatorioSintomas } from '../components'
 import { useMunicipio } from '../municipio'
 import type { ContextoMunicipal, Paciente, Prioridade, Status, Tarefa, Usuario, ValidacaoInput, VisitaRegistro } from '../types'
 import { CAMPO_LABEL, PRIORIDADE_LABEL, STATUS_LABEL } from '../types'
@@ -106,6 +106,12 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
           <div className="badges">
             <BadgePrioridade p={visita.prioridade} />
             <BadgeStatus s={visita.status} />
+          </div>
+          <div className="recibo-caso">
+            <ReciboVisita visita={visita} />
+            {!visita.confirmada_ubs_em && usuario?.papel !== 'acs' && (
+              <button type="button" className="btn-primario compacto" onClick={async () => setVisita(await api.confirmarRecebimento(visita.id))}>Confirmar recebimento</button>
+            )}
           </div>
         </div>
       </div>

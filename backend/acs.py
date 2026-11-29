@@ -39,6 +39,45 @@ class RespostaUBS(BaseModel):
     prioridade_final: Prioridade
     conduta: str
     observacao: str = ""
+    ciente_acs_em: Optional[str] = None
+
+
+ALERTA_SEM_CONFIRMACAO_MIN = 15
+EtapaEnvio = Literal["enviada", "recebida", "decidida", "ciente"]
+
+
+class EnvioACS(BaseModel):
+    """Recibo de uma visita enviada pelo ACS: enviada → recebida pela UBS → decidida → ACS ciente."""
+
+    visita_id: str
+    protocolo: str
+    nome_ficticio: str
+    data: str
+    prioridade: Prioridade
+    etapa: EtapaEnvio
+    confirmada_ubs_em: Optional[str] = None
+    confirmada_ubs_por: Optional[str] = None
+    decidida_em: Optional[str] = None
+    ciente_acs_em: Optional[str] = None
+    minutos_sem_confirmacao: Optional[int] = None
+    alerta_sem_confirmacao: bool = False
+
+
+def protocolo(visita_id: str) -> str:
+    return visita_id.replace("v-", "").upper()[:8]
+
+
+def envio(v: VisitaRegistro, nome: str, hoje: datetime) -> EnvioACS:
+    decidida = v.status != "pendente" and bool(v.historico_revisao)
+    etapa: EtapaEnvio = "ciente" if decidida and v.ciente_acs_em else "decidida" if decidida else "recebida" if v.confirmada_ubs_em else "enviada"
+    espera = None if v.confirmada_ubs_em else max(0, int((hoje - _data(v.recebida_em or v.data)).total_seconds() // 60))
+    return EnvioACS(
+        visita_id=v.id, protocolo=protocolo(v.id), nome_ficticio=nome, data=v.data, prioridade=v.prioridade, etapa=etapa,
+        confirmada_ubs_em=v.confirmada_ubs_em, confirmada_ubs_por=v.confirmada_ubs_por,
+        decidida_em=v.historico_revisao[-1].data if decidida else None, ciente_acs_em=v.ciente_acs_em,
+        minutos_sem_confirmacao=espera,
+        alerta_sem_confirmacao=espera is not None and v.prioridade == "revisao_prioritaria" and espera >= ALERTA_SEM_CONFIRMACAO_MIN,
+    )
 
 
 class NumerosACS(BaseModel):
@@ -57,6 +96,7 @@ class MeuDia(BaseModel):
     para_amanha: int = 0
     roteiro: list[ItemRoteiro]
     respostas: list[RespostaUBS]
+    envios: list[EnvioACS] = []
     numeros: NumerosACS
 
 
@@ -145,7 +185,7 @@ def meu_dia(
             visita_id=v.id, paciente_id=v.paciente_id, nome_ficticio=daqui[v.paciente_id].nome_ficticio,
             data=v.historico_revisao[-1].data, revisor=v.historico_revisao[-1].revisor, status=v.historico_revisao[-1].status,
             prioridade_final=v.historico_revisao[-1].prioridade_final, conduta=v.historico_revisao[-1].conduta,
-            observacao=v.historico_revisao[-1].observacao,
+            observacao=v.historico_revisao[-1].observacao, ciente_acs_em=v.ciente_acs_em,
         )
         for v in visitas
         if v.status != "pendente" and v.historico_revisao
@@ -163,4 +203,5 @@ def meu_dia(
     return MeuDia(
         microarea=microarea, acs=acs or [], inicio=f"{INICIO_TURNO[0]:02d}:{INICIO_TURNO[1]:02d}",
         fim_previsto=fim_previsto, para_amanha=para_amanha, roteiro=itens, respostas=respostas[:10], numeros=numeros,
+        envios=[envio(v, daqui[v.paciente_id].nome_ficticio, hoje) for v in sorted(visitas, key=lambda v: v.data, reverse=True)[:10]],
     )

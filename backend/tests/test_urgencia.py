@@ -84,3 +84,43 @@ def test_decisao_da_ubs_volta_para_o_acs(client):
 def test_atalhos_do_roteiro_nao_geram_alerta(client, prefixo):
     v = client.post("/visitas", data={"paciente_id": "p9", "relato_texto": prefixo}).json()
     assert v["prioridade"] != "revisao_prioritaria"
+
+
+def _envio(client, visita_id):
+    dia = client.get("/meu-dia", params={"microarea": "Tambaú"}).json()
+    return next(e for e in dia["envios"] if e["visita_id"] == visita_id)
+
+
+def test_recibo_enviada_recebida_decidida_ciente(client):
+    v = client.post("/visitas", data={"paciente_id": "p9", "relato_texto": "Está com falta de ar."}).json()
+    e = _envio(client, v["id"])
+    assert e["etapa"] == "enviada" and e["protocolo"] and e["minutos_sem_confirmacao"] == 0 and not e["alerta_sem_confirmacao"]
+    assert client.post(f"/visitas/{v['id']}/ciente").status_code == 409
+
+    r = client.post(f"/visitas/{v['id']}/recebimento").json()
+    assert r["confirmada_ubs_em"] and r["confirmada_ubs_por"]
+    assert _envio(client, v["id"])["etapa"] == "recebida"
+
+    decisao = {"revisor": "Enf. Carla", "status": "revisado", "prioridade_final": "revisao_prioritaria", "conduta": "Equipe vai hoje."}
+    client.patch(f"/visitas/{v['id']}/validacao", json=decisao)
+    assert _envio(client, v["id"])["etapa"] == "decidida"
+    assert client.post(f"/visitas/{v['id']}/ciente").status_code == 200
+    assert _envio(client, v["id"])["etapa"] == "ciente"
+
+
+def test_urgencia_sem_confirmacao_gera_aviso(client):
+    from main import load_db, save_db
+    v = client.post("/visitas", data={"paciente_id": "p9", "relato_texto": "Teve uma convulsão."}).json()
+    db = load_db()
+    for x in db["visitas"]:
+        if x["id"] == v["id"]:
+            x["recebida_em"] = "2020-01-01T08:00:00"
+    save_db(db)
+    assert _envio(client, v["id"])["alerta_sem_confirmacao"] is True
+
+
+def test_decisao_confirma_recebimento(client):
+    v = client.post("/visitas", data={"paciente_id": "p9", "relato_texto": "Desmaiou no banheiro."}).json()
+    decisao = {"revisor": "Enf. Carla", "status": "revisado", "prioridade_final": "atencao", "conduta": "Retorno amanhã."}
+    r = client.patch(f"/visitas/{v['id']}/validacao", json=decisao).json()
+    assert r["confirmada_ubs_por"] == "Enf. Carla"
