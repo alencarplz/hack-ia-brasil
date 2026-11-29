@@ -148,6 +148,8 @@ export interface ItemRoteiro {
   motivos: string[]
   dias_sem_visita: number | null
   ultima_visita_id: string | null
+  horario?: string | null
+  duracao_min?: number
 }
 
 export interface RespostaUBS {
@@ -163,6 +165,10 @@ export interface RespostaUBS {
 }
 
 export interface MeuDia {
+  acs?: string[]
+  inicio?: string
+  fim_previsto?: string | null
+  para_amanha?: number
   microarea: string
   roteiro: ItemRoteiro[]
   respostas: RespostaUBS[]

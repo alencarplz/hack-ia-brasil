@@ -3,7 +3,7 @@
 Tudo é calculado a partir do cadastro, das visitas e dos pedidos da UBS, sem guardar registros novos.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Literal, Optional
 
 from pydantic import BaseModel
@@ -25,6 +25,8 @@ class ItemRoteiro(BaseModel):
     motivos: list[str]
     dias_sem_visita: Optional[int]
     ultima_visita_id: Optional[str]
+    horario: Optional[str] = None
+    duracao_min: int = 0
 
 
 class RespostaUBS(BaseModel):
@@ -49,13 +51,62 @@ class NumerosACS(BaseModel):
 
 class MeuDia(BaseModel):
     microarea: str
+    acs: list[str] = []
+    inicio: str = ""
+    fim_previsto: Optional[str] = None
+    para_amanha: int = 0
     roteiro: list[ItemRoteiro]
     respostas: list[RespostaUBS]
     numeros: NumerosACS
 
 
+DURACAO_VISITA = {"revisao_prioritaria": 40, "atencao": 30, "acompanhamento": 20}
+DESLOCAMENTO_MIN = 10
+DESLOCAMENTO_MESMA_RUA_MIN = 3
+INICIO_TURNO, FIM_TURNO = (8, 0), (12, 0)
+
+
+def _rua(endereco: Optional[str]) -> str:
+    return (endereco or "").split(",")[0].strip().lower()
+
+
+def agendar(itens: list[ItemRoteiro], hoje: datetime) -> tuple[list[ItemRoteiro], Optional[str], int]:
+    """Agenda do turno: mantém a ordem de prioridade e, dentro de cada faixa, junta as casas da mesma rua.
+
+    Cada visita dura conforme a gravidade, mais o deslocamento; o que não cabe até o fim do turno fica para amanhã.
+    """
+    faixas: dict[tuple, list[ItemRoteiro]] = {}
+    for i in itens:
+        faixas.setdefault((i.tipo != "pedido_ubs", -ORDEM_PRIORIDADE[i.gravidade]), []).append(i)
+    ordenados: list[ItemRoteiro] = []
+    for chave in sorted(faixas):
+        ruas: dict[str, list[ItemRoteiro]] = {}
+        for i in faixas[chave]:
+            ruas.setdefault(_rua(i.endereco) or i.paciente_id, []).append(i)
+        for grupo in ruas.values():
+            ordenados.extend(grupo)
+
+    relogio = hoje.replace(hour=INICIO_TURNO[0], minute=INICIO_TURNO[1], second=0, microsecond=0)
+    fim = relogio.replace(hour=FIM_TURNO[0], minute=FIM_TURNO[1])
+    agenda, fim_previsto, sobra, rua_anterior = [], None, 0, None
+    for i in ordenados:
+        duracao = DURACAO_VISITA[i.gravidade]
+        rua = _rua(i.endereco)
+        desloc = 0 if rua_anterior is None else (DESLOCAMENTO_MESMA_RUA_MIN if rua and rua == rua_anterior else DESLOCAMENTO_MIN)
+        chegada = relogio + timedelta(minutes=desloc)
+        if chegada + timedelta(minutes=duracao) > fim:
+            sobra += 1
+            agenda.append(i.model_copy(update={"duracao_min": duracao}))
+            continue
+        agenda.append(i.model_copy(update={"horario": chegada.strftime("%H:%M"), "duracao_min": duracao}))
+        relogio, rua_anterior = chegada + timedelta(minutes=duracao), rua
+        fim_previsto = relogio.strftime("%H:%M")
+    return agenda, fim_previsto, sobra
+
+
 def meu_dia(
-    pacientes: list[Paciente], visitas: list[VisitaRegistro], tarefas: list[Tarefa], microarea: str, hoje: datetime
+    pacientes: list[Paciente], visitas: list[VisitaRegistro], tarefas: list[Tarefa], microarea: str, hoje: datetime,
+    acs: Optional[list[str]] = None,
 ) -> MeuDia:
     daqui = {p.id: p for p in pacientes if p.microarea == microarea}
     visitas = [v for v in visitas if v.paciente_id in daqui]
@@ -108,4 +159,8 @@ def meu_dia(
         pedidos_abertos=sum(len(ts) for ts in abertas.values()),
         no_roteiro=len(itens),
     )
-    return MeuDia(microarea=microarea, roteiro=itens, respostas=respostas[:10], numeros=numeros)
+    itens, fim_previsto, para_amanha = agendar(itens, hoje)
+    return MeuDia(
+        microarea=microarea, acs=acs or [], inicio=f"{INICIO_TURNO[0]:02d}:{INICIO_TURNO[1]:02d}",
+        fim_previsto=fim_previsto, para_amanha=para_amanha, roteiro=itens, respostas=respostas[:10], numeros=numeros,
+    )

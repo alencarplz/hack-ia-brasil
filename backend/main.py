@@ -586,8 +586,32 @@ def meu_dia(microarea: Optional[str] = None, usuario: Optional[Usuario] = Depend
     db = load_db()
     auditar(usuario, "ver_meu_dia", alvo)
     return calcular_meu_dia(
-        [Paciente(**p) for p in db["pacientes"]], [VisitaRegistro(**v) for v in db["visitas"]], _tarefas(db), alvo, agora_local()
+        [Paciente(**p) for p in db["pacientes"]], [VisitaRegistro(**v) for v in db["visitas"]], _tarefas(db), alvo, agora_local(),
+        _acs_por_microarea(db).get(alvo, []),
     )
+
+
+def _acs_por_microarea(db: dict) -> dict[str, list[str]]:
+    por_area: dict[str, list[str]] = {}
+    for c in db.get("usuarios", []):
+        u = c.get("usuario", {})
+        if u.get("papel") == "acs" and u.get("microarea"):
+            por_area.setdefault(u["microarea"], []).append(u["nome"])
+    return por_area
+
+
+@app.get("/roteiros", response_model=list[MeuDia])
+def roteiros_dos_acs(usuario: Optional[Usuario] = Depends(qualquer_perfil)):
+    """Visão da UBS: a agenda do dia de cada microárea com pacientes ou ACS, cruzando o cadastro com os ACS de cada área."""
+    if usuario and usuario.papel != "ubs":
+        raise HTTPException(403, "Só a equipe da UBS vê os roteiros de todos os ACS")
+    db = load_db()
+    auditar(usuario, "ver_roteiros")
+    pacientes = [Paciente(**p) for p in db["pacientes"]]
+    visitas, tarefas, hoje, acs = [VisitaRegistro(**v) for v in db["visitas"]], _tarefas(db), agora_local(), _acs_por_microarea(db)
+    areas = [m for m in COORDENADAS_MICROAREAS if m in acs or any(p.microarea == m for p in pacientes)]
+    dias = [calcular_meu_dia(pacientes, visitas, tarefas, m, hoje, acs.get(m, [])) for m in areas]
+    return sorted(dias, key=lambda d: (-d.numeros.pedidos_abertos, -len(d.roteiro), d.microarea))
 
 
 @app.get("/busca-ativa", response_model=list[ItemBuscaAtiva])

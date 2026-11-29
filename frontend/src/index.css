@@ -802,3 +802,17 @@ a.btn-primario { display: inline-flex; align-items: center; justify-content: cen
 }
 @media (max-width: 860px) { .banner-acs { max-width: 100%; } .equipe-agentes ol { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 480px) { .equipe-agentes ol { grid-template-columns: 1fr; } }
+
+/* Agenda do dia (Meu dia e Roteiros dos ACS) */
+.roteiro-hora { min-width: 3.1rem; padding: .2rem .4rem; border-radius: 8px; background: var(--azul-claro, #e8f0ff); color: var(--azul, #1d4ed8); font-weight: 700; font-size: .8rem; font-variant-numeric: tabular-nums; text-align: center; margin-top: .35rem; height: fit-content; }
+.resumo-agenda { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: -.2rem 0 .8rem; font-size: .85rem; color: var(--cinza); }
+.resumo-agenda b { color: var(--tinta, inherit); }
+.resumo-agenda .amanha { color: #b45309; font-weight: 600; }
+.grade-roteiros { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; margin-top: 1rem; }
+.cartao-roteiro h2 { margin: 0; font-size: 1.05rem; }
+.agenda-compacta { list-style: none; padding: 0; margin: 0 0 .6rem; display: grid; gap: .45rem; }
+.agenda-compacta li { display: flex; align-items: flex-start; gap: .6rem; }
+.agenda-compacta li.amanha { opacity: .6; }
+.agenda-compacta .roteiro-hora { margin-top: 0; }
+.agenda-nome { flex: 1; min-width: 0; display: grid; }
+.agenda-nome small { color: var(--cinza); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

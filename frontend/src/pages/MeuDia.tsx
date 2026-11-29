@@ -82,6 +82,7 @@ export default function MeuDia({ usuario }: { usuario: Usuario | null }) {
           <div className="meu-dia-grade">
             <div className="painel">
               <h2>Roteiro de hoje ({dia.roteiro.length})</h2>
+              <ResumoAgenda dia={dia} />
               {dia.roteiro.length === 0 ? (
                 <div className="vazio-acs">
                   <strong>Nenhuma pendência em {microarea}.</strong>
@@ -92,7 +93,7 @@ export default function MeuDia({ usuario }: { usuario: Usuario | null }) {
                 <ol className="roteiro">
                   {dia.roteiro.map((r, i) => (
                     <li key={r.paciente_id} className={`roteiro-item p-${r.gravidade}`}>
-                      <span className="roteiro-ordem">{i + 1}</span>
+                      {r.horario ? <span className="roteiro-hora">{r.horario}</span> : <span className="roteiro-ordem" title="Fica para amanhã">{i + 1}</span>}
                       <Avatar nome={r.nome_ficticio} p={r.gravidade} />
                       <div className="roteiro-corpo">
                         <div className="roteiro-topo">
@@ -101,6 +102,7 @@ export default function MeuDia({ usuario }: { usuario: Usuario | null }) {
                         </div>
                         <span className="sub">
                           {r.idade} anos · {GRUPO_LABEL[r.grupo] ?? r.grupo}
+                          {r.duracao_min ? ` · ~${r.duracao_min} min` : ''}{!r.horario && r.duracao_min ? ' · fica para amanhã' : ''}
                           {' · '}{r.dias_sem_visita == null ? 'nunca visitado' : `última visita há ${r.dias_sem_visita} dias`}
                         </span>
                         <ListaResumida itens={r.motivos} max={1} className="roteiro-motivos" item={(m) => <li>{m}</li>} />
@@ -144,5 +146,17 @@ export default function MeuDia({ usuario }: { usuario: Usuario | null }) {
       )}
       <p className="sub rodape-acs">O roteiro é uma sugestão a partir do cadastro e dos pedidos da UBS. A IA sugere, a equipe valida.</p>
     </section>
+  )
+}
+
+/** Linha da agenda: ACS da microárea, horário do turno e o que fica para amanhã. */
+export function ResumoAgenda({ dia }: { dia: Dia }) {
+  if (!dia.roteiro.length) return null
+  return (
+    <p className="resumo-agenda">
+      <span>ACS: <b>{dia.acs?.length ? dia.acs.join(', ') : 'sem ACS cadastrado'}</b></span>
+      {dia.fim_previsto && <span>Turno: <b>{dia.inicio}–{dia.fim_previsto}</b></span>}
+      {!!dia.para_amanha && <span className="amanha">{dia.para_amanha} para amanhã</span>}
+    </p>
   )
 }

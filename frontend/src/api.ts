@@ -57,6 +57,7 @@ export const api = {
     req<Tarefa>(`/tarefas/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status, observacao }) }),
   radar: () => req<MicroareaRadar[]>('/radar'),
   mapaCalor: () => req<MapaCalor>('/territorio/mapa-calor'),
+  roteiros: () => req<MeuDia[]>('/roteiros'),
   meuDia: (microarea?: string) => req<MeuDia>(`/meu-dia${microarea ? `?microarea=${encodeURIComponent(microarea)}` : ''}`),
   buscaAtiva: () => req<ItemBuscaAtiva[]>('/busca-ativa'),
   observatorio: (ibge: string) => req<ResumoObservatorio>(`/observatorio?ibge=${ibge}`),
