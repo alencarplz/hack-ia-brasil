@@ -1,5 +1,6 @@
 import logging
 import os
+import hmac
 import re
 import time
 import uuid
@@ -10,7 +11,7 @@ from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 load_dotenv()
@@ -48,6 +49,7 @@ from seguranca import (  # noqa: E402
     conferir_senha,
     contas,
     exigir,
+    gerar_hash,
     fechar_sessao,
     limite_login,
     limite_visitas,
@@ -61,6 +63,7 @@ from storage import db_lock, load_db, save_db  # noqa: E402
 from territorio import busca_ativa as calcular_busca_ativa  # noqa: E402
 from territorio import radar as calcular_radar  # noqa: E402
 from territorio import mapa_calor as calcular_mapa_calor  # noqa: E402
+from territorio import COORDENADAS as COORDENADAS_MICROAREAS  # noqa: E402
 from whatsapp import router as whatsapp_router  # noqa: E402
 
 MAX_AUDIO_BYTES = 10 * 1024 * 1024
@@ -166,7 +169,7 @@ def sessao_atual(request: Request):
 @app.post("/login", response_model=Usuario)
 def login(body: LoginInput, request: Request, response: Response):
     if not login_obrigatorio():
-        raise HTTPException(400, "Login desativado: defina USUARIOS no .env")
+        raise HTTPException(400, "Nenhum usuário cadastrado ainda: crie um cadastro ou entre no modo demo")
     limite_login.registrar(f"{request.client.host if request.client else '?'}:{body.login}")
     conta = contas().get(body.login)
     senha_ok = conferir_senha(body.senha, conta.senha_hash if conta else _HASH_FALSO)
@@ -176,6 +179,42 @@ def login(body: LoginInput, request: Request, response: Response):
     abrir_sessao(response, conta.usuario)
     auditar(conta.usuario, "login")
     return conta.usuario
+
+
+class CadastroInput(BaseModel):
+    nome: str = Field(min_length=3, max_length=80)
+    login: str = Field(min_length=3, max_length=40, pattern=r"^[A-Za-z0-9._-]+$")
+    papel: Literal["acs", "ubs"]
+    microarea: Optional[str] = None
+    senha: str = Field(min_length=8, max_length=128)
+    codigo: Optional[str] = None
+
+
+@app.get("/microareas", response_model=list[str])
+def listar_microareas():
+    return list(COORDENADAS_MICROAREAS)
+
+
+@app.post("/cadastro", response_model=Usuario, status_code=201)
+def cadastrar(body: CadastroInput, request: Request, response: Response):
+    """Cadastro do ACS ou da equipe da UBS. Com CODIGO_CADASTRO no .env, só entra quem souber o código da unidade."""
+    limite_login.registrar(f"{request.client.host if request.client else '?'}:cadastro")
+    codigo = os.getenv("CODIGO_CADASTRO", "")
+    if codigo and not hmac.compare_digest(body.codigo or "", codigo):
+        raise HTTPException(403, "Código da unidade inválido")
+    if body.papel == "acs" and body.microarea not in COORDENADAS_MICROAREAS:
+        raise HTTPException(422, "Escolha a microárea do ACS")
+    usuario = Usuario(nome=body.nome.strip(), papel=body.papel, login=body.login.lower(),
+                      microarea=body.microarea if body.papel == "acs" else None)
+    with db_lock:
+        if usuario.login in contas():
+            raise HTTPException(409, "Este usuário já existe")
+        db = load_db()
+        db.setdefault("usuarios", []).append({"login": usuario.login, "usuario": usuario.model_dump(), "senha_hash": gerar_hash(body.senha)})
+        save_db(db)
+    abrir_sessao(response, usuario)
+    auditar(usuario, "cadastro")
+    return usuario
 
 
 @app.post("/logout", status_code=204)

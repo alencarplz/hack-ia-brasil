@@ -25,6 +25,7 @@ class Usuario(BaseModel):
     nome: str
     papel: Papel
     login: str = ""
+    microarea: Optional[str] = None
 
 
 class Conta(BaseModel):
@@ -60,8 +61,12 @@ def _parse_contas(cfg: str) -> dict[str, Conta]:
 
 
 def contas() -> dict[str, Conta]:
-    """USUARIOS="login|Nome|papel|hash;..." (hash de `python seguranca.py`). Vazio = demo aberta."""
-    return _parse_contas(os.getenv("USUARIOS", ""))
+    """Contas do .env (USUARIOS="login|Nome|papel|hash;...", hash de `python seguranca.py`) mais as criadas na tela de cadastro.
+    Sem nenhuma conta, o app fica aberto em modo demo."""
+    from storage import load_db
+
+    cadastradas = {c["login"]: Conta(**c) for c in load_db().get("usuarios", [])}
+    return {**cadastradas, **_parse_contas(os.getenv("USUARIOS", ""))}
 
 
 def login_obrigatorio() -> bool:
