@@ -138,3 +138,9 @@ def test_ciente_exige_a_decisao_lida(client):
     r = client.patch(f"/visitas/{v['id']}/validacao", json=decisao).json()
     assert client.post(f"/visitas/{v['id']}/ciente", params={"decidida_em": "2000-01-01T00:00:00"}).status_code == 409
     assert client.post(f"/visitas/{v['id']}/ciente", params={"decidida_em": r["historico_revisao"][-1]["data"]}).status_code == 200
+
+
+@pytest.mark.parametrize("relato", ["Está com dor sem parar no peito desde cedo.", "Não acorda mais mesmo quando a família chama."])
+def test_urgencias_com_sem_parar_e_nao_acorda_mais(client, relato):
+    v = client.post("/visitas", data={"paciente_id": "p9", "relato_texto": relato}).json()
+    assert v["prioridade"] == "revisao_prioritaria"

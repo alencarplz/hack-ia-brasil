@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, formatarData } from '../api'
+import { api, formatarData, idade } from '../api'
 import { CACHE_PACIENTES, descartar, donoAtual, eDoDono, enviarVisita, falhaTemporaria, guardar, novoIdLocal, sincronizar, useFilaOffline, type EnvioPendente } from '../filaOffline'
 import type { Paciente, PacienteNovo, Tarefa, VisitaRegistro } from '../types'
 import { MICROAREAS } from '../types'
@@ -220,7 +220,7 @@ export default function Registrar() {
       alvo = criado
     }
     if (!alvo?.id && !pacienteId) {
-      setAviso('Escolha o paciente antes de enviar.')
+      setErro('Escolha o paciente antes de enviar.')
       setEnviando(false)
       return
     }
@@ -341,7 +341,7 @@ export default function Registrar() {
             <select value={pacienteId} onChange={(e) => setPacienteId(e.target.value)}>
               {!pacienteId && <option value="" disabled>Escolha o paciente</option>}
               {pacientes.map((p) => (
-                <option key={p.id} value={p.id}>{p.nome_ficticio} · {p.idade} anos · {p.microarea}</option>
+                <option key={p.id} value={p.id}>{p.nome_ficticio} · {idade(p.idade)} · {p.microarea}</option>
               ))}
             </select>
             {pacienteSel && (
