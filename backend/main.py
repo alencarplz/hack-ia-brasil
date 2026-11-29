@@ -20,6 +20,8 @@ os.environ.setdefault("TZ", "America/Sao_Paulo")  # horas gravadas sem fuso = ho
 if hasattr(time, "tzset"):
     time.tzset()
 
+from acs import MeuDia  # noqa: E402
+from acs import meu_dia as calcular_meu_dia  # noqa: E402
 from comparacao import comparar_visitas  # noqa: E402
 from ia import NAO_INFORMADO, AudioInvalido, estruturar_relato, normalizar_ficha, remover_identificadores, transcricao_local  # noqa: E402
 from schemas import (  # noqa: E402
@@ -567,6 +569,19 @@ def mapa_calor(usuario: Optional[Usuario] = Depends(qualquer_perfil)):
     db = load_db()
     auditar(usuario, "ver_mapa_calor")
     return calcular_mapa_calor([Paciente(**p) for p in db["pacientes"]], [VisitaRegistro(**v) for v in db["visitas"]])
+
+
+@app.get("/meu-dia", response_model=MeuDia)
+def meu_dia(microarea: Optional[str] = None, usuario: Optional[Usuario] = Depends(qualquer_perfil)):
+    """Roteiro do ACS: a microárea do ACS logado, ou a escolhida (UBS e modo demo)."""
+    alvo = (usuario.microarea if usuario and usuario.papel == "acs" and usuario.microarea else None) or microarea
+    if alvo not in COORDENADAS_MICROAREAS:
+        raise HTTPException(422, "Escolha a microárea")
+    db = load_db()
+    auditar(usuario, "ver_meu_dia", alvo)
+    return calcular_meu_dia(
+        [Paciente(**p) for p in db["pacientes"]], [VisitaRegistro(**v) for v in db["visitas"]], _tarefas(db), alvo, datetime.now()
+    )
 
 
 @app.get("/busca-ativa", response_model=list[ItemBuscaAtiva])
