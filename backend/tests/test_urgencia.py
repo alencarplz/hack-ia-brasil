@@ -126,7 +126,7 @@ def test_decisao_confirma_recebimento(client):
     assert r["confirmada_ubs_por"] == "Enf. Carla"
 
 
-@pytest.mark.parametrize("relato", ["Dor lombar sem dor no peito.", "Paciente não acorda mais cedo como antes.", "Não acorda mais à noite para ir ao banheiro.", "Não acorda mais para urinar e dorme a noite toda.", "Pressão alta, não reage ao tratamento."])
+@pytest.mark.parametrize("relato", ["Dor lombar sem dor no peito.", "Paciente não acorda mais cedo como antes.", "Não acorda mais à noite para ir ao banheiro.", "Não acorda mais para urinar e dorme a noite toda.", "Pressão alta, não reage ao tratamento.", "Não responde quando a equipe chama pelo WhatsApp.", "Não responde quando chamamos no portão."])
 def test_negacoes_e_sono_nao_viram_urgencia(client, relato):
     v = client.post("/visitas", data={"paciente_id": "p9", "relato_texto": relato}).json()
     assert v["prioridade"] != "revisao_prioritaria"
@@ -140,7 +140,7 @@ def test_ciente_exige_a_decisao_lida(client):
     assert client.post(f"/visitas/{v['id']}/ciente", params={"decidida_em": r["historico_revisao"][-1]["data"]}).status_code == 200
 
 
-@pytest.mark.parametrize("relato", ["Está com dor sem parar no peito desde cedo.", "Não acorda mais mesmo quando a família chama.", "O paciente não acorda mais pra nada.", "Paciente não acorda mais e não reage aos estímulos.", "Idosa não reage quando chamam.", "Não reage ao toque.", "Não reage quando a filha chama."])
+@pytest.mark.parametrize("relato", ["Está com dor sem parar no peito desde cedo.", "Não acorda mais mesmo quando a família chama.", "O paciente não acorda mais pra nada.", "Paciente não acorda mais e não reage aos estímulos.", "Idosa não reage quando chamam.", "Não reage ao toque.", "Não reage quando a filha chama.", "Não responde quando chama."])
 def test_urgencias_com_sem_parar_e_nao_acorda_mais(client, relato):
     v = client.post("/visitas", data={"paciente_id": "p9", "relato_texto": relato}).json()
     assert v["prioridade"] == "revisao_prioritaria"
