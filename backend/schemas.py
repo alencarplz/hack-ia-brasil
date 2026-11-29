@@ -1,3 +1,6 @@
+import os
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from typing import Annotated, Literal, Optional
 
 from pydantic import BaseModel, Field
@@ -36,6 +39,15 @@ Canal = Literal["app", "whatsapp"]
 
 ORDEM_PRIORIDADE: dict[str, int] = {"revisao_prioritaria": 3, "atencao": 2, "acompanhamento": 1}
 
+
+
+def agora_local() -> datetime:
+    """Hora local da equipe (FUSO_HORARIO, padrão America/Recife), sem fuso, como as datas do banco."""
+    try:
+        fuso = ZoneInfo(os.getenv("FUSO_HORARIO", "America/Recife"))
+    except Exception:
+        fuso = timezone(timedelta(hours=-3))
+    return datetime.now(fuso).replace(tzinfo=None)
 
 class Paciente(BaseModel):
     id: str

@@ -1,6 +1,7 @@
 import re
 import uuid
 from datetime import datetime
+from schemas import agora_local
 from typing import Optional
 
 from comparacao import comparar_visitas
@@ -11,7 +12,7 @@ from storage import db_lock, load_db, save_db
 
 
 def agora() -> str:
-    return datetime.now().isoformat(timespec="seconds")
+    return agora_local().isoformat(timespec="seconds")
 
 
 def visitas_do_paciente(db: dict, paciente_id: str) -> list[VisitaRegistro]:

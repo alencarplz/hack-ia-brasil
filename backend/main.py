@@ -5,6 +5,7 @@ import re
 import time
 import uuid
 from datetime import datetime, timedelta
+from schemas import agora_local
 from typing import Literal, Optional
 
 from dotenv import load_dotenv
@@ -95,7 +96,7 @@ async def tunel_so_webhook_sem_login(request: Request, call_next):
 
 
 def _agora() -> str:
-    return datetime.now().isoformat(timespec="seconds")
+    return agora_local().isoformat(timespec="seconds")
 
 
 REGISTRO_OFFLINE_MAX_DIAS = 30
@@ -110,7 +111,7 @@ def _data_registro(registrada_em: Optional[str]) -> str:
         raise HTTPException(422, "registrada_em inválida") from e
     if dt.tzinfo is not None:
         dt = dt.astimezone().replace(tzinfo=None)
-    agora = datetime.now()
+    agora = agora_local()
     if dt > agora + timedelta(minutes=5) or dt < agora - timedelta(days=REGISTRO_OFFLINE_MAX_DIAS):
         raise HTTPException(422, f"registrada_em deve estar nos últimos {REGISTRO_OFFLINE_MAX_DIAS} dias")
     return dt.isoformat(timespec="seconds")
@@ -560,7 +561,7 @@ def radar(usuario: Optional[Usuario] = Depends(qualquer_perfil)):
     db = load_db()
     auditar(usuario, "ver_radar")
     return calcular_radar(
-        [Paciente(**p) for p in db["pacientes"]], [VisitaRegistro(**v) for v in db["visitas"]], datetime.now()
+        [Paciente(**p) for p in db["pacientes"]], [VisitaRegistro(**v) for v in db["visitas"]], agora_local()
     )
 
 
@@ -580,7 +581,7 @@ def meu_dia(microarea: Optional[str] = None, usuario: Optional[Usuario] = Depend
     db = load_db()
     auditar(usuario, "ver_meu_dia", alvo)
     return calcular_meu_dia(
-        [Paciente(**p) for p in db["pacientes"]], [VisitaRegistro(**v) for v in db["visitas"]], _tarefas(db), alvo, datetime.now()
+        [Paciente(**p) for p in db["pacientes"]], [VisitaRegistro(**v) for v in db["visitas"]], _tarefas(db), alvo, agora_local()
     )
 
 
@@ -592,5 +593,5 @@ def busca_ativa(usuario: Optional[Usuario] = Depends(qualquer_perfil)):
         [Paciente(**p) for p in db["pacientes"]],
         [VisitaRegistro(**v) for v in db["visitas"]],
         _tarefas(db),
-        datetime.now(),
+        agora_local(),
     )

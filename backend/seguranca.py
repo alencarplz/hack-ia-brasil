@@ -9,6 +9,7 @@ import threading
 import time
 from collections import defaultdict, deque
 from datetime import datetime
+from schemas import agora_local
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Optional
@@ -170,7 +171,7 @@ _audit_lock = threading.Lock()
 
 
 def auditar(usuario: Optional[Usuario], acao: str, alvo: str = "") -> None:
-    linha = {"data": datetime.now().isoformat(timespec="seconds"), "usuario": usuario.nome if usuario else "demo",
+    linha = {"data": agora_local().isoformat(timespec="seconds"), "usuario": usuario.nome if usuario else "demo",
              "papel": usuario.papel if usuario else None, "acao": acao, "alvo": alvo}
     caminho = _caminho_auditoria()
     with _audit_lock:
