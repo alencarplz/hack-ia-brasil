@@ -5,6 +5,7 @@ import { CACHE_PACIENTES, descartar, donoAtual, eDoDono, enviarVisita, falhaTemp
 import type { Paciente, PacienteNovo, Tarefa, VisitaRegistro } from '../types'
 import { MICROAREAS } from '../types'
 import { orientacoesFamilia, ORIENTACAO_EMERGENCIA, roteiroVisita, type PerguntaRoteiro } from '../acs'
+import { EquipeAgentes } from '../agentes'
 import { Avatar, BadgePrioridade, DecisoesSugeridas, EditarVisita, IconeMic, RegistroFormal, RelatorioSintomas } from '../components'
 
 const MAX_SEGUNDOS = 60
@@ -299,6 +300,7 @@ export default function Registrar() {
             <EditarVisita visita={resultado} onSalvo={(v) => { setResultado(v); setEditando(false) }} onCancelar={() => setEditando(false)} />
           ) : (
             <>
+              <EquipeAgentes modo="pronto" visita={resultado} />
               <RegistroFormal visita={resultado} paciente={pacientes.find((p) => p.id === resultado.paciente_id)} />
               <RelatorioSintomas visita={resultado} />
               <DecisoesSugeridas decisoes={resultado.decisoes_sugeridas ?? []} />
@@ -472,6 +474,7 @@ export default function Registrar() {
       <button className="btn-primario" onClick={enviar} disabled={enviando || gravando}>
         {enviando ? (audio ? 'Enviando áudio e transcrevendo com a IA…' : 'Organizando relato…') : online ? (audio ? 'Enviar áudio para a UBS' : 'Enviar para a UBS') : 'Guardar no aparelho'}
       </button>
+      {enviando && <EquipeAgentes modo="enviando" comAudio={!!audio} />}
 
       {(pendentes.length > 0 || recebidas.length > 0) && (
         <div className="fila-envio">

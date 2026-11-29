@@ -668,10 +668,10 @@ main > section { transition: opacity 220ms var(--ease-out), transform 220ms var(
 .entrada-marca h1 { font-size: clamp(2.2rem, 4vw, 3.2rem); margin: .25rem 0 0; letter-spacing: -.03em; }
 .entrada-marca h1 span { color: #5eead4; }
 .entrada-frase { font-size: 1.2rem; color: #c7d4ff; margin: 0; max-width: 28ch; text-wrap: balance; }
-.entrada-marca ul { list-style: none; padding: 0; margin: .75rem 0; display: grid; gap: .6rem; }
-.entrada-marca li { padding-left: 1.6rem; position: relative; color: #dbe4ff; }
-.entrada-marca li::before { content: ''; position: absolute; left: 0; top: .3rem; width: .9rem; height: .9rem; border-radius: 50%; background: linear-gradient(135deg, #3b6cff, #16b380); box-shadow: 0 0 0 3px rgba(94, 234, 212, .18); }
-.entrada-marca li b { color: #fff; }
+.entrada-marca > ul { list-style: none; padding: 0; margin: .75rem 0; display: grid; gap: .6rem; }
+.entrada-marca > ul li { padding-left: 1.6rem; position: relative; color: #dbe4ff; }
+.entrada-marca > ul li::before { content: ''; position: absolute; left: 0; top: .3rem; width: .9rem; height: .9rem; border-radius: 50%; background: linear-gradient(135deg, #3b6cff, #16b380); box-shadow: 0 0 0 3px rgba(94, 234, 212, .18); }
+.entrada-marca > ul li b { color: #fff; }
 .entrada-marca small { color: #9fb0e0; }
 .entrada-logo { filter: drop-shadow(0 10px 24px rgba(22, 179, 128, .35)); }
 .entrada-form { align-self: center; justify-self: center; width: min(420px, 100% - 2rem); margin: 2rem 0; background: #fff; border-radius: 22px; box-shadow: var(--sombra); padding: 1.75rem; display: flex; flex-direction: column; gap: .7rem; animation: entrada-sobe 400ms var(--ease-out) both; }
@@ -755,3 +755,50 @@ main > section { transition: opacity 220ms var(--ease-out), transform 220ms var(
 .orientacoes-familia .emergencia { color: var(--vermelho); }
 
 a.btn-primario { display: inline-flex; align-items: center; justify-content: center; padding: .55rem .95rem; border-radius: 10px; text-decoration: none; font-weight: 600; }
+
+/* Banner dos ACS e equipe de agentes */
+.banner-acs { width: 100%; max-width: 520px; height: auto; border-radius: 20px; box-shadow: 0 18px 40px rgba(2, 8, 30, .35); }
+.banner-acs .acs-1 { animation: acs-anda 3.2s ease-in-out infinite; }
+.banner-acs .acs-2 { animation: acs-anda 3.2s ease-in-out -1.6s infinite; }
+.banner-acs .sinal-relato path { animation: sinal-corre 1.6s linear infinite; }
+.banner-acs .porta-aberta { transform-box: fill-box; transform-origin: left center; animation: porta-abre 3.2s var(--ease-out) infinite; }
+@keyframes acs-anda { 0%, 100% { translate: 0 0; } 50% { translate: 0 -3px; } }
+@keyframes sinal-corre { to { stroke-dashoffset: -28; } }
+@keyframes porta-abre { 0%, 30% { scale: 1 1; } 55%, 85% { scale: .35 1; } 100% { scale: 1 1; } }
+
+.equipe-agentes { background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .14); border-radius: 18px; padding: .9rem; color: #e2e8ff; }
+.equipe-agentes header { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-bottom: .6rem; }
+.equipe-agentes header small { color: #9fb0e0; }
+.equipe-agentes ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: .5rem; }
+.equipe-agentes footer { margin-top: .6rem; font-size: .78rem; color: #9fb0e0; }
+.pulso-ia { width: .6rem; height: .6rem; border-radius: 50%; background: #5eead4; box-shadow: 0 0 0 0 rgba(94, 234, 212, .6); animation: pulso-ia 1.8s ease-out infinite; }
+@keyframes pulso-ia { to { box-shadow: 0 0 0 10px rgba(94, 234, 212, 0); } }
+.agente { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .6rem; padding: .55rem .65rem; border-radius: 12px; background: rgba(255, 255, 255, .05); border: 1px solid transparent; transition: background-color 250ms ease, border-color 250ms ease, opacity 250ms ease, transform 250ms var(--ease-out); opacity: .6; }
+.agente.trabalhando { opacity: 1; background: rgba(59, 108, 255, .22); border-color: rgba(147, 176, 255, .55); transform: translateY(-2px); }
+.agente.feito { opacity: 1; }
+.agente-icone { width: 2.1rem; height: 2.1rem; border-radius: 10px; display: grid; place-items: center; background: linear-gradient(135deg, #3b6cff, #16b380); color: #fff; }
+.agente-texto { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.agente-texto b { font-size: .92rem; }
+.agente-texto span { font-size: .8rem; }
+.agente-texto small { font-size: .7rem; opacity: .7; }
+.agente-estado { min-width: 1.4rem; text-align: center; font-weight: 800; color: #5eead4; }
+.pontos { display: inline-flex; gap: 3px; }
+.pontos i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: pontos 900ms ease-in-out infinite; }
+.pontos i:nth-child(2) { animation-delay: 150ms; }
+.pontos i:nth-child(3) { animation-delay: 300ms; }
+@keyframes pontos { 0%, 100% { opacity: .3; translate: 0 0; } 50% { opacity: 1; translate: 0 -3px; } }
+
+/* versão clara, dentro do registro */
+.equipe-agentes.modo-pronto, .equipe-agentes.modo-enviando { background: linear-gradient(135deg, #0f1b3d, #17306b); margin: .9rem 0; }
+.equipe-agentes.modo-pronto .agente { animation: agente-entra 300ms var(--ease-out) both; animation-delay: calc(var(--i) * 60ms); }
+@keyframes agente-entra { from { opacity: 0; transform: translateY(6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .banner-acs .acs, .banner-acs .sinal-relato path, .banner-acs .porta-aberta, .pulso-ia, .pontos i { animation: none; }
+  .agente { transition: background-color 250ms ease, border-color 250ms ease, opacity 250ms ease; }
+  .agente.trabalhando { transform: none; }
+  .equipe-agentes.modo-pronto .agente { animation-name: agente-surge; }
+  @keyframes agente-surge { from { opacity: 0; } }
+}
+@media (max-width: 860px) { .banner-acs { max-width: 100%; } .equipe-agentes ol { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 480px) { .equipe-agentes ol { grid-template-columns: 1fr; } }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
 import type { Usuario } from '../types'
+import { BannerACS, EquipeAgentes } from '../agentes'
 import { Logo } from '../components'
 
 type Aba = 'entrar' | 'cadastro'
@@ -39,6 +40,7 @@ export default function Entrada({ demo, onEntrar }: { demo: boolean; onEntrar: (
   return (
     <div className="entrada">
       <section className="entrada-marca">
+        <BannerACS />
         <span className="entrada-logo"><Logo size={64} /></span>
         <h1>Porta<span>Aporta</span></h1>
         <p className="entrada-frase">O ACS fala o que viu. A UBS sabe por onde começar.</p>
@@ -48,7 +50,7 @@ export default function Entrada({ demo, onEntrar }: { demo: boolean; onEntrar: (
           <li><b>Mapa do bairro</b> com as UBS próximas</li>
           <li><b>Funciona sem internet</b> e reenvia sem duplicar</li>
         </ul>
-        <small>A IA sugere, a equipe valida. Não é diagnóstico.</small>
+        <EquipeAgentes modo="demo" />
       </section>
 
       <form className="entrada-form" onSubmit={enviar}>
