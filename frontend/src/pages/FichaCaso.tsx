@@ -246,7 +246,7 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
             <h2>Validação profissional</h2>
             <p className="sub">A prioridade acima é só uma sugestão. Quem decide é a equipe.</p>
             <label>Revisor(a)
-              <input maxLength={80} value={form.revisor} onChange={(e) => setForm({ ...form, revisor: e.target.value })} placeholder="Enf. / Dr(a)." readOnly={!!usuario} />
+              <input value={form.revisor} onChange={(e) => setForm({ ...form, revisor: e.target.value })} placeholder="Enf. / Dr(a)." readOnly={!!usuario} />
             </label>
             <div className="linha">
               <label>Prioridade final
@@ -261,10 +261,10 @@ export default function FichaCaso({ usuario }: { usuario: Usuario | null }) {
               </label>
             </div>
             <label>Conduta definida pela equipe
-              <textarea rows={3} maxLength={2000} value={form.conduta} onChange={(e) => setForm({ ...form, conduta: e.target.value })} />
+              <textarea rows={3} value={form.conduta} onChange={(e) => setForm({ ...form, conduta: e.target.value })} />
             </label>
             <label>Observação
-              <input maxLength={1000} value={form.observacao} onChange={(e) => setForm({ ...form, observacao: e.target.value })} />
+              <input value={form.observacao} onChange={(e) => setForm({ ...form, observacao: e.target.value })} />
             </label>
             <label>Pedidos para o ACS na próxima visita (um por linha)
               <textarea rows={2} value={novasTarefas} onChange={(e) => setNovasTarefas(e.target.value)} placeholder="Ex.: Confirmar se o curativo chegou" />

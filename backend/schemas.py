@@ -183,11 +183,11 @@ class VisitaFila(VisitaRegistro):
 
 
 class ValidacaoInput(BaseModel):
-    revisor: Annotated[str, Field(max_length=80)]
+    revisor: str
     status: Status
     prioridade_final: Prioridade
-    conduta: Annotated[str, Field(max_length=2000)]
-    observacao: Annotated[str, Field(max_length=1000)] = ""
+    conduta: str
+    observacao: str = ""
     tarefas_acs: list[Annotated[str, Field(max_length=200)]] = Field(default_factory=list, max_length=10)
 
 
