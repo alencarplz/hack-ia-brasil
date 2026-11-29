@@ -211,6 +211,16 @@ export interface Usuario {
   nome: string
   papel: 'acs' | 'ubs'
   login?: string
+  microarea?: string | null
+}
+
+export interface CadastroNovo {
+  nome: string
+  login: string
+  papel: 'acs' | 'ubs'
+  microarea?: string
+  senha: string
+  codigo?: string
 }
 
 export interface Sessao {

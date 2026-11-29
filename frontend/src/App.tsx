@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { NavLink, Route, Routes } from 'react-router-dom'
+import { NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import { api, EVENTO_SESSAO_EXPIRADA } from './api'
-import type { Sessao } from './types'
+import type { Sessao, Usuario } from './types'
+import Entrada, { Abertura } from './pages/Entrada'
 import Painel from './pages/Painel'
 import Registrar from './pages/Registrar'
 import FichaCaso from './pages/FichaCaso'
@@ -13,33 +14,9 @@ import { Logo } from './components'
 
 const CHAVE_SESSAO = 'copiloto:sessao'
 const CHAVE_MENU = 'copiloto:menu-fechado'
-
-function Login({ onEntrar }: { onEntrar: () => void }) {
-  const [login, setLogin] = useState('')
-  const [senha, setSenha] = useState('')
-  const [erro, setErro] = useState('')
-  const entrar = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setErro('')
-    try {
-      await api.login(login, senha)
-      onEntrar()
-    } catch (err) {
-      setErro((err as Error).message)
-    }
-  }
-  return (
-    <form className="painel login" onSubmit={entrar}>
-      <span className="logo-login"><Logo size={52} /></span>
-      <h1>Entrar no Porta<span className="azul">Aporta</span></h1>
-      <p className="sub">Cuidado que chega com mais informação.</p>
-      <label>Usuário<input value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" required /></label>
-      <label>Senha<input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="current-password" required /></label>
-      {erro && <p className="erro">{erro}</p>}
-      <button type="submit" className="btn-primario">Entrar</button>
-    </form>
-  )
-}
+const CHAVE_DEMO = 'copiloto:demo-entrou'
+const CHAVE_ABERTURA = 'copiloto:abertura-vista'
+const menosMovimento = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 export default function App() {
   const [sessao, setSessao] = useState<Sessao | null>(null)
@@ -63,10 +40,25 @@ export default function App() {
   }, [carregar])
   const sair = () => api.logout().finally(() => {
     limparDadosLocais()
+    sessionStorage.removeItem(CHAVE_DEMO)
+    setDemoEntrou(false)
     localStorage.setItem(CHAVE_SESSAO, JSON.stringify({ login_obrigatorio: true, usuario: null }))
     carregar()
   })
   const bloqueado = sessao?.login_obrigatorio && !sessao.usuario
+  const navegar = useNavigate()
+  const [abertura, setAbertura] = useState(() => !sessionStorage.getItem(CHAVE_ABERTURA) && !menosMovimento())
+  const fimAbertura = useCallback(() => { sessionStorage.setItem(CHAVE_ABERTURA, '1'); setAbertura(false) }, [])
+  const [demoEntrou, setDemoEntrou] = useState(() => sessionStorage.getItem(CHAVE_DEMO) === '1')
+  const naEntrada = !!sessao && (bloqueado || (!sessao.login_obrigatorio && !sessao.usuario && !demoEntrou))
+  const entrar = (u: Usuario | null) => {
+    if (!u) {
+      sessionStorage.setItem(CHAVE_DEMO, '1')
+      setDemoEntrou(true)
+    }
+    carregar()
+    navegar(u?.papel === 'acs' ? '/registrar' : '/')
+  }
   const { pendentes, online } = useFilaOffline()
   const aguardando = pendentes.filter((p) => !p.erro && eDoDono(p)).length
   useEffect(() => {
@@ -81,6 +73,9 @@ export default function App() {
     localStorage.setItem(CHAVE_MENU, f ? '0' : '1')
     return !f
   })
+
+  if (abertura) return <Abertura onFim={fimAbertura} />
+  if (naEntrada) return <Entrada demo={!sessao.login_obrigatorio} onEntrar={entrar} />
 
   return (
     <div className={`app${menuFechado ? ' menu-fechado' : ''}`}>
@@ -120,15 +115,16 @@ export default function App() {
               <button className="btn-sair" onClick={sair}>Sair</button>
             </>
           ) : sessao && !sessao.login_obrigatorio ? (
-            <span className="usuario"><strong>Modo demo</strong>sem login</span>
+            <>
+              <span className="usuario"><strong>Modo demo</strong>sem login</span>
+              <button className="btn-sair" onClick={sair}>Sair</button>
+            </>
           ) : null}
         </div>
       </aside>
       <div className="conteudo">
         <main>
-          {!sessao ? null : bloqueado ? (
-            <Login onEntrar={carregar} />
-          ) : (
+          {!sessao ? null : (
             <Routes>
               <Route path="/" element={<Painel usuario={sessao.usuario} />} />
               <Route path="/territorio" element={<Territorio />} />

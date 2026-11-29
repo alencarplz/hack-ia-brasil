@@ -1,4 +1,4 @@
-import type { ContextoMunicipal, MapaCalor, Estado, Municipio, ItemBuscaAtiva, ResumoObservatorio, MicroareaRadar, Paciente, PacienteNovo, Sessao, Tarefa, Usuario, Prioridade, Status, ValidacaoInput, VisitaEdicao, VisitaFila, VisitaRegistro, RespostaWhatsApp } from './types'
+import type { CadastroNovo, ContextoMunicipal, MapaCalor, Estado, Municipio, ItemBuscaAtiva, ResumoObservatorio, MicroareaRadar, Paciente, PacienteNovo, Sessao, Tarefa, Usuario, Prioridade, Status, ValidacaoInput, VisitaEdicao, VisitaFila, VisitaRegistro, RespostaWhatsApp } from './types'
 
 const API_URL = import.meta.env.VITE_API_URL ?? '/api'
 
@@ -36,6 +36,9 @@ export const api = {
   sessao: () => req<Sessao>('/sessao'),
   login: (login: string, senha: string) =>
     req<Usuario>('/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login, senha }) }),
+  cadastro: (c: CadastroNovo) =>
+    req<Usuario>('/cadastro', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) }),
+  microareas: () => req<string[]>('/microareas'),
   logout: () => req<void>('/logout', { method: 'POST' }),
   pacientes: () => req<Paciente[]>('/pacientes'),
   criarPaciente: (p: PacienteNovo) =>
