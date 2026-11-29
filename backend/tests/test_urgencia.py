@@ -140,7 +140,7 @@ def test_ciente_exige_a_decisao_lida(client):
     assert client.post(f"/visitas/{v['id']}/ciente", params={"decidida_em": r["historico_revisao"][-1]["data"]}).status_code == 200
 
 
-@pytest.mark.parametrize("relato", ["Está com dor sem parar no peito desde cedo.", "Não acorda mais mesmo quando a família chama.", "O paciente não acorda mais pra nada.", "Paciente não acorda mais e não reage aos estímulos.", "Idosa não reage quando chamam."])
+@pytest.mark.parametrize("relato", ["Está com dor sem parar no peito desde cedo.", "Não acorda mais mesmo quando a família chama.", "O paciente não acorda mais pra nada.", "Paciente não acorda mais e não reage aos estímulos.", "Idosa não reage quando chamam.", "Não reage ao toque.", "Não reage quando a filha chama."])
 def test_urgencias_com_sem_parar_e_nao_acorda_mais(client, relato):
     v = client.post("/visitas", data={"paciente_id": "p9", "relato_texto": relato}).json()
     assert v["prioridade"] == "revisao_prioritaria"
