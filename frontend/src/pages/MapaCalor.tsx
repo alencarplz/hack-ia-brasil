@@ -3,6 +3,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { api } from '../api'
 import type { MapaCalor } from '../types'
+import { UBS_JOAO_PESSOA } from '../ubs'
 
 const TODAS = 'todas'
 
@@ -23,6 +24,8 @@ export default function MapaCalorPagina() {
   const [categoria, setCategoria] = useState(TODAS)
   const [ocultas, setOcultas] = useState<Set<string>>(new Set())
   const [busca, setBusca] = useState('')
+  const [mostrarUbs, setMostrarUbs] = useState(true)
+  const camadaUbs = useRef<L.LayerGroup | null>(null)
   const elemento = useRef<HTMLDivElement>(null)
   const mapa = useRef<L.Map | null>(null)
   const camada = useRef<L.LayerGroup | null>(null)
@@ -35,6 +38,11 @@ export default function MapaCalorPagina() {
     const m = L.map(elemento.current, { scrollWheelZoom: false }).setView([-7.148, -34.87], 12)
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(m)
     camada.current = L.layerGroup().addTo(m)
+    const icone = L.divIcon({ className: 'ubs-pino', html: '<span>+</span>', iconSize: [26, 26], iconAnchor: [13, 13] })
+    camadaUbs.current = L.layerGroup(UBS_JOAO_PESSOA.map((u) =>
+      L.marker([u.lat, u.lng], { icon: icone, title: u.nome, keyboard: true, zIndexOffset: 500 })
+        .bindTooltip(`<b>${u.nome}</b><br>Unidade de saúde · OpenStreetMap`)
+    )).addTo(m)
     mapa.current = m
     const lista = circulos.current
     return () => { m.remove(); mapa.current = null; lista.clear() }
@@ -70,6 +78,14 @@ export default function MapaCalorPagina() {
     }
   }, [dados, ocultas, categoria, maximo, nomeCategoria])
 
+  useEffect(() => {
+    const m = mapa.current
+    const c = camadaUbs.current
+    if (!m || !c) return
+    if (mostrarUbs) c.addTo(m)
+    else c.remove()
+  }, [mostrarUbs])
+
   const alternar = (m: string) => setOcultas((o) => {
     const n = new Set(o)
     if (n.has(m)) n.delete(m)
@@ -82,7 +98,7 @@ export default function MapaCalorPagina() {
       <header className="cabecalho-pagina">
         <div>
           <h1>Mapa de calor</h1>
-          <p className="sub">Concentração de sinais por bairro, a partir do cadastro e da última visita de cada pessoa. Mostra só contagens, sem nomes. Posição dos bairros aproximada. Não é diagnóstico.</p>
+          <p className="sub">Concentração de sinais por bairro, a partir do cadastro e da última visita de cada pessoa. Mostra só contagens, sem nomes. Posição dos bairros aproximada. As UBS vêm do OpenStreetMap e podem não incluir todas as unidades. Não é diagnóstico.</p>
         </div>
       </header>
       {erro && <p className="erro">{erro}</p>}
@@ -94,6 +110,10 @@ export default function MapaCalorPagina() {
             <option value={TODAS}>Todos os sinais</option>
             {dados?.categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
           </select>
+        </label>
+        <label className="caixa ubs-toggle">
+          <input type="checkbox" checked={mostrarUbs} onChange={(e) => setMostrarUbs(e.target.checked)} />
+          Mostrar UBS ({UBS_JOAO_PESSOA.length})
         </label>
         <fieldset className="caixas">
           <legend>Bairros no mapa ({(dados?.microareas.length ?? 0) - ocultas.size} de {dados?.microareas.length ?? 0})</legend>
@@ -118,6 +138,7 @@ export default function MapaCalorPagina() {
           <span><i style={{ background: cor(0.2) }} />Baixa</span>
           <span><i style={{ background: cor(0.5) }} />Média</span>
           <span><i style={{ background: cor(1) }} />Alta</span>
+          {mostrarUbs && <span><b className="ubs-legenda">+</b>UBS/USF (OpenStreetMap)</span>}
         </div>
       </div>
 

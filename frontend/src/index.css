@@ -655,3 +655,9 @@ main > section { transition: opacity 220ms var(--ease-out), transform 220ms var(
 .sintoma-trecho { font-style: italic; color: var(--cinza); border-left: 3px solid var(--borda); padding-left: .6rem; }
 .aviso-ia { margin: .8rem 0 0; font-size: .78rem; color: var(--cinza); }
 @media (prefers-reduced-motion: reduce) { .cartao-caso, .cartao-ver { transition: none; } }
+
+.ubs-pino span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: #fff; color: var(--azul); font: 800 18px/1 Inter, system-ui, sans-serif; border: 2px solid var(--azul); box-shadow: 0 2px 6px rgba(15, 23, 42, .3); }
+.ubs-legenda { display: inline-grid; place-items: center; width: 1rem; height: 1rem; border-radius: 4px; border: 1.5px solid var(--azul); color: var(--azul); font-size: .75rem; margin-right: .35rem; vertical-align: -2px; background: #fff; }
+.ubs-toggle { align-self: end; }
+
+.ubs-toggle { display: inline-flex; flex-direction: row; align-items: center; gap: .45rem; width: fit-content; }
