@@ -815,6 +815,7 @@ a.btn-primario { display: inline-flex; align-items: center; justify-content: cen
 .agenda-compacta li.amanha { opacity: .6; }
 .agenda-compacta .roteiro-hora { margin-top: 0; }
 .agenda-nome { flex: 1; min-width: 0; display: grid; }
+.agenda-nome b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .agenda-nome small { color: var(--cinza); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Recibo da visita: enviada → recebida pela UBS → decidida → ACS ciente */
@@ -822,7 +823,7 @@ a.btn-primario { display: inline-flex; align-items: center; justify-content: cen
 .recibo li { position: relative; display: flex; gap: .5rem; align-items: flex-start; font-size: .82rem; color: var(--cinza); }
 .recibo li b { display: block; color: inherit; font-weight: 600; }
 .recibo li small { display: block; font-size: .74rem; line-height: 1.3; }
-.recibo-ponto { flex: none; width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 2px solid #cbd5e1; display: grid; place-items: center; font-size: .75rem; color: #fff; background: #fff; }
+.recibo-ponto { transition: background-color 200ms ease, border-color 200ms ease; flex: none; width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 2px solid #cbd5e1; display: grid; place-items: center; font-size: .75rem; color: #fff; background: #fff; }
 .recibo li.feito { color: var(--tinta, #0f172a); }
 .recibo li.feito .recibo-ponto { background: #16a34a; border-color: #16a34a; }
 .recibo li.proximo .recibo-ponto { border-color: #2563eb; }
@@ -841,7 +842,7 @@ a.btn-primario { display: inline-flex; align-items: center; justify-content: cen
 .etapa-decidida .selo-etapa { background: #fff7ed; color: #c2410c; }
 .etapa-ciente .selo-etapa { background: #f0fdf4; color: #15803d; }
 .trilha { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-.trilha i { height: 4px; border-radius: 2px; background: #e2e8f0; }
+.trilha i { height: 4px; border-radius: 2px; background: #e2e8f0; transition: background-color 200ms ease; }
 .trilha i.ok { background: #16a34a; }
 @media (max-width: 640px) { .recibo { grid-template-columns: repeat(2, 1fr); } }
-@media (prefers-reduced-motion: reduce) { .tag-sem-confirmacao::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tag-sem-confirmacao::before { animation: none; } .trilha i, .recibo-ponto { transition: none; } }

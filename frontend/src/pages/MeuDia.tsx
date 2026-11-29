@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, formatarData } from '../api'
+import { api, formatarData, idade, plural } from '../api'
 import { Avatar, BadgePrioridade, ListaResumida } from '../components'
 import { GRUPO_LABEL } from '../acs'
 import { MICROAREAS, STATUS_LABEL, type EnvioACS, type MeuDia as Dia, type Usuario } from '../types'
@@ -76,10 +76,10 @@ export default function MeuDia({ usuario }: { usuario: Usuario | null }) {
         <>
           <div className="numeros-acs">
             <div><span>{dia.numeros.no_roteiro}</span>no roteiro</div>
-            <div><span>{dia.numeros.pedidos_abertos}</span>pedidos da UBS</div>
-            <div><span>{dia.numeros.visitas_mes}</span>visitas no mês</div>
+            <div><span>{dia.numeros.pedidos_abertos}</span>{plural(dia.numeros.pedidos_abertos, 'pedido da UBS', 'pedidos da UBS')}</div>
+            <div><span>{dia.numeros.visitas_mes}</span>{plural(dia.numeros.visitas_mes, 'visita no mês', 'visitas no mês')}</div>
             <div><span>{dia.numeros.aguardando_revisao}</span>aguardando a UBS</div>
-            <div><span>{dia.numeros.pessoas}</span>pessoas cadastradas</div>
+            <div><span>{dia.numeros.pessoas}</span>{plural(dia.numeros.pessoas, 'pessoa cadastrada', 'pessoas cadastradas')}</div>
           </div>
 
           <div className="meu-dia-grade">
@@ -104,7 +104,7 @@ export default function MeuDia({ usuario }: { usuario: Usuario | null }) {
                           <span className={`selo-roteiro ${r.tipo}`}>{r.tipo === 'pedido_ubs' ? 'Pedido da UBS' : 'Busca ativa'}</span>
                         </div>
                         <span className="sub">
-                          {r.idade} anos · {GRUPO_LABEL[r.grupo] ?? r.grupo}
+                          {idade(r.idade)} · {GRUPO_LABEL[r.grupo] ?? r.grupo}
                           {r.duracao_min ? ` · ~${r.duracao_min} min` : ''}{!r.horario && r.duracao_min ? ' · fica para amanhã' : ''}
                           {' · '}{r.dias_sem_visita == null ? 'nunca visitado' : `última visita há ${r.dias_sem_visita} dias`}
                         </span>
@@ -177,7 +177,8 @@ const ETAPA_LABEL: Record<EnvioACS['etapa'], string> = {
 }
 
 /** Recibo de cada visita enviada: a UBS confirmou? decidiu? o ACS leu o retorno? */
-function Envios({ envios, podeConfirmar, onCiente }: { envios: EnvioACS[]; podeConfirmar: boolean; onCiente: (e: EnvioACS) => void }) {
+function Envios({ envios, podeConfirmar, onCiente }: { envios: EnvioACS[]; podeConfirmar: boolean; onCiente: (e: EnvioACS) => Promise<unknown> }) {
+  const [confirmando, setConfirmando] = useState('')
   if (!envios.length) return <p className="sub">Quando você enviar uma visita, o recibo da UBS aparece aqui.</p>
   return (
     <ul className="envios">
@@ -198,7 +199,7 @@ function Envios({ envios, podeConfirmar, onCiente }: { envios: EnvioACS[]; podeC
             <p className="aviso-urgente">Caso prioritário sem confirmação há {duracao(e.minutos_sem_confirmacao ?? 0)}. Ligue para a UBS. Em emergência, ligue 192.</p>
           )}
           <div className="roteiro-acoes">
-            {e.etapa === 'decidida' && podeConfirmar && <button type="button" className="btn-primario compacto" onClick={() => onCiente(e)}>Li o retorno (ciente)</button>}
+            {e.etapa === 'decidida' && podeConfirmar && <button type="button" className="btn-primario compacto" disabled={confirmando === e.visita_id} onClick={() => { setConfirmando(e.visita_id); onCiente(e).finally(() => setConfirmando('')) }}>{confirmando === e.visita_id ? 'Confirmando…' : 'Li o retorno (ciente)'}</button>}
             <Link to={`/visitas/${e.visita_id}`}>Ver ficha</Link>
           </div>
         </li>

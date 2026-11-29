@@ -81,6 +81,13 @@ export const api = {
     }),
 }
 
+// O backend grava a hora local da equipe (America/Recife, UTC-3) sem fuso; a tela mostra sempre nesse fuso.
+export const FUSO_EQUIPE = '-03:00'
+export const dataDaEquipe = (iso: string) => new Date(/(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : `${iso}${FUSO_EQUIPE}`)
+
 export function formatarData(iso: string): string {
-  return new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+  return dataDaEquipe(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Recife' })
 }
+
+export const idade = (n: number) => (n === 0 ? 'menos de 1 ano' : n === 1 ? '1 ano' : `${n} anos`)
+export const plural = (n: number, um: string, varios: string) => (n === 1 ? um : varios)

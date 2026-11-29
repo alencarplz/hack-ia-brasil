@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api } from '../api'
+import { api, plural } from '../api'
 import { BadgePrioridade } from '../components'
 import type { MeuDia } from '../types'
 import { ResumoAgenda } from './MeuDia'
@@ -32,10 +32,10 @@ export default function Roteiros() {
       {erro && <p className="erro">{erro}</p>}
       {dias && (
         <div className="numeros-acs">
-          <div><span>{dias.length}</span>microáreas</div>
-          <div><span>{total}</span>visitas agendadas hoje</div>
+          <div><span>{dias.length}</span>{plural(dias.length, 'microárea', 'microáreas')}</div>
+          <div><span>{total}</span>{plural(total, 'visita agendada hoje', 'visitas agendadas hoje')}</div>
           <div><span>{dias.reduce((n, d) => n + (d.para_amanha ?? 0), 0)}</span>para amanhã</div>
-          <div><span>{semAcs}</span>áreas sem ACS</div>
+          <div><span>{semAcs}</span>{plural(semAcs, 'área sem ACS', 'áreas sem ACS')}</div>
         </div>
       )}
       {dias && !visiveis.length && <p className="sub">Nenhuma microárea com pessoas cadastradas ainda. O ACS cadastra cada pessoa na primeira visita.</p>}
@@ -49,13 +49,13 @@ export default function Roteiros() {
                 {d.roteiro.slice(0, 6).map((r) => (
                   <li key={r.paciente_id} className={r.horario ? '' : 'amanha'}>
                     <span className="roteiro-hora">{r.horario ?? 'amanhã'}</span>
-                    <span className="agenda-nome"><b>{r.nome_ficticio}</b><small>{r.motivos[0]}</small></span>
+                    <span className="agenda-nome"><b title={r.nome_ficticio}>{r.nome_ficticio}</b><small title={r.motivos[0]}>{r.motivos[0]}</small></span>
                     <BadgePrioridade p={r.gravidade} />
                   </li>
                 ))}
               </ol>
             )}
-            {d.roteiro.length > 6 && <p className="sub">+{d.roteiro.length - 6} visitas</p>}
+            {d.roteiro.length > 6 && <p className="sub">+{d.roteiro.length - 6} {plural(d.roteiro.length - 6, 'visita', 'visitas')}</p>}
             <Link to="/meu-dia" onClick={() => localStorage.setItem('copiloto:microarea-acs', d.microarea)}>Abrir o dia de {d.microarea}</Link>
           </article>
         ))}

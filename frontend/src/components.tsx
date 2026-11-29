@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { api } from './api'
+import { api, dataDaEquipe, idade } from './api'
 import type { Alerta, DecisaoSugerida, Estado, IndicadorMunicipal, Municipio, MunicipioEscolhido, Paciente, Prioridade, Status, StatusTarefa, VisitaRegistro } from './types'
 import { CAMPO_LABEL, PRIORIDADE_LABEL, STATUS_LABEL, TAREFA_LABEL } from './types'
 
@@ -24,12 +24,8 @@ export function Avatar({ nome, p, grande }: { nome: string; p?: Prioridade; gran
   return <span className={`avatar ${p ? `p-${p}` : ''} ${grande ? 'grande' : ''}`} aria-hidden>{iniciais(nome)}</span>
 }
 
-// O backend grava a hora local da equipe (America/Recife, UTC-3) sem fuso.
-const FUSO_EQUIPE = '-03:00'
-
 export function tempoDesde(iso: string): string {
-  const comFuso = /(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : `${iso}${FUSO_EQUIPE}`
-  const min = Math.max(0, Math.round((Date.now() - new Date(comFuso).getTime()) / 60000))
+  const min = Math.max(0, Math.round((Date.now() - dataDaEquipe(iso).getTime()) / 60000))
   if (min < 60) return `Há ${min} min`
   const h = Math.round(min / 60)
   if (h < 24) return `Há ${h}h`
@@ -203,7 +199,7 @@ export function RegistroFormal({ visita, paciente }: { visita: VisitaRegistro; p
   const cabecalho: [string, string][] = [
     ['Data da visita', new Date(visita.data).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })],
     ['Paciente', paciente?.nome_ficticio ?? visita.paciente_id],
-    ['Idade', paciente ? `${paciente.idade} anos` : '—'],
+    ['Idade', paciente ? idade(paciente.idade) : '—'],
     ['Condições conhecidas', paciente?.condicoes.join(', ') || 'Nenhuma registrada'],
     ['Microárea', paciente?.microarea ?? '—'],
     ['Origem do relato', origemRelato(visita)],
@@ -613,6 +609,5 @@ export function ReciboVisita({ visita, compacto }: { visita: VisitaRegistro; com
 }
 
 function formatarHora(iso: string): string {
-  const d = new Date(/(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : `${iso}${FUSO_EQUIPE}`)
-  return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+  return dataDaEquipe(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Recife' })
 }
