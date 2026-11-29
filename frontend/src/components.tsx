@@ -24,8 +24,12 @@ export function Avatar({ nome, p, grande }: { nome: string; p?: Prioridade; gran
   return <span className={`avatar ${p ? `p-${p}` : ''} ${grande ? 'grande' : ''}`} aria-hidden>{iniciais(nome)}</span>
 }
 
+// O backend grava a hora local da equipe (America/Recife, UTC-3) sem fuso.
+const FUSO_EQUIPE = '-03:00'
+
 export function tempoDesde(iso: string): string {
-  const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000))
+  const comFuso = /(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : `${iso}${FUSO_EQUIPE}`
+  const min = Math.max(0, Math.round((Date.now() - new Date(comFuso).getTime()) / 60000))
   if (min < 60) return `Há ${min} min`
   const h = Math.round(min / 60)
   if (h < 24) return `Há ${h}h`
