@@ -126,7 +126,7 @@ def test_decisao_confirma_recebimento(client):
     assert r["confirmada_ubs_por"] == "Enf. Carla"
 
 
-@pytest.mark.parametrize("relato", ["Dor lombar sem dor no peito.", "Paciente não acorda mais cedo como antes.", "Não acorda mais à noite para ir ao banheiro."])
+@pytest.mark.parametrize("relato", ["Dor lombar sem dor no peito.", "Paciente não acorda mais cedo como antes.", "Não acorda mais à noite para ir ao banheiro.", "Não acorda mais para urinar e dorme a noite toda."])
 def test_negacoes_e_sono_nao_viram_urgencia(client, relato):
     v = client.post("/visitas", data={"paciente_id": "p9", "relato_texto": relato}).json()
     assert v["prioridade"] != "revisao_prioritaria"
