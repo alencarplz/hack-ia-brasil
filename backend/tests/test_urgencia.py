@@ -1,0 +1,74 @@
+"""Prova de ponta a ponta: todo relato de urgência vai direto ao topo da fila da UBS, por qualquer canal, e a decisão da UBS volta para o ACS."""
+
+import uuid
+
+import pytest
+
+URGENCIAS = [
+    "Está com falta de ar desde a madrugada.",
+    "Reclamou de dor no peito forte hoje cedo.",
+    "Teve uma convulsão ontem à noite.",
+    "Ficou com a boca torta e a fala enrolada.",
+    "Encontrei a senhora desacordada no quarto.",
+    "Desmaiou no banheiro.",
+    "Caiu da cama e bateu a cabeça.",
+    "Está com sangramento que não para.",
+    "Está tossindo com sangue.",
+    "Febre alta há dois dias.",
+    "Está confusa, não reconhece a filha.",
+    "Caso grave, precisa de atenção urgente.",
+]
+
+
+def _topo_da_fila(client, visita_id):
+    fila = client.get("/fila-ubs").json()
+    v = next(x for x in fila if x["id"] == visita_id)
+    assert v["prioridade"] == "revisao_prioritaria"
+    assert v["status"] == "pendente"
+    assert all(x["prioridade"] == "revisao_prioritaria" for x in fila[: fila.index(v) + 1])
+    return v
+
+
+@pytest.mark.parametrize("relato", URGENCIAS)
+def test_urgencia_pelo_app_vai_ao_topo_da_fila(client, relato):
+    v = client.post("/visitas", data={"paciente_id": "p9", "relato_texto": relato}).json()
+    assert v["prioridade"] == "revisao_prioritaria" and v["alertas"]
+    _topo_da_fila(client, v["id"])
+
+
+def test_negacao_nao_vira_urgencia(client):
+    v = client.post("/visitas", data={"paciente_id": "p9", "relato_texto": "Sem falta de ar, sem dor no peito, não desmaiou."}).json()
+    assert v["prioridade"] != "revisao_prioritaria"
+
+
+def test_urgencia_offline_reenviada_nao_duplica(client):
+    id_local = str(uuid.uuid4())
+    corpo = {"paciente_id": "p9", "relato_texto": "Dor no peito e falta de ar.", "id_local": id_local}
+    a = client.post("/visitas", data=corpo).json()
+    b = client.post("/visitas", data=corpo).json()
+    assert a["id"] == b["id"]
+    assert sum(1 for x in client.get("/pacientes/p9/visitas").json() if x.get("id_local") == id_local) == 1
+    _topo_da_fila(client, a["id"])
+
+
+def test_urgencia_pelo_whatsapp_vai_ao_topo_da_fila(client):
+    r = client.post("/whatsapp/simular", json={"texto": "Seu Raimundo está com falta de ar e dor no peito.", "microarea": "Tambaú", "paciente_id": "p9"}).json()
+    v = _topo_da_fila(client, r["visita_id"])
+    assert v["canal"] == "whatsapp"
+
+
+def test_decisao_da_ubs_volta_para_o_acs(client):
+    v = client.post("/visitas", data={"paciente_id": "p9", "relato_texto": "Reclamou de dor no peito forte."}).json()
+    decisao = {
+        "revisor": "Enf. Carla", "status": "encaminhado", "prioridade_final": "revisao_prioritaria",
+        "conduta": "Equipe vai à casa hoje; se piorar, ligar 192.", "tarefas_acs": ["Voltar amanhã e conferir a pressão"],
+    }
+    assert client.patch(f"/visitas/{v['id']}/validacao", json=decisao).status_code == 200
+
+    dia = client.get("/meu-dia", params={"microarea": "Tambaú"}).json()
+    resposta = next(r for r in dia["respostas"] if r["visita_id"] == v["id"])
+    assert resposta["conduta"] == decisao["conduta"] and resposta["status"] == "encaminhado"
+    item = next(i for i in dia["roteiro"] if i["paciente_id"] == "p9")
+    assert item["tipo"] == "pedido_ubs" and any("conferir a pressão" in m for m in item["motivos"])
+    assert any(t["descricao"] == "Voltar amanhã e conferir a pressão" for t in client.get("/pacientes/p9/tarefas").json())
+    assert client.get(f"/visitas/{v['id']}").json()["historico_revisao"][-1]["revisor"] == "Enf. Carla"

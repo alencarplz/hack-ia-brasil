@@ -137,6 +137,38 @@ export interface MicroareaRadar {
   sinais_coletivos: SinalColetivo[]
 }
 
+export interface ItemRoteiro {
+  paciente_id: string
+  nome_ficticio: string
+  idade: number
+  grupo: string
+  endereco?: string | null
+  tipo: 'pedido_ubs' | 'busca_ativa'
+  gravidade: Prioridade
+  motivos: string[]
+  dias_sem_visita: number | null
+  ultima_visita_id: string | null
+}
+
+export interface RespostaUBS {
+  visita_id: string
+  paciente_id: string
+  nome_ficticio: string
+  data: string
+  revisor: string
+  status: Status
+  prioridade_final: Prioridade
+  conduta: string
+  observacao: string
+}
+
+export interface MeuDia {
+  microarea: string
+  roteiro: ItemRoteiro[]
+  respostas: RespostaUBS[]
+  numeros: { pessoas: number; visitas_mes: number; aguardando_revisao: number; pedidos_abertos: number; no_roteiro: number }
+}
+
 export interface ItemBuscaAtiva {
   paciente_id: string
   nome_ficticio: string

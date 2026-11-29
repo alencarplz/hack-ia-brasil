@@ -1,4 +1,4 @@
-import type { CadastroNovo, ContextoMunicipal, MapaCalor, Estado, Municipio, ItemBuscaAtiva, ResumoObservatorio, MicroareaRadar, Paciente, PacienteNovo, Sessao, Tarefa, Usuario, Prioridade, Status, ValidacaoInput, VisitaEdicao, VisitaFila, VisitaRegistro, RespostaWhatsApp } from './types'
+import type { CadastroNovo, MeuDia, ContextoMunicipal, MapaCalor, Estado, Municipio, ItemBuscaAtiva, ResumoObservatorio, MicroareaRadar, Paciente, PacienteNovo, Sessao, Tarefa, Usuario, Prioridade, Status, ValidacaoInput, VisitaEdicao, VisitaFila, VisitaRegistro, RespostaWhatsApp } from './types'
 
 const API_URL = import.meta.env.VITE_API_URL ?? '/api'
 
@@ -57,6 +57,7 @@ export const api = {
     req<Tarefa>(`/tarefas/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status, observacao }) }),
   radar: () => req<MicroareaRadar[]>('/radar'),
   mapaCalor: () => req<MapaCalor>('/territorio/mapa-calor'),
+  meuDia: (microarea?: string) => req<MeuDia>(`/meu-dia${microarea ? `?microarea=${encodeURIComponent(microarea)}` : ''}`),
   buscaAtiva: () => req<ItemBuscaAtiva[]>('/busca-ativa'),
   observatorio: (ibge: string) => req<ResumoObservatorio>(`/observatorio?ibge=${ibge}`),
   contextoMunicipal: (id: string, ibge: string) => req<ContextoMunicipal[]>(`/visitas/${id}/contexto-municipal?ibge=${ibge}`),

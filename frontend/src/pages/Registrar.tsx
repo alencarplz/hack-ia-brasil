@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, formatarData } from '../api'
 import { CACHE_PACIENTES, descartar, donoAtual, eDoDono, enviarVisita, falhaTemporaria, guardar, novoIdLocal, sincronizar, useFilaOffline, type EnvioPendente } from '../filaOffline'
 import type { Paciente, PacienteNovo, Tarefa, VisitaRegistro } from '../types'
 import { MICROAREAS } from '../types'
+import { orientacoesFamilia, ORIENTACAO_EMERGENCIA, roteiroVisita, type PerguntaRoteiro } from '../acs'
 import { Avatar, BadgePrioridade, DecisoesSugeridas, EditarVisita, IconeMic, RegistroFormal, RelatorioSintomas } from '../components'
 
 const MAX_SEGUNDOS = 60
@@ -66,6 +67,9 @@ export default function Registrar() {
   const timer = useRef<number | undefined>(undefined)
   const seletorArquivo = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const pacientePedido = params.get('paciente')
+  const campoRelato = useRef<HTMLTextAreaElement>(null)
   const pacienteSel = pacientes.find((p) => p.id === pacienteId)
   useEffect(() => setDuracaoAudio(null), [audio])
 
@@ -77,7 +81,8 @@ export default function Registrar() {
   useEffect(() => {
     const usar = (ps: Paciente[]) => {
       setPacientes(ps)
-      if (ps[0]) setPacienteId(ps[0].id)
+      const pedido = ps.find((p) => p.id === pacientePedido)
+      if (pedido || ps[0]) setPacienteId((pedido ?? ps[0]).id)
     }
     api.pacientes().then((ps) => {
       localStorage.setItem(CACHE_PACIENTES, JSON.stringify(ps.map(semEndereco)))
@@ -297,6 +302,7 @@ export default function Registrar() {
               <RegistroFormal visita={resultado} paciente={pacientes.find((p) => p.id === resultado.paciente_id)} />
               <RelatorioSintomas visita={resultado} />
               <DecisoesSugeridas decisoes={resultado.decisoes_sugeridas ?? []} />
+              <OrientacoesFamilia visita={resultado} />
               <p className="sub">Confira e corrija antes da UBS revisar.</p>
               <div className="editar-acoes">
                 {resultado.status === 'pendente' && <button className="btn-primario" onClick={() => setEditando(true)}>Editar registro</button>}
@@ -431,9 +437,20 @@ export default function Registrar() {
         )}
       </div>
 
+      <RoteiroVisita
+        perguntas={roteiroVisita(modoNovo ? (novo.idade ? { grupo: novo.gestante ? 'gestante' : novo.condicoes ? 'cronico' : 'geral', idade: Number(novo.idade), condicoes: [] } : null) : pacienteSel)}
+        onInserir={(t) => {
+          setTexto((atual) => `${atual.trim()}${atual.trim() ? ' ' : ''}${t}`.slice(0, MAX_RELATO))
+          window.requestAnimationFrame(() => {
+            const c = campoRelato.current
+            if (c) { c.focus(); c.setSelectionRange(c.value.length, c.value.length) }
+          })
+        }}
+      />
       <label>
         {audio ? 'Complemento por escrito (opcional)' : 'ou escreva o que foi relatado'}
         <textarea
+          ref={campoRelato}
           rows={5}
           maxLength={MAX_RELATO}
           value={texto}
@@ -498,5 +515,61 @@ export default function Registrar() {
         </div>
       )}
     </section>
+  )
+}
+
+function RoteiroVisita({ perguntas, onInserir }: { perguntas: PerguntaRoteiro[]; onInserir: (texto: string) => void }) {
+  const [feitas, setFeitas] = useState<Set<string>>(new Set())
+  const [aberto, setAberto] = useState(false)
+  const visiveis = aberto ? perguntas : perguntas.slice(0, 4)
+  return (
+    <div className="roteiro-visita">
+      <div className="roteiro-visita-topo">
+        <strong>Roteiro da visita</strong>
+        <span className="sub">{feitas.size} de {perguntas.length} perguntadas · toque para anotar no relato</span>
+      </div>
+      <div className="roteiro-perguntas">
+        {visiveis.map((p) => (
+          <button
+            key={p.pergunta}
+            type="button"
+            className={`chip pergunta${feitas.has(p.pergunta) ? ' feita' : ''}`}
+            aria-pressed={feitas.has(p.pergunta)}
+            onClick={() => { setFeitas((f) => new Set(f).add(p.pergunta)); onInserir(p.inserir) }}
+          >
+            {feitas.has(p.pergunta) ? '✓ ' : ''}{p.pergunta}
+          </button>
+        ))}
+      </div>
+      {perguntas.length > 4 && <button type="button" className="btn-link" onClick={() => setAberto((a) => !a)}>{aberto ? 'Ver menos' : `Ver mais ${perguntas.length - 4} perguntas`}</button>}
+    </div>
+  )
+}
+
+function OrientacoesFamilia({ visita }: { visita: VisitaRegistro }) {
+  const itens = orientacoesFamilia(visita)
+  const [copiado, setCopiado] = useState(false)
+  const texto = ['Orientações da visita do agente de saúde:', ...itens.map((o) => `• ${o.tema}: ${o.texto}`), `• ${ORIENTACAO_EMERGENCIA}`].join('\n')
+  const compartilhar = async () => {
+    if (navigator.share) {
+      try { await navigator.share({ text: texto }) } catch { /* cancelado */ }
+      return
+    }
+    await navigator.clipboard?.writeText(texto)
+    setCopiado(true)
+  }
+  return (
+    <div className="orientacoes-familia">
+      <h3>Orientações para a família</h3>
+      <p className="sub">Linguagem simples para ler ou enviar à família. São orientações gerais, não prescrição.</p>
+      <ul>
+        {itens.map((o) => <li key={o.tema}><b>{o.tema}:</b> {o.texto}</li>)}
+        <li className="emergencia"><b>Emergência:</b> {ORIENTACAO_EMERGENCIA}</li>
+      </ul>
+      <div className="editar-acoes">
+        <button type="button" onClick={compartilhar}>{copiado ? 'Copiado' : 'Compartilhar'}</button>
+        <a className="botao-link" href={`https://wa.me/?text=${encodeURIComponent(texto)}`} target="_blank" rel="noreferrer">Enviar pelo WhatsApp</a>
+      </div>
+    </div>
   )
 }

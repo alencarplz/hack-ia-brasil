@@ -5,6 +5,10 @@ from schemas import ORDEM_PRIORIDADE, Alerta, FichaIA, Paciente, Prioridade
 
 REGRAS: list[dict] = [
     {"categoria": "revisao_prioritaria", "motivo": "sinal de atenção relatado: tontura/desmaio", "padroes": [r"tontura", r"tont[oa]s?\b", r"desmai", r"vertigem"]},
+    {"categoria": "revisao_prioritaria", "motivo": "relato de dor no peito", "padroes": [r"dor\w* (forte )?no peito", r"aperto no peito", r"dor\w* no coracao", r"peito (doendo|apertado)"]},
+    {"categoria": "revisao_prioritaria", "motivo": "relato de convulsão", "padroes": [r"convuls", r"ataque epilep", r"crise epilep", r"(teve|deu) (uma )?crise e (ficou|se) (se )?debat"]},
+    {"categoria": "revisao_prioritaria", "motivo": "sinal de AVC relatado (boca torta, fala enrolada ou fraqueza de um lado)", "padroes": [r"boca torta", r"fala enrolada", r"falando enrolado", r"fraqueza (de|em|num|no) (um|uma) lado", r"(um|uma) lado do corpo (dormente|paralisad|fraco|sem forca)", r"rosto torto"]},
+    {"categoria": "revisao_prioritaria", "motivo": "pessoa desacordada ou sem responder", "padroes": [r"desacordad", r"inconscien", r"desfalec", r"nao (acorda|responde) (direito|quando chama)"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de queda", "padroes": [r"\bqueda\b", r"\bcaiu\b", r"levou um tombo"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de falta de ar", "padroes": [r"falta de ar", r"cansaco forte", r"dificuldade (para|de|em) respirar", r"problemas? (de|na|para|pra) respira", r"nao consegue respirar", r"respirando mal"]},
     {"categoria": "revisao_prioritaria", "motivo": "relato de tosse com sangue", "padroes": [r"tosse\w*,? com sangue", r"tossindo (com )?sangue", r"escarr\w* (com )?sangue", r"sangue no (catarro|escarro)", r"catarro (com )?sangue"]},
@@ -35,7 +39,7 @@ REGRAS_SOCIAIS: list[dict] = [
 ]
 
 # Na dúvida, "e/mas/porém com" encerra a negação: um alerta a mais é mais seguro que um sintoma perdido.
-NEGACAO = re.compile(r"\bnem (?:(?:teve|tem|sentiu|sente|apresenta|houve|esta|ta)(?: com)? )?$|\b(nega|negou|negando|sem|nao (tem|teve|sente|sentiu|apresenta|relata|e|esta|ta|ha|houve))\b(?: \w+(?:ar|er|ir)\b(?:(?!\b(e|mas|porem) com\b)[^,;]){0,30}|(?:(?!\b(e|so|mas|porem|apenas) com\b)[^,;]){0,30})$")
+NEGACAO = re.compile(r"\b(?:nao|nunca) $|\bnem (?:(?:teve|tem|sentiu|sente|apresenta|houve|esta|ta)(?: com)? )?$|\b(nega|negou|negando|sem|nao (tem|teve|sente|sentiu|apresenta|relata|e|esta|ta|ha|houve))\b(?: \w+(?:ar|er|ir)\b(?:(?!\b(e|mas|porem) com\b)[^,;]){0,30}|(?:(?!\b(e|so|mas|porem|apenas) com\b)[^,;]){0,30})$")
 NEGACAO_NECESSIDADE = re.compile(r"\b(nega|negou|negando|nao (precisa|precisou|necessita|relata|relatou))\b[^,;]{0,30}$|\bnao $")
 NEGACAO_SOCIAL = re.compile(r"\b(nega|negou|nao|nunca|jamais)( \w+){0,2}\s*$")
 MOTIVOS_NECESSIDADE = {"relato de dificuldade com medicação", "necessidade de insumo/curativo", "dificuldade de acesso ao serviço"}

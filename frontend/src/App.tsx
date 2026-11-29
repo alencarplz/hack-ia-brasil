@@ -9,6 +9,7 @@ import FichaCaso from './pages/FichaCaso'
 import Territorio from './pages/Territorio'
 import MapaCalorPagina from './pages/MapaCalor'
 import WhatsApp from './pages/WhatsApp'
+import MeuDia from './pages/MeuDia'
 import { definirDono, eDoDono, limparDadosLocais, sincronizar, useFilaOffline } from './filaOffline'
 import { Logo } from './components'
 
@@ -57,7 +58,7 @@ export default function App() {
       setDemoEntrou(true)
     }
     carregar()
-    navegar(u?.papel === 'acs' ? '/registrar' : '/')
+    navegar(u?.papel === 'acs' ? '/meu-dia' : '/')
   }
   const { pendentes, online } = useFilaOffline()
   const aguardando = pendentes.filter((p) => !p.erro && eDoDono(p)).length
@@ -94,6 +95,7 @@ export default function App() {
         </div>
         {!bloqueado && (
           <nav>
+            <NavLink to="/meu-dia" aria-label="Meu dia" title="Meu dia"><svg className="nav-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM4 11h16M8 3v4M16 3v4M8 15h3" /></svg><span>Meu dia</span></NavLink>
             <NavLink to="/" end aria-label="Painel UBS" title="Painel UBS"><svg className="nav-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10" /></svg><span>Painel UBS</span></NavLink>
             <NavLink to="/territorio" aria-label="Território" title="Território"><svg className="nav-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" /></svg><span>Território</span></NavLink>
             <NavLink to="/mapa" aria-label="Mapa de calor" title="Mapa de calor"><svg className="nav-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" /></svg><span>Mapa de calor</span></NavLink>
@@ -129,6 +131,7 @@ export default function App() {
               <Route path="/" element={<Painel usuario={sessao.usuario} />} />
               <Route path="/territorio" element={<Territorio />} />
               <Route path="/mapa" element={<MapaCalorPagina />} />
+              <Route path="/meu-dia" element={<MeuDia usuario={sessao.usuario} />} />
               <Route path="/registrar" element={<Registrar />} />
               <Route path="/whatsapp" element={<WhatsApp />} />
               <Route path="/visitas/:id" element={<FichaCaso usuario={sessao.usuario} />} />

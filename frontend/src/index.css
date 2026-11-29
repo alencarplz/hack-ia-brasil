@@ -713,3 +713,45 @@ main > section { transition: opacity 220ms var(--ease-out), transform 220ms var(
 @keyframes abertura-porta { to { transform: perspective(60px) rotateY(-70deg); } }
 @keyframes abertura-texto { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .abertura, .entrada-form { animation: none; transition: none; } }
+
+/* Meu dia do ACS */
+.titulo-acoes { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; }
+.seletor-microarea { display: flex; flex-direction: column; gap: .25rem; font-size: .8rem; font-weight: 600; }
+.btn-link { background: none; border: 0; padding: .25rem 0; color: var(--azul); font-weight: 600; cursor: pointer; width: fit-content; }
+.botao-link { display: inline-flex; align-items: center; padding: .55rem .9rem; border-radius: 10px; border: 1px solid var(--borda); background: #fff; color: var(--marinho); font-weight: 600; text-decoration: none; }
+.numeros-acs { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: .75rem; margin-bottom: 1.15rem; }
+.numeros-acs div { background: #fff; border-radius: 14px; box-shadow: var(--sombra); padding: .85rem 1rem; font-size: .82rem; color: var(--cinza); display: flex; flex-direction: column; }
+.numeros-acs span { font-size: 1.6rem; font-weight: 800; color: var(--marinho); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.meu-dia-grade { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1.15rem; align-items: start; }
+@media (max-width: 900px) { .meu-dia-grade { grid-template-columns: 1fr; } }
+.roteiro { list-style: none; padding: 0; margin: 0; display: grid; gap: .7rem; }
+.roteiro-item { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: .75rem; align-items: start; padding: .85rem; border: 1px solid var(--borda); border-left: 4px solid var(--verde); border-radius: 14px; background: #fff; }
+.roteiro-item.p-atencao { border-left-color: var(--ambar); }
+.roteiro-item.p-revisao_prioritaria { border-left-color: var(--vermelho); }
+.roteiro-ordem { width: 1.6rem; height: 1.6rem; border-radius: 50%; display: grid; place-items: center; background: var(--nevoa); font-weight: 700; font-size: .8rem; color: var(--cinza); margin-top: .4rem; }
+.roteiro-corpo { display: flex; flex-direction: column; gap: .3rem; min-width: 0; }
+.roteiro-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; }
+.roteiro-motivos { margin: .1rem 0; padding-left: 1.1rem; font-size: .88rem; }
+.roteiro-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: .2rem; }
+.roteiro-acoes a:not(.btn-primario) { font-weight: 600; font-size: .88rem; }
+.selo-roteiro { font-size: .72rem; font-weight: 700; padding: .15rem .55rem; border-radius: 999px; background: var(--nevoa); color: var(--cinza); }
+.selo-roteiro.pedido_ubs { background: var(--azul-claro); color: var(--azul); }
+.vazio-acs { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; padding: 1rem; border: 1.5px dashed var(--borda); border-radius: 14px; }
+.respostas-ubs { list-style: none; padding: 0; margin: 0; display: grid; gap: .7rem; }
+.respostas-ubs li { border: 1px solid var(--borda); border-radius: 14px; padding: .8rem .9rem; display: flex; flex-direction: column; gap: .25rem; }
+.respostas-ubs p { margin: .2rem 0; }
+.respostas-ubs a { font-weight: 600; font-size: .88rem; }
+.rodape-acs { margin-top: 1.25rem; }
+
+/* Roteiro da visita e orientações */
+.roteiro-visita { background: var(--nevoa-2); border: 1px solid var(--borda); border-radius: 14px; padding: .8rem .9rem; display: flex; flex-direction: column; gap: .5rem; margin: .5rem 0; }
+.roteiro-visita-topo { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .75rem; align-items: baseline; }
+.roteiro-perguntas { display: flex; flex-wrap: wrap; gap: .4rem; }
+.chip.pergunta { font-weight: 500; text-align: left; border-radius: 12px; cursor: pointer; }
+.chip.pergunta.feita { background: var(--verde-claro); border-color: #b6e4c9; color: #11643a; }
+.orientacoes-familia { border: 1px solid #b6e4c9; background: var(--verde-claro); border-radius: 14px; padding: .9rem 1rem; margin: 1rem 0; }
+.orientacoes-familia h3 { margin: 0 0 .2rem; font-size: 1rem; }
+.orientacoes-familia ul { margin: .5rem 0 .75rem; padding-left: 1.1rem; display: grid; gap: .35rem; }
+.orientacoes-familia .emergencia { color: var(--vermelho); }
+
+a.btn-primario { display: inline-flex; align-items: center; justify-content: center; padding: .55rem .95rem; border-radius: 10px; text-decoration: none; font-weight: 600; }
