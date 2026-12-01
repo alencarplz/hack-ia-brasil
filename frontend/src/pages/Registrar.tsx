@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { api, formatarData } from '../api'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { api, formatarData, idade } from '../api'
 import { CACHE_PACIENTES, descartar, donoAtual, eDoDono, enviarVisita, falhaTemporaria, guardar, novoIdLocal, sincronizar, useFilaOffline, type EnvioPendente } from '../filaOffline'
-import type { Paciente, Tarefa } from '../types'
-import { Avatar, IconeMic } from '../components'
+import type { Paciente, PacienteNovo, Tarefa, VisitaRegistro } from '../types'
+import { MICROAREAS } from '../types'
+import { orientacoesFamilia, ORIENTACAO_EMERGENCIA, roteiroVisita, type PerguntaRoteiro } from '../acs'
+import { EquipeAgentes } from '../agentes'
+import { Avatar, BadgePrioridade, DecisoesSugeridas, EditarVisita, IconeMic, ReciboVisita, RegistroFormal, RelatorioSintomas } from '../components'
 
 const MAX_SEGUNDOS = 60
 const MAX_ARQUIVO_MB = 10
@@ -35,10 +38,16 @@ function motivoMicrofone(e: unknown): string {
   return 'Não foi possível acessar o microfone. Use o campo de texto.'
 }
 const MAX_RELATO = 5000
+const NOVO_VAZIO = { nome: '', idade: '', condicoes: '', endereco: '', microarea: '', gestante: false }
+const semEndereco = ({ endereco: _endereco, ...p }: Paciente): Paciente => p
+const tamanho = (b: Blob) => (b.size >= 1024 * 1024 ? `${(b.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b.size / 1024))} KB`)
 
 export default function Registrar() {
   const [pacientes, setPacientes] = useState<Paciente[]>([])
   const [pacienteId, setPacienteId] = useState('')
+  const [modoNovo, setModoNovo] = useState(false)
+  const [novo, setNovo] = useState(NOVO_VAZIO)
+  const [duracaoAudio, setDuracaoAudio] = useState<number | null>(null)
   const [texto, setTexto] = useState('')
   const [audio, setAudio] = useState<Blob | null>(null)
   const audioUrl = useMemo(() => (audio ? URL.createObjectURL(audio) : ''), [audio])
@@ -47,6 +56,8 @@ export default function Registrar() {
   const [erroMic, setErroMic] = useState('')
   const [segundos, setSegundos] = useState(0)
   const [enviando, setEnviando] = useState(false)
+  const [resultado, setResultado] = useState<VisitaRegistro | null>(null)
+  const [editando, setEditando] = useState(false)
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
   const [corrigindo, setCorrigindo] = useState<EnvioPendente | null>(null)
@@ -57,7 +68,11 @@ export default function Registrar() {
   const timer = useRef<number | undefined>(undefined)
   const seletorArquivo = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const pacientePedido = params.get('paciente')
+  const campoRelato = useRef<HTMLTextAreaElement>(null)
   const pacienteSel = pacientes.find((p) => p.id === pacienteId)
+  useEffect(() => setDuracaoAudio(null), [audio])
 
   useEffect(() => () => {
     window.clearInterval(timer.current)
@@ -67,10 +82,12 @@ export default function Registrar() {
   useEffect(() => {
     const usar = (ps: Paciente[]) => {
       setPacientes(ps)
-      if (ps[0]) setPacienteId(ps[0].id)
+      const pedido = ps.find((p) => p.id === pacientePedido)
+      if (pedido) setPacienteId(pedido.id)
+      else if (!pacientePedido && ps[0]) setPacienteId(ps[0].id)
     }
     api.pacientes().then((ps) => {
-      localStorage.setItem(CACHE_PACIENTES, JSON.stringify(ps))
+      localStorage.setItem(CACHE_PACIENTES, JSON.stringify(ps.map(semEndereco)))
       usar(ps)
     }).catch((e) => {
       const cache = localStorage.getItem(CACHE_PACIENTES)
@@ -155,9 +172,38 @@ export default function Registrar() {
     }
   }
 
+  const cadastrarNovo = async (): Promise<Paciente | null> => {
+    const idade = Number(novo.idade)
+    if (novo.nome.trim().length < 2) { setErro('Escreva o nome do paciente.'); return null }
+    if (novo.idade === '' || !Number.isInteger(idade) || idade < 0 || idade > 120) { setErro('Informe a idade (0 a 120 anos).'); return null }
+    if (!novo.microarea) { setErro('Escolha a microárea do paciente.'); return null }
+    if (!navigator.onLine) { setErro('Cadastrar paciente novo precisa de internet. Sem conexão, escolha um paciente já cadastrado.'); return null }
+    const dados: PacienteNovo = {
+      nome: novo.nome.trim(),
+      idade,
+      condicoes: novo.condicoes.split(/[,;\n]/).map((c) => c.trim()).filter(Boolean),
+      endereco: novo.endereco.trim(),
+      microarea: novo.microarea,
+      gestante: novo.gestante,
+    }
+    try {
+      const p = await api.criarPaciente(dados)
+      const todos = [...pacientes, p]
+      setPacientes(todos)
+      localStorage.setItem(CACHE_PACIENTES, JSON.stringify(todos.map(semEndereco)))
+      setPacienteId(p.id)
+      setModoNovo(false)
+      setNovo(NOVO_VAZIO)
+      return p
+    } catch (e) {
+      setErro((e as Error).message)
+      return null
+    }
+  }
+
   const enviar = async () => {
     if (!texto.trim() && !audio) {
-      setErro('Grave um áudio ou digite o relato.')
+      setErro('Grave um áudio, envie um arquivo ou escreva o que foi relatado.')
       return
     }
     if (texto.trim().length > MAX_RELATO) {
@@ -167,10 +213,21 @@ export default function Registrar() {
     setEnviando(true)
     setErro('')
     setAviso('')
+    let alvo = pacienteSel
+    if (modoNovo) {
+      const criado = await cadastrarNovo()
+      if (!criado) { setEnviando(false); return }
+      alvo = criado
+    }
+    if (!alvo?.id && !pacienteId) {
+      setErro('Escolha o paciente antes de enviar.')
+      setEnviando(false)
+      return
+    }
     const envio: EnvioPendente = {
       id_local: corrigindo?.id_local ?? novoIdLocal(),
-      paciente_id: pacienteId,
-      paciente_nome: pacientes.find((p) => p.id === pacienteId)?.nome_ficticio ?? pacienteId,
+      paciente_id: alvo?.id ?? pacienteId,
+      paciente_nome: alvo?.nome_ficticio ?? pacienteId,
       texto: texto.trim(),
       audio,
       registrada_em: corrigindo?.registrada_em ?? new Date().toISOString(),
@@ -197,7 +254,12 @@ export default function Registrar() {
     try {
       const visita = await enviarVisita(envio)
       await descartar(envio.id_local)
-      navigate(`/visitas/${visita.id}`)
+      setTexto('')
+      setAudio(null)
+      setEnviando(false)
+      setEditando(false)
+      setResultado(visita)
+      window.scrollTo({ top: 0 })
     } catch (e) {
       if (falhaTemporaria(e)) {
         ficouNaFila('O servidor não respondeu: a visita ficou guardada no aparelho e será reenviada automaticamente.')
@@ -210,6 +272,7 @@ export default function Registrar() {
   }
 
   const corrigir = async (e: EnvioPendente) => {
+    setModoNovo(false)
     setPacienteId(e.paciente_id)
     setTexto(e.texto)
     setAudio(e.audio)
@@ -222,22 +285,104 @@ export default function Registrar() {
     sincronizar()
   }
 
+  if (resultado) {
+    const nome = pacientes.find((p) => p.id === resultado.paciente_id)?.nome_ficticio ?? resultado.paciente_id
+    return (
+      <section className="registrar">
+        <h1>Visita enviada à UBS</h1>
+        <div className="painel resumo-visita">
+          <div className="resumo-visita-topo">
+            <Avatar nome={nome} p={resultado.prioridade} />
+            <div>
+              <strong>{nome}</strong>
+              <div className="sub">
+                {resultado.audio ? `Relato por ${resultado.audio.origem === 'arquivo' ? 'arquivo de áudio' : 'gravação'}${resultado.audio.transcrito_por ? `, transcrito por ${resultado.audio.transcrito_por}` : ''}` : 'Relato digitado'}
+                {resultado.editada_em && ` · editado por ${resultado.editada_por ?? 'ACS'}`}
+              </div>
+            </div>
+            <BadgePrioridade p={resultado.prioridade} />
+          </div>
+          {editando ? (
+            <EditarVisita visita={resultado} onSalvo={(v) => { setResultado(v); setEditando(false) }} onCancelar={() => setEditando(false)} />
+          ) : (
+            <>
+              <ReciboVisita visita={resultado} />
+              {resultado.prioridade === 'revisao_prioritaria' && <p className="aviso-urgente">Caso prioritário: acompanhe o recibo em "Meu dia". Se a UBS não confirmar em 15 min, ligue para a unidade. Em emergência, ligue 192.</p>}
+              <EquipeAgentes modo="pronto" visita={resultado} />
+              <RegistroFormal visita={resultado} paciente={pacientes.find((p) => p.id === resultado.paciente_id)} />
+              <RelatorioSintomas visita={resultado} />
+              <DecisoesSugeridas decisoes={resultado.decisoes_sugeridas ?? []} />
+              <OrientacoesFamilia visita={resultado} />
+              <p className="sub">Confira e corrija antes da UBS revisar.</p>
+              <div className="editar-acoes">
+                {resultado.status === 'pendente' && <button className="btn-primario" onClick={() => setEditando(true)}>Editar registro</button>}
+                <button onClick={() => navigate(`/visitas/${resultado.id}`)}>Ver ficha completa</button>
+                <button onClick={() => setResultado(null)}>Registrar outra visita</button>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+    )
+  }
+
   return (
     <section className="registrar">
       <h1>Nova visita</h1>
-      <div className="paciente-card">
-        {pacienteSel && <Avatar nome={pacienteSel.nome_ficticio} />}
-        <label>
-          Paciente (fictício)
-          <select value={pacienteId} onChange={(e) => setPacienteId(e.target.value)}>
-            {pacientes.map((p) => (
-              <option key={p.id} value={p.id}>{p.nome_ficticio} · {p.idade} anos · {p.microarea}</option>
-            ))}
-          </select>
-        </label>
+      <div className="alternar" role="tablist" aria-label="Paciente" data-novo={modoNovo}>
+        <button role="tab" aria-selected={!modoNovo} className={!modoNovo ? 'ativo' : ''} onClick={() => setModoNovo(false)} disabled={!!corrigindo}>Paciente cadastrado</button>
+        <button role="tab" aria-selected={modoNovo} className={modoNovo ? 'ativo' : ''} onClick={() => setModoNovo(true)} disabled={!!corrigindo}>Paciente novo</button>
       </div>
+      {!modoNovo ? (
+        <div className="paciente-card">
+          {pacienteSel && <Avatar nome={pacienteSel.nome_ficticio} />}
+          <label>
+            Paciente
+            <select value={pacienteId} onChange={(e) => setPacienteId(e.target.value)}>
+              {!pacienteId && <option value="" disabled>Escolha o paciente</option>}
+              {pacientes.map((p) => (
+                <option key={p.id} value={p.id}>{p.nome_ficticio} · {idade(p.idade)} · {p.microarea}</option>
+              ))}
+            </select>
+            {pacienteSel && (
+              <span className="sub">{pacienteSel.condicoes.join(', ') || 'sem comorbidade informada'}{pacienteSel.endereco ? ` · ${pacienteSel.endereco}` : ''}</span>
+            )}
+          </label>
+        </div>
+      ) : (
+        <div className="form-paciente">
+          <label className="largo">
+            Nome do paciente
+            <input value={novo.nome} maxLength={80} autoComplete="off" onChange={(e) => setNovo({ ...novo, nome: e.target.value })} placeholder="Ex.: Rosa Lima" />
+          </label>
+          <label>
+            Idade
+            <input type="number" inputMode="numeric" min={0} max={120} value={novo.idade} onChange={(e) => setNovo({ ...novo, idade: e.target.value })} placeholder="anos" />
+          </label>
+          <label>
+            Microárea
+            <select value={novo.microarea} onChange={(e) => setNovo({ ...novo, microarea: e.target.value })}>
+              <option value="">Escolha</option>
+              {MICROAREAS.map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </label>
+          <label className="largo">
+            Comorbidades
+            <input value={novo.condicoes} maxLength={300} onChange={(e) => setNovo({ ...novo, condicoes: e.target.value })} placeholder="Separe por vírgula. Ex.: hipertensão, diabetes" />
+          </label>
+          <label className="largo check">
+            <input type="checkbox" checked={novo.gestante} onChange={(e) => setNovo({ ...novo, gestante: e.target.checked })} />
+            Gestante
+          </label>
+          <label className="largo">
+            Endereço
+            <input value={novo.endereco} maxLength={200} autoComplete="off" onChange={(e) => setNovo({ ...novo, endereco: e.target.value })} placeholder="Rua, número, referência" />
+            <span className="sub">Fica só no cadastro do paciente; não é enviado para a IA.</span>
+          </label>
+        </div>
+      )}
 
-      {tarefas.length > 0 && (
+      {!modoNovo && tarefas.length > 0 && (
         <div className="pedidos-ubs">
           <h2>Pedidos da UBS para esta visita</h2>
           <ul className="tarefas">
@@ -259,6 +404,14 @@ export default function Registrar() {
         </div>
       )}
 
+      <div className="relato-card">
+      <h2>O que foi relatado</h2>
+      <ol className="etapas-audio" aria-live="polite">
+        <li className={audio ? 'feita' : ''}>Grave ou envie o áudio</li>
+        <li className={enviando && audio ? 'ativa' : ''}>A IA transcreve</li>
+        <li className={enviando ? 'ativa' : ''}>A IA preenche a ficha</li>
+        <li>A UBS valida</li>
+      </ol>
       <div className="gravador">
         {!gravando ? (
           <button className="btn-mic" onClick={gravar} disabled={enviando} aria-label="Gravar relato"><IconeMic /></button>
@@ -285,15 +438,30 @@ export default function Registrar() {
         )}
         {audio && !gravando && (
           <div className="audio-gravado">
-            <audio controls src={audioUrl} />
+            <audio controls src={audioUrl} onLoadedMetadata={(e) => Number.isFinite(e.currentTarget.duration) && setDuracaoAudio(e.currentTarget.duration)} />
+            <span className="sub">
+              {audio instanceof File ? 'Arquivo pronto para envio' : 'Gravação pronta para envio'} · {tamanho(audio)}
+              {duracaoAudio != null && ` · ${Math.round(duracaoAudio)} s`}
+            </span>
             <button onClick={() => setAudio(null)}>{audio instanceof File ? 'Remover arquivo' : 'Apagar gravação'}</button>
           </div>
         )}
       </div>
 
+      <RoteiroVisita
+        perguntas={roteiroVisita(modoNovo ? (novo.idade ? { grupo: novo.gestante ? 'gestante' : novo.condicoes ? 'cronico' : 'geral', idade: Number(novo.idade), condicoes: [] } : null) : pacienteSel)}
+        onInserir={(t) => {
+          setTexto((atual) => `${atual.trim()}${atual.trim() ? ' ' : ''}${t}`.slice(0, MAX_RELATO))
+          window.requestAnimationFrame(() => {
+            const c = campoRelato.current
+            if (c) { c.focus(); c.setSelectionRange(c.value.length, c.value.length) }
+          })
+        }}
+      />
       <label>
-        ou digite o relato
+        {audio ? 'Complemento por escrito (opcional)' : 'ou escreva o que foi relatado'}
         <textarea
+          ref={campoRelato}
           rows={5}
           maxLength={MAX_RELATO}
           value={texto}
@@ -301,6 +469,7 @@ export default function Registrar() {
           placeholder="Ex.: Visitei uma senhora acamada. Está com tontura desde ontem, disse que esqueceu alguns remédios..."
         />
       </label>
+      </div>
 
       {corrigindo && (
         <p className="aviso-fila">
@@ -312,8 +481,9 @@ export default function Registrar() {
       {aviso && pendentes.some((p) => !p.erro && eDoDono(p)) && <p className="aviso-fila">{aviso}</p>}
 
       <button className="btn-primario" onClick={enviar} disabled={enviando || gravando}>
-        {enviando ? 'Organizando relato...' : online ? 'Enviar para a UBS' : 'Guardar no aparelho'}
+        {enviando ? (audio ? 'Enviando áudio e transcrevendo com a IA…' : 'Organizando relato…') : online ? (audio ? 'Enviar áudio para a UBS' : 'Enviar para a UBS') : 'Guardar no aparelho'}
       </button>
+      {enviando && <EquipeAgentes modo="enviando" comAudio={!!audio} />}
 
       {(pendentes.length > 0 || recebidas.length > 0) && (
         <div className="fila-envio">
@@ -357,5 +527,61 @@ export default function Registrar() {
         </div>
       )}
     </section>
+  )
+}
+
+function RoteiroVisita({ perguntas, onInserir }: { perguntas: PerguntaRoteiro[]; onInserir: (texto: string) => void }) {
+  const [feitas, setFeitas] = useState<Set<string>>(new Set())
+  const [aberto, setAberto] = useState(false)
+  const visiveis = aberto ? perguntas : perguntas.slice(0, 4)
+  return (
+    <div className="roteiro-visita">
+      <div className="roteiro-visita-topo">
+        <strong>Roteiro da visita</strong>
+        <span className="sub">{feitas.size} de {perguntas.length} perguntadas · toque para anotar no relato</span>
+      </div>
+      <div className="roteiro-perguntas">
+        {visiveis.map((p) => (
+          <button
+            key={p.pergunta}
+            type="button"
+            className={`chip pergunta${feitas.has(p.pergunta) ? ' feita' : ''}`}
+            aria-pressed={feitas.has(p.pergunta)}
+            onClick={() => { setFeitas((f) => new Set(f).add(p.pergunta)); onInserir(p.inserir) }}
+          >
+            {feitas.has(p.pergunta) ? '✓ ' : ''}{p.pergunta}
+          </button>
+        ))}
+      </div>
+      {perguntas.length > 4 && <button type="button" className="btn-link" onClick={() => setAberto((a) => !a)}>{aberto ? 'Ver menos' : `Ver mais ${perguntas.length - 4} perguntas`}</button>}
+    </div>
+  )
+}
+
+function OrientacoesFamilia({ visita }: { visita: VisitaRegistro }) {
+  const itens = orientacoesFamilia(visita)
+  const [copiado, setCopiado] = useState(false)
+  const texto = ['Orientações da visita do agente de saúde:', ...itens.map((o) => `• ${o.tema}: ${o.texto}`), `• ${ORIENTACAO_EMERGENCIA}`].join('\n')
+  const compartilhar = async () => {
+    if (navigator.share) {
+      try { await navigator.share({ text: texto }) } catch { /* cancelado */ }
+      return
+    }
+    await navigator.clipboard?.writeText(texto)
+    setCopiado(true)
+  }
+  return (
+    <div className="orientacoes-familia">
+      <h3>Orientações para a família</h3>
+      <p className="sub">Linguagem simples para ler ou enviar à família. São orientações gerais, não prescrição.</p>
+      <ul>
+        {itens.map((o) => <li key={o.tema}><b>{o.tema}:</b> {o.texto}</li>)}
+        <li className="emergencia"><b>Emergência:</b> {ORIENTACAO_EMERGENCIA}</li>
+      </ul>
+      <div className="editar-acoes">
+        <button type="button" onClick={compartilhar}>{copiado ? 'Copiado' : 'Compartilhar'}</button>
+        <a className="botao-link" href={`https://wa.me/?text=${encodeURIComponent(texto)}`} target="_blank" rel="noreferrer">Enviar pelo WhatsApp</a>
+      </div>
+    </div>
   )
 }

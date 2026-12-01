@@ -1,3 +1,4 @@
+import re
 from typing import Optional
 
 from schemas import Alerta, Comparacao, FichaIA, VisitaRegistro
@@ -5,6 +6,20 @@ from sinais import normalizar
 
 NAO_INFORMADO = "não informado"
 CAMPOS = ["sintomas", "adesao_medicacao", "mobilidade", "necessidade_relatada"]
+
+
+_REMEDIOS = r"insulina|metformina|losartana|captopril|enalapril|glibenclamida|hidroclorotiazida|anlodipino|atenolol|sinvastatina"
+
+
+def _categoria(valor: str) -> str:
+    """Tira as citações do relato que as regras locais anexam, como 'Relato de falta do medicamento (“…”)'."""
+    return normalizar(re.sub(r"\s*\((“[^”]*”(;\s*)?)+\)", "", valor))
+
+
+def _mudou_adesao(agora: str, antes: str) -> bool:
+    """Mesma categoria ainda é mudança se os dois relatos nomeiam remédios diferentes (losartana -> insulina)."""
+    remedios_agora, remedios_antes = set(re.findall(_REMEDIOS, normalizar(agora))), set(re.findall(_REMEDIOS, normalizar(antes)))
+    return _categoria(agora) != _categoria(antes) or bool(remedios_agora and remedios_antes and remedios_agora != remedios_antes)
 
 
 def _informado(valor: str) -> bool:
@@ -29,13 +44,13 @@ def comparar_visitas(atual: FichaIA, anterior: Optional[VisitaRegistro]) -> tupl
     mudou_adesao = (
         _informado(atual.adesao_medicacao)
         and _informado(antes_ficha.adesao_medicacao)
-        and normalizar(atual.adesao_medicacao) != normalizar(antes_ficha.adesao_medicacao)
+        and _mudou_adesao(atual.adesao_medicacao, antes_ficha.adesao_medicacao)
     )
     if mudou_adesao:
         diferencas.append(f"Mudança na adesão: '{antes_ficha.adesao_medicacao}' -> '{atual.adesao_medicacao}'")
-    if _informado(atual.mobilidade) and _informado(antes_ficha.mobilidade) and normalizar(atual.mobilidade) != normalizar(antes_ficha.mobilidade):
+    if _informado(atual.mobilidade) and _informado(antes_ficha.mobilidade) and _categoria(atual.mobilidade) != _categoria(antes_ficha.mobilidade):
         diferencas.append(f"Mudança na mobilidade: '{antes_ficha.mobilidade}' -> '{atual.mobilidade}'")
-    if _informado(atual.necessidade_relatada) and normalizar(atual.necessidade_relatada) != normalizar(antes_ficha.necessidade_relatada):
+    if _informado(atual.necessidade_relatada) and _categoria(atual.necessidade_relatada) != _categoria(antes_ficha.necessidade_relatada):
         diferencas.append(f"Nova necessidade: {atual.necessidade_relatada}")
 
     alertas: list[Alerta] = []

@@ -1,12 +1,52 @@
 import fcntl
 import json
 import os
+import re
 import threading
 from pathlib import Path
 
 DATA_DIR = Path(__file__).parent / "data"
 SEED_PATH = DATA_DIR / "db.json"
 _thread_lock = threading.Lock()
+
+# bancos gravados com códigos ou bairros antigos passam a usar os bairros atuais
+MICROAREAS_ANTIGAS = {
+    "MA-01": "Mangabeira", "MA-02": "Cruz das Armas", "MA-03": "Bairro dos Estados",
+    "Japuíba": "Mangabeira", "Frade": "Cruz das Armas", "Parque Mambucaba": "Bairro dos Estados",
+}
+
+
+def _migrar(db: dict) -> dict:
+    for p in db.get("pacientes", []):
+        p["microarea"] = MICROAREAS_ANTIGAS.get(p.get("microarea"), p.get("microarea"))
+    for i, v in enumerate(db.get("visitas", [])):
+        db["visitas"][i] = _limpar_visita_antiga(v)
+    return db
+
+
+def _sem_marcador(valor):
+    if isinstance(valor, str):
+        return re.sub(r"[ \t]*\[NOME REMOVIDO\]", "", valor).replace(" ,", ",").strip() if "[NOME REMOVIDO]" in valor else valor
+    if isinstance(valor, list):
+        return [_sem_marcador(x) for x in valor]
+    if isinstance(valor, dict):
+        return {k: _sem_marcador(x) for k, x in valor.items()}
+    return valor
+
+
+def _limpar_visita_antiga(v: dict) -> dict:
+    """Visitas gravadas antes do registro formal: tira os marcadores de nome e refaz a ficha simulada ainda não corrigida nem validada."""
+    v = _sem_marcador(v)
+    ficha = v.get("ficha") or {}
+    simulada = str(ficha.get("resumo", "")).startswith("[modo simulado]") or str(v.get("ficha_por") or "").startswith("modo simulado")
+    if str(ficha.get("resumo", "")).startswith("[modo simulado] "):
+        ficha["resumo"] = ficha["resumo"].removeprefix("[modo simulado] ")
+    if simulada and not v.get("editada_em") and v.get("status", "pendente") == "pendente":
+        from ia import estruturar_local
+
+        v["ficha"] = estruturar_local(v.get("relato_original", "")).model_dump()
+        v["ficha_por"] = "regras locais (sem IA generativa)"
+    return v
 
 
 def _db_path() -> Path:
@@ -25,7 +65,7 @@ def _fernet():
 def load_db() -> dict:
     path = _db_path()
     if not path.exists():
-        return json.loads(SEED_PATH.read_text(encoding="utf-8"))
+        return _migrar(json.loads(SEED_PATH.read_text(encoding="utf-8")))
     raw = path.read_bytes()
     fernet = _fernet()
     if fernet:
@@ -37,7 +77,7 @@ def load_db() -> dict:
             if not raw.lstrip().startswith(b"{"):
                 raise RuntimeError(f"{path} não pôde ser decifrado com DB_KEY") from e
             # banco gravado antes de DB_KEY existir; é cifrado na próxima gravação
-    return json.loads(raw)
+    return _migrar(json.loads(raw))
 
 
 def save_db(db: dict) -> None:

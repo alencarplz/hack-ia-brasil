@@ -9,6 +9,7 @@ import threading
 import time
 from collections import defaultdict, deque
 from datetime import datetime
+from schemas import agora_local
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Optional
@@ -25,6 +26,7 @@ class Usuario(BaseModel):
     nome: str
     papel: Papel
     login: str = ""
+    microarea: Optional[str] = None
 
 
 class Conta(BaseModel):
@@ -60,8 +62,12 @@ def _parse_contas(cfg: str) -> dict[str, Conta]:
 
 
 def contas() -> dict[str, Conta]:
-    """USUARIOS="login|Nome|papel|hash;..." (hash de `python seguranca.py`). Vazio = demo aberta."""
-    return _parse_contas(os.getenv("USUARIOS", ""))
+    """Contas do .env (USUARIOS="login|Nome|papel|hash;...", hash de `python seguranca.py`) mais as criadas na tela de cadastro.
+    Sem nenhuma conta, o app fica aberto em modo demo."""
+    from storage import load_db
+
+    cadastradas = {c["login"]: Conta(**c) for c in load_db().get("usuarios", [])}
+    return {**cadastradas, **_parse_contas(os.getenv("USUARIOS", ""))}
 
 
 def login_obrigatorio() -> bool:
@@ -165,7 +171,7 @@ _audit_lock = threading.Lock()
 
 
 def auditar(usuario: Optional[Usuario], acao: str, alvo: str = "") -> None:
-    linha = {"data": datetime.now().isoformat(timespec="seconds"), "usuario": usuario.nome if usuario else "demo",
+    linha = {"data": agora_local().isoformat(timespec="seconds"), "usuario": usuario.nome if usuario else "demo",
              "papel": usuario.papel if usuario else None, "acao": acao, "alvo": alvo}
     caminho = _caminho_auditoria()
     with _audit_lock:

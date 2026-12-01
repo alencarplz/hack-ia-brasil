@@ -72,3 +72,87 @@ def test_necessidade_negada_nao_gera_alerta():
     for relato in ["Não precisa de curativo.", "Não esquece o remédio.", "Nega dificuldade com a medicação."]:
         assert detectar_sinais(relato, ficha, PACIENTES["p3"]) == [], relato
     assert detectar_sinais("Está sem o remédio.", ficha, PACIENTES["p3"])
+
+
+def test_caso_grave_com_respiracao_e_tosse_com_sangue_e_prioritario():
+    from ia import ficha_falha
+    from schemas import Paciente
+    from sinais import calcular_prioridade, detectar_sinais
+
+    p = Paciente(id="px", nome_ficticio="Jubileu", idade=65, grupo="idoso_acamado", microarea="Cruz das Armas")
+    relato = ("Ele está com atosse, com sangue, ele está com muito problema de respiração e precisa tomar "
+              "nebulização urgentemente. O caso dele é absurdamente grave, ele está acamado.")
+    alertas = detectar_sinais(relato, ficha_falha(), p)
+    motivos = {a.motivo for a in alertas}
+    assert {"relato de falta de ar", "relato de tosse com sangue", "ACS relata caso grave/urgente"} <= motivos
+    assert calcular_prioridade(alertas) == "revisao_prioritaria"
+
+
+def _alertas(relato):
+    from ia import ficha_falha
+    from schemas import Paciente
+    from sinais import detectar_sinais
+
+    p = Paciente(id="px", nome_ficticio="X", idade=40, grupo="geral", microarea="Cruz das Armas")
+    return {a.motivo for a in detectar_sinais(relato, ficha_falha(), p)}
+
+
+def test_tosse_com_sangue_variantes():
+    assert "relato de tosse com sangue" in _alertas("Está tossindo com sangue.")
+    assert "relato de tosse com sangue" not in _alertas("Tem tosse e sangue nas fezes.")
+
+
+def test_negacao_anterior_nao_apaga_padrao_negativo():
+    assert "relato de falta de ar" in _alertas("Está sem febre e não consegue respirar.")
+
+
+def test_nao_e_grave_e_nao_esta_tossindo():
+    assert "ACS relata caso grave/urgente" not in _alertas("Não é grave, só um resfriado.")
+    assert "relato de tosse" not in _alertas("Não está tossindo.")
+
+
+def test_sangue_no_catarro():
+    assert "relato de tosse com sangue" in _alertas("Tem tosse e sangue no catarro.")
+
+
+def test_nao_ha_sangue_no_catarro():
+    assert "relato de tosse com sangue" not in _alertas("Tem tosse, mas não há sangue no catarro.")
+
+
+def test_nao_esta_bem_nao_nega_queda_seguinte():
+    from sinais import detectar_sinais
+    from schemas import FichaIA
+    ficha = FichaIA(mobilidade="", sintomas=[], adesao_medicacao="", necessidade_relatada="", proximo_acompanhamento="", resumo="", campos_ausentes=[])
+    alertas = detectar_sinais("Não está bem e caiu ontem.", ficha, PACIENTES["p2"])
+    assert any("queda" in a.motivo for a in alertas)
+
+
+def test_nao_esta_bem_e_nem_caiu():
+    ficha = FichaIA(mobilidade="", sintomas=[], adesao_medicacao="", necessidade_relatada="", proximo_acompanhamento="", resumo="", campos_ausentes=[])
+    alertas = detectar_sinais("Ela não está bem e nem caiu.", ficha, PACIENTES["p2"])
+    assert not any("queda" in a.motivo for a in alertas)
+
+
+def _motivos(relato):
+    from ia import estruturar_local
+    from schemas import Paciente
+    p = Paciente(id="x", nome_ficticio="X", idade=60, grupo="geral", condicoes=[], microarea="Mangabeira")
+    return {a.motivo for a in detectar_sinais(relato, estruturar_local(relato), p)}
+
+
+def test_nem_nega_so_a_palavra_seguinte():
+    assert "relato de queda" in _motivos("Não comeu nem bebeu e caiu ontem.")
+
+
+def test_insulina_acabou_de_chegar_nao_e_falta():
+    assert "relato de dificuldade com medicação" not in _motivos("A insulina acabou de chegar.")
+
+
+def test_isolada_por_gripe_nao_e_sofrimento():
+    assert "relato de sofrimento emocional" not in _motivos("Paciente está isolada por causa da gripe.")
+    assert "relato de sofrimento emocional" in _motivos("Anda isolada, não sai de casa.")
+
+
+def test_nem_esta_com_nega_e_remedio_acabou_de_novo_e_falta():
+    assert "relato de falta de ar" not in _motivos("Paciente está bem, nem está com falta de ar.")
+    assert "relato de dificuldade com medicação" in _motivos("O remédio acabou de novo.")

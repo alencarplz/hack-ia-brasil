@@ -63,6 +63,7 @@ export const eDoDono = (e: EnvioPendente) => (e.dono ?? null) === dono
 export function limparDadosLocais() {
   localStorage.removeItem(CACHE_PACIENTES)
   localStorage.removeItem(CHAVE_RECEBIDAS)
+  Object.keys(localStorage).filter((k) => k.startsWith('copiloto:meu-dia')).forEach((k) => localStorage.removeItem(k))
   avisar()
 }
 
@@ -107,7 +108,10 @@ export async function enviarVisita(e: EnvioPendente): Promise<VisitaRegistro> {
   form.append('id_local', e.id_local)
   form.append('registrada_em', e.registrada_em)
   if (e.texto) form.append('relato_texto', e.texto)
-  if (e.audio) form.append('audio', e.audio, e.audio instanceof File ? e.audio.name : 'relato.webm')
+  if (e.audio) {
+    form.append('audio', e.audio, e.audio instanceof File ? e.audio.name : 'relato.webm')
+    form.append('origem_audio', e.audio instanceof File ? 'arquivo' : 'gravacao')
+  }
   const v = await api.criarVisita(form)
   registrarRecebida({
     id_local: e.id_local,

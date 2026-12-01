@@ -29,7 +29,7 @@ def test_login_sessao_e_perfis(client, com_usuarios):
 
     r = client.post("/login", json={"login": "carlos", "senha": "senha-forte-1"})
     assert "httponly" in r.headers["set-cookie"].lower() and "samesite=strict" in r.headers["set-cookie"].lower()
-    assert client.get("/sessao").json()["usuario"] == {"nome": "Carlos ACS", "papel": "acs", "login": "carlos"}
+    assert client.get("/sessao").json()["usuario"] == {"nome": "Carlos ACS", "papel": "acs", "login": "carlos", "microarea": None}
     assert client.post("/visitas", data={"paciente_id": "p3", "relato_texto": "Pré-natal em dia."}).status_code == 403
     v = client.post("/visitas", data={"paciente_id": "p3", "relato_texto": "Pré-natal em dia."}, headers=csrf)
     assert v.status_code == 200
@@ -80,9 +80,10 @@ def test_anonimizacao_ner_terceiros_e_falso_positivo():
     assert anonimizar("Encontrei Maria Aparecida da Silva com febre.", ["Dona Maria"]).endswith("[NOME REMOVIDO] com febre.")
 
 
-def test_relato_salvo_anonimizado_e_sem_alterar_seed(client):
+def test_relato_salvo_sem_documentos_e_sem_alterar_seed(client):
     r = client.post("/visitas", data={"paciente_id": "p1", "relato_texto": "Dona Maria, RG 12.345.678-9, com tontura."})
-    assert "Maria" not in r.json()["relato_original"] and "12.345" not in r.json()["relato_original"]
+    assert "Maria" in r.json()["relato_original"] and "12.345" not in r.json()["relato_original"]
+    assert "NOME REMOVIDO" not in str(r.json()) and "modo simulado" not in str(r.json())
     assert r.json()["prioridade"] == "revisao_prioritaria"
 
 
@@ -141,3 +142,35 @@ def test_db_key_ativada_depois_le_banco_em_texto(tmp_path, monkeypatch):
     assert storage.load_db()["visitas"] == [{"id": "x"}]
     storage.save_db(storage.load_db())
     assert not (tmp_path / "db.json").read_bytes().startswith(b"{")
+
+
+def test_cadastro_cria_conta_e_exige_login(client):
+    from storage import db_lock, load_db, save_db
+    try:
+        r = client.post("/cadastro", json={"nome": "Ana ACS", "login": "ana.acs", "papel": "acs", "microarea": "Mangabeira", "senha": "senha-forte-1"})
+        assert r.status_code == 201 and r.json()["microarea"] == "Mangabeira"
+        assert client.get("/sessao").json()["usuario"]["login"] == "ana.acs"
+        assert client.post("/cadastro", json={"nome": "Outra", "login": "ana.acs", "papel": "acs", "microarea": "Torre", "senha": "senha-forte-2"}).status_code == 409
+        assert client.post("/cadastro", json={"nome": "Sem bairro", "login": "sem.bairro", "papel": "acs", "senha": "senha-forte-2"}).status_code == 422
+        client.post("/logout")
+        assert client.get("/fila-ubs").status_code == 401
+        assert client.post("/login", json={"login": "ana.acs", "senha": "senha-forte-1"}).status_code == 200
+    finally:
+        with db_lock:
+            db = load_db()
+            db.pop("usuarios", None)
+            save_db(db)
+
+
+def test_cadastro_com_codigo_da_unidade(client, monkeypatch):
+    monkeypatch.setenv("CODIGO_CADASTRO", "ubs-123")
+    corpo = {"nome": "Ana", "login": "ana2", "papel": "acs", "microarea": "Torre", "senha": "senha-forte-1"}
+    assert client.post("/cadastro", json=corpo).status_code == 403
+
+
+def test_cadastro_ubs_exige_codigo_da_equipe(client, monkeypatch):
+    corpo = {"nome": "Enf. Bia", "login": "bia", "papel": "ubs", "senha": "senha-forte-1"}
+    monkeypatch.delenv("CODIGO_CADASTRO_UBS", raising=False)
+    assert client.post("/cadastro", json=corpo).status_code == 403
+    monkeypatch.setenv("CODIGO_CADASTRO_UBS", "equipe-9")
+    assert client.post("/cadastro", json={**corpo, "codigo": "errado"}).status_code == 403
