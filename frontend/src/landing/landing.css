@@ -1,0 +1,54 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
+
+/* também vale para as telas do sistema */
+html { scroll-behavior: smooth; }
+html body { margin: 0; background: #f7f5f2; color: #241e2b; font-family: Inter, system-ui, sans-serif; }
+html body :is(h1, h2, h3) { color: #241e2b; font-weight: 500; letter-spacing: -.025em; }
+html body button { border-radius: 6px; cursor: pointer; transition: opacity .15s, transform .15s; }
+html body button:hover { opacity: .85; }
+html body button:active { transform: scale(.96); }
+html body :focus-visible { outline: 2px solid #5530c9; outline-offset: 2px; }
+#root:has(.pa) { width: 100%; max-width: none; margin: 0; padding: 0; border: 0; text-align: left; display: block; }
+
+.pa { font-size: 16px; line-height: 1.55; }
+.pa * { box-sizing: border-box; }
+.pa header { position: sticky; top: 10px; z-index: 5; margin: 10px auto; width: min(1152px, 94%); display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 10px 8px 22px; background: #eeebe8; border: 1px solid #cec8d0; border-radius: 99px; }
+.pa header .btn { border-radius: 99px; }
+.pa nav { display: flex; gap: 20px; font-size: 13px; font-weight: 500; }
+.pa a { color: inherit; }
+.pa nav a { text-decoration: none; }
+.pa .faixa { display: block; width: 100%; height: 340px; object-fit: cover; margin-top: -76px; animation: surge .9s both; }
+.pa section { width: min(1152px, 94%); margin: 0 auto; padding: 64px 0; scroll-margin-top: 70px; }
+.pa h1 { font-size: clamp(2.8rem, 7vw, 6rem); line-height: 1.02; letter-spacing: -.035em; margin: 0 0 32px; }
+.pa h2 { font-size: clamp(2rem, 4vw, 3.5rem); line-height: 1.06; margin: 0 0 32px; }
+.pa .intro { font-size: 24px; line-height: 1.35; color: #625a69; }
+.pa .btn { height: 48px; padding: 0 20px; background: #241e2b; color: #f7f5f2; border: 0; font: 500 14px Inter, sans-serif; }
+.pa header .btn { height: 38px; }
+.pa .link { margin-left: 20px; font-size: 14px; }
+.pa .hero { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: center; }
+.pa .folha { background: #fffdfb; padding: 24px; box-shadow: 0 28px 65px -18px #28123730; }
+.pa .torta { transform: rotate(-.8deg); }
+.pa blockquote { margin: 16px 0; padding: 14px; background: #bbaaf955; font-size: 1.25rem; }
+.pa .saida { margin: 0; padding: 14px; background: #77dac166; font-weight: 500; }
+.pa .capitulo { display: grid; grid-template-columns: 144px 1fr; gap: 24px; align-items: start; }
+.pa .marca { justify-self: start; background: #77dac1; padding: 2px 6px; font-size: 14px; font-weight: 500; }
+.pa .marca.lavanda { background: #bbaaf9; }
+.pa .pager { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.pa .pager button { padding: 8px 14px; background: transparent; border: 1px solid #cec8d0; color: inherit; font: 500 13px Inter, sans-serif; }
+.pa .pager button[aria-pressed=true] { background: #241e2b; color: #f7f5f2; }
+.pa .demo { display: grid; grid-template-columns: 1.4fr 1fr; gap: 24px; align-items: center; animation: surge .3s both; }
+.pa .demo img { width: 100%; aspect-ratio: 3/2; object-fit: cover; }
+.pa details { border-bottom: 1px solid #cec8d0; padding: 24px 0; }
+.pa summary { font-size: 18px; font-weight: 500; cursor: pointer; }
+.pa .fim svg { display: block; width: 100%; max-width: 564px; margin-top: 40px; }
+.pa .regra { display: grid; grid-template-columns: 4fr 2fr 2fr; height: 8px; width: min(1320px, 100%); margin: 0 auto; }
+.regra i:nth-child(1) { background: #bbaaf9; }
+.regra i:nth-child(2) { background: #f785c9; }
+.regra i:nth-child(3) { background: #8fc9ff; }
+.pa footer { width: min(1152px, 94%); margin: 0 auto; padding: 48px 0; font-size: 14px; color: #625a69; }
+@keyframes surge { from { opacity: 0; transform: translateY(8px); } }
+@media (max-width: 760px) {
+  .pa nav { display: none; }
+  .pa .hero, .pa .capitulo, .pa .demo { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { .pa * { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }

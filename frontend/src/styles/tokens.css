@@ -1,0 +1,37 @@
+:root {
+  --bg-page: #F7F8F6;
+  --bg-surface: #FFFFFF;
+  --text-primary: #13221C;
+  --text-secondary: #4A5D55;
+  --border-subtle: #DCE5E0;
+  --brand-primary: #0F766E;
+  --brand-primary-hover: #0D5F59;
+  --status-alert: #B91C1C;
+  --status-warn: #B45309;
+  --status-ok: #15803D;
+  --radius-lg: 20px;
+  --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-body: 'DM Sans', system-ui, sans-serif;
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.pa-reveal {
+  animation: fadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pa-card-lift {
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.pa-card-lift:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 28px rgba(19, 34, 28, 0.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pa-reveal, .pa-card-lift { animation: none; transition: none; }
+}
