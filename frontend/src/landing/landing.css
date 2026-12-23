@@ -52,3 +52,60 @@ html body :focus-visible { outline: 2px solid #5530c9; outline-offset: 2px; }
   .pa .hero, .pa .capitulo, .pa .demo { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .pa * { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
+
+/* animações */
+.pa h1 { animation: aparece .8s both; }
+.pa .intro { animation: aparece .8s .2s both; }
+@supports (animation-timeline: view()) {
+  .pa .capitulo > *, .pa .fim > *, .app .lista-casos { animation: aparece linear both; animation-timeline: view(); animation-range: entry 0% entry 40%; }
+}
+html body button { transition: background-color .25s, transform .25s, box-shadow .25s, opacity .25s; }
+html body button:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 18px -10px #0006; }
+@keyframes aparece { from { opacity: 0; transform: translateY(28px); } }
+@media (prefers-reduced-motion: reduce) { .app .lista-casos { animation: none; } }
+/* história dos agentes */
+.pa .jornada { display: grid; grid-template-columns: 1.2fr 1fr; gap: 48px; width: min(1152px, 94%); margin: 0 auto; scroll-margin-top: 90px; }
+.pa .palco { position: sticky; top: 100px; height: calc(100vh - 130px); border-radius: 24px; overflow: hidden; }
+.pa .palco img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.12); transition: opacity .8s, transform 1.6s; }
+.pa .palco img.on { opacity: 1; transform: scale(1); }
+.pa .palco span { position: absolute; left: 16px; bottom: 16px; padding: 4px 14px; background: #fff; border-radius: 99px; font-size: 14px; }
+.pa .jornada article { min-height: 85vh; display: flex; flex-direction: column; justify-content: center; opacity: .2; transform: translateY(30px); transition: opacity .6s, transform .6s; }
+.pa .jornada article.on { opacity: 1; transform: none; }
+.pa .jornada strong { font-size: clamp(2.4rem, 5vw, 4.5rem); font-weight: 500; line-height: 1.1; color: #0081c0; }
+.pa .jornada a { font-size: 13px; color: #646464; }
+@media (max-width: 760px) {
+  .pa .jornada { display: block; }
+  .pa .palco { top: 80px; height: 40vh; z-index: 2; }
+  .pa .jornada article { min-height: 70vh; justify-content: flex-end; padding-bottom: 8vh; }
+}
+@media (prefers-reduced-motion: reduce) { .pa .palco img, .pa .jornada article { transition: none; transform: none; } }
+
+/* topo lado a lado e novas seções */
+.pa .hero { grid-template-columns: 1fr 1.15fr; gap: 48px; min-height: calc(100vh - 80px); padding: 32px 0 64px; }
+.pa .capa { margin: 0; position: relative; padding-bottom: 70px; }
+.pa .capa img { display: block; width: 100%; height: min(62vh, 560px); object-fit: cover; border-radius: 24px; animation: aparece .9s both; }
+.pa .capa figcaption { position: absolute; left: -24px; bottom: 0; width: min(390px, 85%); padding: 18px; border-radius: 16px; animation: aparece .8s .5s both; }
+.pa .capa p { margin: 8px 0 0; font-size: 15px; }
+.pa .grade { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.pa .grade > div { border: 1px solid #dee2de; border-radius: 16px; padding: 24px; transition: transform .25s; }
+.pa .grade > div:hover { transform: translateY(-4px); }
+.pa .grade h3 { margin: 0 0 8px; }
+.pa .grade p { margin: 0; color: #646464; }
+@media (max-width: 860px) {
+  .pa .hero, .pa .grade { grid-template-columns: 1fr; }
+  .pa .capa figcaption { left: 12px; }
+}
+
+/* capa em tela cheia */
+.pa .hero { position: relative; display: flex; align-items: center; width: 100%; max-width: none; min-height: 100vh; margin: -76px 0 0; padding: 100px max(6vw, 20px) 40px; overflow: hidden; }
+.pa .hero > div { position: relative; z-index: 2; max-width: 620px; }
+.pa .capa { position: absolute; inset: 0; padding: 0; }
+.pa .capa img { width: 100%; height: 100%; border-radius: 0; object-position: center; }
+.pa .capa::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #000c 0%, #0009 40%, #0002 75%); }
+.pa .capa figcaption { display: none; }
+html body .pa .hero h1, .pa .hero .intro, .pa .hero .link { color: #fff; }
+html body .pa .hero .btn { background: #fff; color: #1f1f29; }
+
+/* fotos das cinco etapas */
+.pa .palco { aspect-ratio: 3 / 2; height: auto; align-self: start; top: max(100px, calc(50vh - 210px)); box-shadow: 0 24px 48px -24px #0006; }
+@media (max-width: 760px) { .pa .palco { top: 80px; } .pa .capa::after { background: #0009; } }
