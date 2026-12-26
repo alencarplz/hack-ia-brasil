@@ -1,5 +1,5 @@
+import Objetivo from './Objetivo';
 import { useState } from 'react';
-import './landing.css';
 import Jornada from './Jornada';
 
 const DEMOS = [
@@ -62,6 +62,8 @@ export default function Landing({ onAbrir }: { onAbrir: (rota: string) => void }
       </section>
 
       <div className="regra"><i /><i /><i /></div>
+
+      <Objetivo />
 
       <Jornada />
 

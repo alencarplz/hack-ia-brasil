@@ -4,7 +4,6 @@ import { api } from '../api'
 import { Avatar, BadgePrioridade, BadgeStatus, Contador, Logo, tempoDesde } from '../components'
 import type { Prioridade, Status, Usuario, VisitaFila } from '../types'
 import { STATUS_LABEL } from '../types'
-import './painel.css'
 
 const GRUPOS: { p: Prioridade; titulo: string; dica: string }[] = [
   { p: 'revisao_prioritaria', titulo: 'Olhar hoje', dica: 'Revisão prioritária' },

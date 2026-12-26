@@ -1,37 +1,58 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=Lora:ital,wght@0,400;1,400&display=swap');
+
 :root {
-  --bg-page: #F7F8F6;
-  --bg-surface: #FFFFFF;
-  --text-primary: #13221C;
-  --text-secondary: #4A5D55;
-  --border-subtle: #DCE5E0;
-  --brand-primary: #0F766E;
-  --brand-primary-hover: #0D5F59;
-  --status-alert: #B91C1C;
-  --status-warn: #B45309;
-  --status-ok: #15803D;
-  --radius-lg: 20px;
-  --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
-  --font-body: 'DM Sans', system-ui, sans-serif;
-}
-
-@keyframes fadeUp {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.pa-reveal {
-  animation: fadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.pa-card-lift {
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
-}
-
-.pa-card-lift:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 12px 28px rgba(19, 34, 28, 0.08);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pa-reveal, .pa-card-lift { animation: none; transition: none; }
+  --azul: #2b45f5;
+  --azul-escuro: #1f33c4;
+  --marinho: #101010;
+  --nevoa: #f7f7f4;
+  --nevoa-2: #e9f1ea;
+  --azul-claro: #e7f5f3;
+  --vermelho: #d92d3a;
+  --vermelho-claro: #fde8ea;
+  --ambar: #f59e0b;
+  --ambar-texto: #a15c00;
+  --ambar-claro: #fff3dc;
+  --verde: #1f9d5b;
+  --verde-claro: #e3f6ec;
+  --cinza: #57574f;
+  --borda: #d7d7d4;
+  --sombra: 0 0 0 1px rgba(15, 27, 61, .05), 0 1px 2px rgba(15, 27, 61, .04), 0 8px 24px -12px rgba(15, 27, 61, .12);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --raio: 16px;
+  --raio-controle: 12px;
+  --raio-campo: 10px;
+  --raio-pill: 999px;
+  --space-1: .25rem;
+  --space-2: .5rem;
+  --space-3: .75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --font-body: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Instrument Serif', Georgia, serif;
+  --font-editorial: Lora, Georgia, serif;
+  --font-label: 'IBM Plex Mono', monospace;
+  --surface: #fff;
+  --input-border: #d5ddef;
+  --focus-ring: #5530c9;
+  --pa-paper: #f7f7f4;
+  --pa-ink: #101010;
+  --pa-heading-muted: #241e2b;
+  --pa-text-muted: #625a69;
+  --pa-label: #646464;
+  --pa-blue: #2b45f5;
+  --pa-blue-dark: #1f1f29;
+  --pa-wash: #e7f5f3;
+  --pa-wash-strong: #d0ebe8;
+  --pa-border: #d7d7d4;
+  --pa-card-border: #dee2de;
+  --pa-paper-raised: #fffdfb;
+  --pa-mark: #9aa8ff;
+  --marinho-hover: #1d2c58;
+  --verde-hover: #188a4f;
+  font-family: var(--font-body);
+  font-weight: 400;
+  color: var(--marinho);
+  background: var(--nevoa);
+  -webkit-font-smoothing: antialiased;
 }
