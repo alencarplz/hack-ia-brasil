@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Lora&family=Inter:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;1,400&family=Inter:wght@400;500;600&display=swap');
 :root { --azul: #241e2b; --azul-escuro: #3a3145; --marinho: #241e2b; --nevoa: #f7f5f2; --nevoa-2: #eeebe8; --azul-claro: #bbaaf955; --cinza: #625a69; --borda: #cec8d0; --raio: 14px; }
 
 .pa header nav { flex-direction: row; white-space: nowrap; }

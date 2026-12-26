@@ -1,0 +1,31 @@
+.pn { max-width: 900px; margin: 0 auto; }
+.pn-topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 24px; }
+.pn-topo > div { display: flex; gap: 8px; }
+.app .pn-topo .pn-gravar { width: auto; min-height: 48px; padding: 0 24px; border-radius: 99px; }
+.pn-gravar span { color: #ff5a5a; }
+.pn-blocos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.app .pn-bloco { display: flex; flex-direction: column; align-items: flex-start; padding: 18px; background: #fff; color: #1f1f29; border: 2px solid #e3e6e3; border-top: 6px solid var(--cor); border-radius: 18px; text-align: left; }
+.app .pn-bloco[aria-pressed=true] { border-color: var(--cor); background: color-mix(in srgb, var(--cor) 10%, #fff); }
+.pn-bloco > :first-child { font-size: 2.6rem; line-height: 1; color: var(--cor); }
+.pn-bloco small { color: #646464; }
+.pn-revisao_prioritaria { --cor: #b91c1c; }
+.pn-atencao { --cor: #b45309; }
+.pn-acompanhamento { --cor: #15803d; }
+.pn-barra { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 24px 0 8px; color: #646464; }
+.pn-barra select { width: auto; }
+.pn h2 { margin: 20px 0 8px; }
+.pn-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.app .pn-caso { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; background: #fff; color: #1f1f29; border: 1px solid #e3e6e3; border-left: 5px solid var(--cor); border-radius: 14px; text-align: left; }
+.pn-nome { display: grid; flex: 0 0 210px; }
+.pn-nome small { color: #646464; }
+.pn-sinal { flex: 1; }
+.pn-caso.nova { background: #e7f5f3; }
+.pn-ia { margin-top: 24px; padding: 16px 20px; border: 1px solid #e3e6e3; border-radius: 14px; background: #fff; }
+.pn-ia summary { cursor: pointer; font-weight: 600; }
+@media (max-width: 640px) {
+  .pn-blocos { gap: 6px; }
+  .app .pn-bloco { padding: 10px; }
+  .app .pn-caso { flex-wrap: wrap; }
+  .pn-nome { flex: 1; }
+  .pn-sinal { flex-basis: 100%; }
+}

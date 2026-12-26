@@ -109,3 +109,25 @@ html body .pa .hero .btn { background: #fff; color: #1f1f29; }
 /* fotos das cinco etapas */
 .pa .palco { aspect-ratio: 3 / 2; height: auto; align-self: start; top: max(100px, calc(50vh - 210px)); box-shadow: 0 24px 48px -24px #0006; }
 @media (max-width: 760px) { .pa .palco { top: 80px; } .pa .capa::after { background: #0009; } }
+
+/* barra menor e transparente */
+.pa header { width: min(880px, 94%); height: 52px; padding: 0 8px 0 20px; background: #fff9; backdrop-filter: blur(16px); border-color: #fff8; }
+.pa header .btn { height: 36px; }
+.pa nav { gap: 28px; white-space: nowrap; }
+.pa .hero { margin-top: -72px; }
+.app.app.app .lateral { padding: 4px 12px; gap: 8px; background: #fff9; backdrop-filter: blur(16px); }
+.app.app.app .lateral nav a { padding: 6px 11px; font-size: .8rem; white-space: nowrap; }
+
+/* frase da capa */
+.pa .hero .intro { font-family: Lora, Georgia, serif; font-style: italic; animation: revela 1.8s .4s ease both; }
+@keyframes revela { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* fonte das etapas */
+.pa .jornada strong { font-family: Lora, Georgia, serif; font-style: italic; font-weight: 400; font-size: clamp(2.2rem, 4vw, 3.6rem); }
+
+/* trabalhos do ACS ao fundo */
+.pa .jornada { position: relative; isolation: isolate; overflow: clip; }
+.pa .jornada::before { content: "visita domiciliar · pré-natal · puerpério · vacinação · peso e altura · pessoa idosa · situações de risco · CRAS · registro de dados" / ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; font: italic 400 clamp(3rem, 8vw, 7rem)/1.8 Lora, serif; color: #2c2c2c; opacity: .06; }
+@supports (animation-timeline: view()) { .pa .jornada::before { animation: sobe linear both; animation-timeline: view(); } }
+@keyframes sobe { from { transform: translateY(8%); } to { transform: translateY(-8%); } }
+@media (prefers-reduced-motion: reduce) { .pa .hero .intro, .pa .jornada::before { animation: none; } }
