@@ -50,7 +50,9 @@ export default function Landing({ onAbrir }: { onAbrir: (rota: string) => void }
           <a className="link" href="#agentes">Conhecer os agentes</a>
         </div>
         <figure className="capa">
-          <img src="/images/visita-varanda.jpg" alt="Agente de saúde conversa com uma idosa na varanda" />
+          {['acs-bebe', 'acs-rua', 'acs-gestante', 'acs-idoso'].map((f) => (
+            <img key={f} src={`/images/${f}.jpg`} alt="Agentes de saúde em visita domiciliar" />
+          ))}
           <figcaption className="folha">
             <small>Exemplo com dados fictícios</small>
             <p>{DEMOS[0].entrada}</p>
