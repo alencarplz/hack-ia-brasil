@@ -50,7 +50,7 @@ def _limpar_visita_antiga(v: dict) -> dict:
 
 
 def _db_path() -> Path:
-    return Path(os.getenv("DB_PATH", DATA_DIR / "db.local.json"))
+    return Path(os.getenv("DB_PATH") or DATA_DIR / "db.local.json")  # vazio = padrão (painéis de deploy às vezes definem "")
 
 
 def _fernet():
