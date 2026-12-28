@@ -18,6 +18,11 @@ services:
       # Sem login: USUARIOS vazio = modo demo aberto (login_obrigatorio() = False).
       - key: USUARIOS
         value: ""
+      # Demo pública sem login: libera a trava do túnel (o Render fica
+      # atrás da Cloudflare, então toda requisição traz Cf-Connecting-Ip).
+      # Só com dados fictícios; para dado real, defina USUARIOS e tire isto.
+      - key: DEMO_PUBLICO
+        value: "1"
       # Com o proxy do vercel.json o navegador so fala com o dominio da Vercel,
       # entao nao precisa editar CORS depois do deploy.
       - key: CORS_ORIGINS
