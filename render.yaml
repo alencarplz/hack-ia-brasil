@@ -35,9 +35,7 @@ services:
         value: gemini-flash-latest
       - key: WHISPER_MODEL
         value: tiny  # modelo leve p/ caber nos 512 MB do plano free; "small" pode derrubar o servico ao transcrever
-      # Banco JSON: no Render o disco é efêmero — os dados voltam ao
-      # db.json fictício a cada restart/deploy. OK para demo.
-      - key: DB_PATH
-        value: ""
-      - key: DB_KEY
-        value: ""
+      # Banco JSON: DB_PATH/DB_KEY ficam de fora de propósito — vazio
+      # quebra o storage (Path("") vira "."). Sem definir, usa o padrão
+      # data/db.local.json; no Render o disco é efêmero e os dados voltam
+      # ao db.json fictício a cada restart/deploy. OK para demo.
