@@ -261,6 +261,7 @@ hack-ia-brasil/
 │   └── LGPD.md        # notas de privacidade
 ├── docs/              # capa e prints das telas (docs/telas/)
 ├── design/            # materiais de design do projeto
+├── .agents/skills/    # skills de design de interface usadas no desenvolvimento (ferramenta, não faz parte do produto)
 ├── iniciar.sh         # sobe backend + site para demonstração local
 ├── render.yaml        # deploy do backend (Render)
 ├── GUIA-TECNICO.md    # arquitetura, rotas da API e implantação
