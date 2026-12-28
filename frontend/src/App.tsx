@@ -53,7 +53,7 @@ export default function App() {
       usar(s)
     }).catch(() => {
       const salva = localStorage.getItem(CHAVE_SESSAO)
-      usar(salva ? JSON.parse(salva) : { login_obrigatorio: true, usuario: null })
+      usar(salva ? JSON.parse(salva) : { login_obrigatorio: false, usuario: null })
     })
   }, [])
   useEffect(() => {
@@ -63,7 +63,7 @@ export default function App() {
   }, [carregar])
   const sair = () => api.logout().finally(() => {
     limparDadosLocais()
-    localStorage.setItem(CHAVE_SESSAO, JSON.stringify({ login_obrigatorio: true, usuario: null }))
+    localStorage.setItem(CHAVE_SESSAO, JSON.stringify({ login_obrigatorio: false, usuario: null }))
     carregar()
   })
   const bloqueado = sessao?.login_obrigatorio && !sessao.usuario

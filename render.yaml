@@ -1,0 +1,38 @@
+# PortaAporta — API (FastAPI) no Render
+# Coloque este arquivo na RAIZ do repositório (hack-ia-brasil/render.yaml),
+# faça commit e push. No Render: New > Blueprint > conecte o repositório.
+# Ele cria o serviço "portaaporta-api" a partir da pasta backend/.
+
+services:
+  - type: web
+    name: portaaporta-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /docs
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      # Sem login: USUARIOS vazio = modo demo aberto (login_obrigatorio() = False).
+      - key: USUARIOS
+        value: ""
+      # Com o proxy do vercel.json o navegador so fala com o dominio da Vercel,
+      # entao nao precisa editar CORS depois do deploy.
+      - key: CORS_ORIGINS
+        value: "https://portaaporta.vercel.app,http://localhost:5173,http://127.0.0.1:5173"
+      # Demo leve: sem chave do Gemini, a ficha usa as regras locais.
+      # Para ligar o Gemini, preencha GEMINI_API_KEY no painel do Render.
+      - key: GEMINI_API_KEY
+        value: ""
+      - key: GEMINI_MODEL
+        value: gemini-flash-latest
+      - key: WHISPER_MODEL
+        value: tiny  # modelo leve p/ caber nos 512 MB do plano free; "small" pode derrubar o servico ao transcrever
+      # Banco JSON: no Render o disco é efêmero — os dados voltam ao
+      # db.json fictício a cada restart/deploy. OK para demo.
+      - key: DB_PATH
+        value: ""
+      - key: DB_KEY
+        value: ""
