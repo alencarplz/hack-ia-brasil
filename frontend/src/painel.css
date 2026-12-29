@@ -1,7 +1,7 @@
 /* Estrutura e estilos funcionais do sistema PortaAporta. */
 
 /* Estrutura: menu lateral marinho + conteúdo sobre névoa */
-.app { min-height: 100vh; display: flex; }
+.app { min-height: 100vh; min-height: 100dvh; display: flex; }
 .lateral { flex-shrink: 0; display: flex; flex-direction: column; padding: 1.5rem 1rem; gap: 1.5rem; position: sticky; top: 0; height: 100vh; }
 .marca { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .55rem; }
 .marca small { display: block; color: #aab6d6; font-size: .75rem; }
@@ -165,7 +165,8 @@ mark { background: var(--ambar-claro); color: inherit; padding: 0 .15rem; border
 .motivos { list-style: none; padding: 0; margin: 0; font-size: .85rem; }
 .motivos li { display: flex; justify-content: space-between; padding: .3rem 0; border-bottom: 1px dashed var(--borda); }
 .lista-motivos { margin: 0; padding-left: 1rem; font-size: .85rem; }
-.fila { width: 100%; border-collapse: separate; border-spacing: 0; background: #fff; border-radius: var(--raio); overflow: hidden; box-shadow: var(--sombra); }
+.fila-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: var(--raio); }
+.fila { width: 100%; min-width: 560px; border-collapse: separate; border-spacing: 0; background: #fff; border-radius: var(--raio); overflow: hidden; box-shadow: var(--sombra); }
 .fila th, .fila td { text-align: left; padding: .8rem 1rem; border-bottom: 1px solid var(--borda); vertical-align: top; }
 .fila tr:last-child td { border-bottom: 0; }
 .fila th { background: var(--nevoa-2); font-size: .78rem; font-weight: 600; color: var(--cinza); text-transform: uppercase; letter-spacing: .03em; }
@@ -670,7 +671,7 @@ main > section { transition: opacity 220ms var(--ease-out), transform 220ms var(
 .app .usuario strong, .app .btn-sair { color: #241e2b; }
 .app .btn-sair { border-color: #cec8d0; }
 .app h1, .app h2 { font-family: var(--font-display); font-weight: 400; letter-spacing: -.02em; }
-.app h1 { font-size: 2.6rem; }
+.app h1 { font-size: clamp(1.9rem, 6vw, 2.6rem); }
 .app h2 { font-size: 1.7rem; }
 .app .btn-primario { background: var(--azul); color: #fff; border-color: var(--azul); }
 .app .btn-primario, .app .btn-secundario { border-radius: var(--raio-pill); }
@@ -707,3 +708,12 @@ html body .app button:active:not(:disabled), .app .lateral nav a:active { transf
   .app * { animation: none !important; transition: none !important; }
   .app button, .app a { transition: none; }
 }
+
+/* Responsividade: colapsos e área de toque mínima (revisão mobile) */
+@media (max-width: 640px) {
+  .pn-blocos { grid-template-columns: 1fr; }
+  .linha, .sintoma-dados { grid-template-columns: 1fr; }
+}
+.app .lateral nav a, .chip, .btn-sair { min-height: 44px; }
+.app .lateral nav a { display: inline-flex; align-items: center; }
+.chip { display: inline-flex; align-items: center; }

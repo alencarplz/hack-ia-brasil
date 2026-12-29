@@ -90,6 +90,7 @@ export default function Territorio() {
       )}
 
       <h2 className="titulo-secao">Busca ativa</h2>
+      <div className="fila-wrap">
       <table className="fila">
         <thead>
           <tr><th>Gravidade</th><th>Paciente</th><th>Microárea</th><th>Sem visita</th><th>Por quê</th></tr>
@@ -107,6 +108,7 @@ export default function Territorio() {
           {busca.length === 0 && !erro && <tr><td colSpan={5} className="vazio">Ninguém pendente de busca ativa.</td></tr>}
         </tbody>
       </table>
+      </div>
     </section>
   )
 }

@@ -1,4 +1,6 @@
 * { box-sizing: border-box; }
+img, video { max-width: 100%; height: auto; }
+body { overflow-x: clip; }
 body { margin: 0; background: var(--nevoa); color: var(--marinho); -webkit-font-smoothing: antialiased; }
 h1, h2 { text-wrap: balance; }
 h1 { font-size: 1.75rem; font-weight: 700; margin: 0 0 .25rem; letter-spacing: -.02em; }

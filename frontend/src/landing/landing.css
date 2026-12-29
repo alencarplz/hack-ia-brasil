@@ -126,6 +126,7 @@ html body .pa :is(h1, h2) {
   width: 100%;
   max-width: none;
   min-height: max(100vh, 620px);
+  min-height: max(100dvh, 620px);
   margin: -76px 0 0;
   padding: 100px max(6vw, 20px) 40px;
   overflow: hidden;
@@ -552,3 +553,9 @@ html body .pa .objetivo p, html body .pa .objetivo p strong { font-family: Inter
 @keyframes flutua { 50% { translate: 0 -6px; } }
 @media (max-width: 760px) { .pa .balao { font-size: 11px; padding: 6px 9px; } .pa .balao.b2 { right: 0; } .pa .balao.b3 { left: 0; } }
 @media (prefers-reduced-motion: reduce) { .pa .balao { animation: none; transition: none; } }
+
+/* Responsividade: demo e capítulo no celular */
+@media (max-width: 760px) {
+  .pa .demo { grid-template-columns: 1fr; }
+  .pa .capitulo { grid-template-columns: 1fr; gap: 12px; }
+}
