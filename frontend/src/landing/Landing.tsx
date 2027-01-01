@@ -1,128 +1,106 @@
-import Objetivo from './Objetivo';
-import { useState } from 'react';
-import Jornada from './Jornada';
+import { useEffect, useRef, useState } from 'react';
+import './landing.css';
 
-const DEMOS = [
-  { nome: 'Áudio na visita', img: 'relato-audio', entrada: '“Parou o remédio há 4 dias e amanheceu trocando nomes.”', saida: 'Alarme: conferir cartela e pressão em 24h.' },
-  { nome: 'Conversa em casa', img: 'visita-varanda', entrada: '“Nem caiu de novo ontem, mas escorregou no banheiro.”', saida: 'Atenção: apoio familiar e avaliar CRAS.' },
-  { nome: 'Validação na UBS', img: 'revisao-ubs', entrada: 'Ficha com o trecho do relato que explica o alerta.', saida: 'A equipe confere, decide e devolve a tarefa.' },
+const FOTO = (n: string) => `/images/${n}.jpg`;
+const CARDS = [
+  ['acs-bebe', 'Na porta', 'O agente fala o que viu, enquanto a conversa está fresca.'],
+  ['acs-gestante', 'Na ficha', 'O relato vira campos que o agente confere e corrige.'],
+  ['revisao-ubs', 'Na UBS', 'A equipe vê o motivo de cada alerta e decide.'],
 ];
-
-const DUVIDAS = [
-  ['O PortaAporta substitui o agente?', 'Não. Ele ajuda a registrar e organizar. A escuta e a visita continuam sendo do agente.'],
-  ['Quem decide o que fazer com um alerta?', 'A equipe de saúde. O sistema mostra o motivo e espera a validação.'],
-  ['A IA faz diagnóstico?', 'Não. A IA sugere e a equipe valida.'],
-  ['E quando não há sinal?', 'O relato fica na fila do aparelho e é reenviado sem duplicar.'],
-  ['Os dados pessoais vão para a IA?', 'Eles são removidos antes de qualquer IA.'],
+const METRICAS = [
+  ['277.453', 'agentes comunitários cofinanciados em 2025 (Secom, 2026).'],
+  ['3', 'momentos: falar, organizar e validar.'],
+  ['1', 'relato de voz como ponto de partida da ficha.'],
 ];
-
-const RECURSOS = [
-  ['Gravar a visita', 'Um relato falado vira uma ficha organizada, sem digitar tudo na rua.'],
-  ['Fila sem sinal', 'O que foi registrado offline é enviado depois, sem duplicar.'],
-  ['Painel da UBS', 'As visitas chegam separadas por prioridade, com o motivo à vista.'],
-  ['Ficha do caso', 'A equipe confere o relato, valida os alertas e define o próximo passo.'],
-  ['Território e mapa', 'Os sinais aparecem por região, para planejar onde agir primeiro.'],
-  ['WhatsApp', 'Um canal a mais para o agente enviar o relato à equipe.'],
-];
-
-const PUBLICOS = [
-  ['Agente de saúde', 'Fala em vez de anotar tudo e volta à próxima casa com as tarefas claras.'],
-  ['Equipe da UBS', 'Começa pelo que é mais urgente e entende por que aquilo foi destacado.'],
-  ['Gestão', 'Acompanha o território e percebe onde os sinais se concentram.'],
-];
+const ABAS: Record<string, string[][]> = {
+  'Transcrição': [['Relato', '“Parou o remédio há quatro dias e está com tontura.”']],
+  'Triagem': [['Prioridade sugerida', 'Olhar hoje'], ['Motivo', 'Medicação interrompida e tontura']],
+  'Resumo UBS': [['Tarefa', 'Conferir medicação e pressão'], ['Decisão', 'Aguardando validação da equipe']],
+};
 
 export default function Landing({ onAbrir }: { onAbrir: (rota: string) => void }) {
-  const [n, setN] = useState(0);
-  const d = DEMOS[n];
+  const raiz = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState(false);
+  const [aba, setAba] = useState('Transcrição');
+
+  useEffect(() => {
+    const obs = new IntersectionObserver((es) => es.forEach((e) => {
+      if (e.isIntersecting) { e.target.classList.add('in'); obs.unobserve(e.target); }
+    }), { threshold: 0.12 });
+    raiz.current?.querySelectorAll('.rv').forEach((el) => obs.observe(el));
+    return () => obs.disconnect();
+  }, []);
+
   return (
-    <div className="pa">
-      <header>
-        <strong>PortaAporta</strong>
-        <nav><a href="#agentes">Os agentes</a><a href="#visita">Como funciona</a><a href="#duvidas">Dúvidas</a></nav>
-        <button className="btn" onClick={() => onAbrir('/')}>Abrir sistema</button>
+    <div className="ox" ref={raiz}>
+      <header className="ox-nav" onMouseLeave={() => setMenu(false)}>
+        <a className="ox-marca" href="#topo">PortaAPorta</a>
+        <div className="ox-links">
+          <button aria-expanded={menu} onClick={() => setMenu(!menu)} onMouseEnter={() => setMenu(true)}>Como funciona</button>
+          <a href="#demo">Demonstração</a>
+          <a href="#privacidade">Privacidade</a>
+        </div>
+        <button className="ox-btn" onClick={() => onAbrir('/registrar')}>Testar o copiloto</button>
+        {menu && (
+          <div className="ox-mega" onClick={() => setMenu(false)}>
+            {CARDS.map(([img, t]) => <a key={img} href="#jornada"><img src={FOTO(img)} alt="" />{t}</a>)}
+            <div><a href="#camadas">Da voz à ficha</a><a href="#demo">Ver o painel</a><a href="#privacidade">Cuidado com os dados</a></div>
+          </div>
+        )}
       </header>
 
-      <section className="hero">
+      <section className="ox-hero" id="topo">
+        <img src={FOTO('acs-rua')} alt="Agentes de saúde conversam com uma idosa na porta de casa" />
         <div>
           <h1>O cuidado começa na porta.</h1>
-          <p className="intro">E não pode se perder no papel. Você fala o que viu, a UBS recebe a ficha e a prioridade explicada.</p>
-          <button className="btn" onClick={() => onAbrir('/registrar')}>Gravar uma visita</button>
-          <a className="link" href="#agentes">Conhecer os agentes</a>
+          <p>Registre a visita por voz e leve à UBS o que precisa de atenção.</p>
+          <button className="ox-btn" onClick={() => onAbrir('/registrar')}>Gravar uma visita</button>
         </div>
-        <figure className="capa">
-          {['acs-bebe', 'acs-rua', 'acs-gestante', 'acs-idoso'].map((f) => (
-            <img key={f} src={`/images/${f}.jpg`} alt="Agentes de saúde em visita domiciliar" />
-          ))}
-          <figcaption className="folha">
-            <small>Exemplo com dados fictícios</small>
-            <p>{DEMOS[0].entrada}</p>
-            <p className="saida">{DEMOS[0].saida}</p>
-          </figcaption>
-        </figure>
       </section>
 
-      <div className="regra"><i /><i /><i /></div>
+      <section id="jornada" className="ox-w ox-cards">
+        {CARDS.map(([img, t, d], i) => (
+          <article key={img} className="rv" style={{ transitionDelay: `${i * 0.12}s` }}>
+            <div><img src={FOTO(img)} alt="" loading="lazy" /></div><h3>{t}</h3><p>{d}</p>
+          </article>
+        ))}
+      </section>
 
-      <Objetivo />
+      <section className="ox-w ox-impacto">
+        <h2 className="rv">O que se ouve em casa precisa chegar a quem cuida.</h2>
+        <div>{METRICAS.map(([n, d]) => <p key={n} className="rv"><b>{n}</b>{d}</p>)}</div>
+      </section>
 
-      <Jornada />
-
-      <section id="visita" className="capitulo">
-        <span className="marca">A visita</span>
-        <div>
-          <h2>Acompanhe o relato até a decisão.</h2>
-          <div className="pager">
-            {DEMOS.map((x, i) => (
-              <button key={x.img} aria-pressed={i === n} onClick={() => setN(i)}>{i + 1}. {x.nome}</button>
+      <section className="ox-escuro" id="camadas">
+        <div className="ox-w">
+          <h2 className="rv">Da voz à ficha, em camadas.</h2>
+          <div className="ox-camadas">
+            {[['Áudio', 'A fala do agente, gravada na visita.'], ['Transcrição', 'O relato em texto, que pode ser corrigido.'], ['Ficha', 'Sintomas, medicação e necessidades.'], ['Alerta explicado', 'O trecho que justifica a prioridade.']].map(([t, d], i) => (
+              <div key={t} className="rv" style={{ transitionDelay: `${i * 0.15}s`, marginInline: `${i * 4}%` }}><b>{t}</b><span>{d}</span></div>
             ))}
           </div>
-          <div className="folha demo" key={d.img}>
-            <img src={`/images/${d.img}.jpg`} alt={d.nome} />
-            <div><blockquote>{d.entrada}</blockquote><p className="saida">{d.saida}</p></div>
+        </div>
+      </section>
+
+      <section className="ox-painel" id="demo">
+        <img src={FOTO('familia-quintal')} alt="" loading="lazy" />
+        <div className="ox-vidro">
+          <h2>{aba}</h2>
+          <dl aria-live="polite">{ABAS[aba].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          <small>Exemplo fictício. IA sugere, equipe valida. Não é diagnóstico.</small>
+          <div className="ox-abas" role="group" aria-label="Escolher visão">
+            {Object.keys(ABAS).map((a) => <button key={a} aria-pressed={a === aba} onClick={() => setAba(a)}>{a}</button>)}
           </div>
         </div>
       </section>
 
-      <section className="capitulo">
-        <span className="marca">O sistema</span>
-        <div>
-          <h2>Tudo o que a visita precisa.</h2>
-          <div className="grade">
-            {RECURSOS.map(([t, d]) => <div key={t}><h3>{t}</h3><p>{d}</p></div>)}
-          </div>
+      <footer id="privacidade">
+        <div className="ox-w">
+          <div><h3>Privacidade</h3><p>Dados pessoais são tratados antes do uso de IA externa.</p></div>
+          <div><h3>Contexto SUS</h3><p>Pensado para o agente comunitário e a UBS. Não é produto oficial nem tem parceria com o SUS.</p></div>
+          <div><h3>Projeto</h3><p>Protótipo de hackathon com dados fictícios e imagens ilustrativas.</p><a href="https://github.com/alencarplz/hack-ia-brasil">Ver no GitHub</a></div>
         </div>
-      </section>
-
-      <section className="capitulo">
-        <span className="marca">Para quem</span>
-        <div>
-          <h2>Cada um vê o que precisa fazer.</h2>
-          <div className="grade">
-            {PUBLICOS.map(([t, d]) => <div key={t}><h3>{t}</h3><p>{d}</p></div>)}
-          </div>
-        </div>
-      </section>
-
-      <section id="duvidas" className="capitulo">
-        <span className="marca lavanda">Dúvidas</span>
-        <div>
-          <h2>Entenda os limites.</h2>
-          {DUVIDAS.map(([p, r]) => <details key={p}><summary>{p}</summary><p>{r}</p></details>)}
-        </div>
-      </section>
-
-      <section className="fim">
-        <h2>Mais tempo para ouvir as pessoas.</h2>
-        <button className="btn" onClick={() => onAbrir('/')}>Abrir sistema</button>
-        <svg viewBox="0 0 564 64" aria-hidden="true">
-          {Array.from({ length: 70 }, (_, i) => (
-            <rect key={i} x={i * 8} y={28 + Math.round(Math.sin(i / 6) * 3) * 8} width="5" height="5" fill={i % 7 ? '#a0d7d1' : '#0081c0'} />
-          ))}
-        </svg>
-      </section>
-
-      <div className="regra"><i /><i /><i /></div>
-      <footer>Imagens ilustrativas e dados fictícios. IA sugere, equipe valida. Em emergência, ligue 192.</footer>
+      </footer>
     </div>
   );
 }
